@@ -1,6 +1,6 @@
 # Hackathon App
 
-Základ aplikácie Dr. House: Java 25, Spring Boot 3.5.16, Thymeleaf, Redis a samostatná analytická služba Python. Pripravené sú typované kontrakty, normalizácia CSV/JSON, jednotné chyby, sledovanie požiadaviek a spoločné spustenie služieb. Incidenty, dôkazy a výsledky sa ukladajú v Redis. Predvolený režim `mock` vracia označené syntetické odpovede pre demo. V režime `live` je diagnostika (`/v1/predictions`) implementovaná ako deterministická heuristika, ktorá porovnáva hypotézy, odkazuje na evidence ID a vracia `insufficient_data`, keď dôkazy nestačia; štatistika (`/v1/statistics`) zostáva zástupná a vracia `501 NOT_IMPLEMENTED`.
+Aplikácia Dr. House: Java 25, Spring Boot 3.5.16, Thymeleaf, Redis a samostatná Python analytika. Docker predvolene používa `ANALYTICS_MODE=live`: počíta štatistiku zo vstupných záznamov a porovnáva finančné hypotézy pomocou transparentných pravidiel. Incidenty a výsledky sa ukladajú v Redis. Skutočný LLM sa nevolá; `mock` zostáva voliteľný režim označených ukážkových odpovedí.
 
 ## Architektúra
 
@@ -11,7 +11,7 @@ Prehliadač :18080 → Docker → Java / Spring Boot :8080
              └── AnalyticsGateway → HTTP → Python :8001
                                             ├── validácia typovaných vstupov a výsledkov
                                             └── ScriptService.run(...) (dve pevné operácie)
-                                                  ├── scripts/statistics.py [zástupná implementácia]
+                                                  ├── scripts/statistics.py [počty, kvalita, časová os]
                                                   └── scripts/prediction.py [heuristická diagnostika]
 ```
 
@@ -41,7 +41,7 @@ docker compose down
 Údaje Redis zostávajú vo zväzku `redis-data`. Hostiteľské porty sa dajú meniť v koreňovom `.env`; porty vo vnútri kontajnerov zostávajú 8080, 8001 a 6379. Java sa v kontajneri pripája cez názvy služieb `python-analytics` a `redis`.
 
 
-### Rýchla kontrola demo režimu
+### Rýchla kontrola a práca v prehliadači
 
 Docker predvolene publikuje aplikáciu na `http://localhost:18080`, pretože Windows môže blokovať port 8080. Java v kontajneri naďalej používa 8080. Pri lokálnom spustení Java používa 8080, preto nastavte `$env:APP_PORT = "18080"`, ak je tento port blokovaný.
 
@@ -49,7 +49,7 @@ Docker predvolene publikuje aplikáciu na `http://localhost:18080`, pretože Win
 powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/smoke.ps1
 ```
 
-Skript musí vypísať tri úspešné demo stavy a `Java -> Python demo checks passed.`. Kontrola závislostí: `http://localhost:18080/api/health/ready` má vrátiť `UP` pre Redis aj Python. Stránky štatistiky a diagnostiky ešte potrebujú vykreslenie výsledkov; test preveruje API. `ANALYTICS_MODE=mock`, `LLM_PROVIDER=stub`; skutočná AI sa nevolá.
+Skript v live režime overí vypočítaný výsledok aj zmenu po odstránení notifikácií a vypíše `Java -> Python checks passed.`. Kontrola závislostí: `http://localhost:18080/api/health/ready` má vrátiť `UP` pre Redis aj Python. Otvorte `/predictions`, kliknite **Load VIP churn sample** a **Save & analyze**. Stránka uloží incident a zobrazí počty, časovú os, hypotézy a neistotu. `ANALYTICS_MODE=live`; LLM sa nevolá. Podrobnosti: [FINANCE_WORKFLOW.md](docs/FINANCE_WORKFLOW.md).
 
 ## Lokálny vývoj
 
@@ -122,7 +122,7 @@ Koreňový `.env` číta Docker Compose. Služba Python pri lokálnom spustení 
 | `ANALYTICS_MAX_BODY_BYTES` | `1048576` | Limit serializovaného vstupu Java → Python aj HTTP požiadavky na Python v bajtoch |
 | `ANALYTICS_MAX_IMPORT_ROWS` | `1000` | Maximálny počet záznamov pri importe |
 | `ANALYTICS_LOG_LEVEL` | `INFO` | Úroveň logovania služby Python |
-| `ANALYTICS_MODE` | `mock` | `mock` vracia označené demo fixtures; `live` spúšťa implementované skripty |
+| `ANALYTICS_MODE` | `live` v Compose; `mock` v lokálnych Python nastaveniach | `mock` vracia označené demo fixtures; `live` spúšťa implementované skripty |
 | `REDIS_HOST` | `127.0.0.1` | Adresa Redis pre lokálnu Java aplikáciu |
 | `REDIS_PORT` | `6379` | Hostiteľský port v Compose alebo port Redis pre lokálnu Java aplikáciu |
 | `REDIS_DATABASE` | `0` | Číslo databázy Redis pri lokálnom spustení |
@@ -132,14 +132,14 @@ Dodané Compose prostredie používa lokálny Redis bez autentifikácie a porty 
 
 Nastavenia Pythonu sa kontrolujú pri spustení. Port musí byť 1–65535 a limit požiadavky kladný. Povolené úrovne logovania sú `DEBUG`, `INFO`, `WARNING`, `ERROR` a `CRITICAL`.
 
-Predvolený režim `ANALYTICS_MODE=mock` vracia označené demo fixtures vrátane troch stavov pre `request-vip-churn.json`. Režim `ANALYTICS_MODE=live` spúšťa implementované skripty: `/v1/predictions` používa deterministickú diagnostiku a `/v1/statistics` zostáva `501`.
+Docker predvolene používa `ANALYTICS_MODE=live`: obe operácie vracajú vypočítané výsledky. Voliteľný `mock` vracia označené fixtures vrátane troch prezentačných stavov pre `request-vip-churn.json`. Existujúci `.env` alebo premenné terminálu môžu predvolený režim prepísať.
 
 ## API a spoločné kontrakty
 
 | Java API | Python API | Aktuálny výsledok pre platný vstup |
 | --- | --- | --- |
 | `POST /api/imports` | `POST /v1/imports` | `200` – normalizovaný vstup |
-| `POST /api/statistics` | `POST /v1/statistics` | `200` v mock režime; `501` v live režime |
+| `POST /api/statistics` | `POST /v1/statistics` | `200` – vypočítané počty, kvalita a časová os v live režime |
 | `POST /api/predictions` | `POST /v1/predictions` | `200` v mock režime (demo fixtures); v live režime `200` s hypotézami alebo `insufficient_data` |
 
 Obálka zostáva `{"data": {...}}`; prázdny objekt `{"data":{}}` je platný a diagnostika naň odpovie `insufficient_data`. Polia `incidentId`, `symptoms` a `evidence` sú definované v [kontraktoch](contracts/README.md). Neznáme polia a neplatné hodnoty sa odmietajú. Príklady v `contracts/examples/` sú syntetické testovacie údaje, nie uložené výsledky; v režime `live` server vracia vypočítanú diagnostiku pre skutočný vstup, v režime `mock` označené demo odpovede.
@@ -150,7 +150,7 @@ Overenie z koreňového adresára projektu:
 Invoke-WebRequest -Method Post -Uri http://localhost:18080/api/statistics -ContentType application/json -InFile contracts/examples/analysis-request.json
 ```
 
-HTTP 501 je očakávaná odpoveď pre zástupnú štatistiku v režime `live`; diagnostika v live režime vracia 200 a jej pravidlá sú v [docs/DIAGNOSIS.md](docs/DIAGNOSIS.md). PowerShell môže 501 zobraziť ako chybu. Neplatný vstup vracia 400. Java zachováva chyby vstupu 400 a 413 z Pythonu, vracia 503 pri nedostupnom spojení a 502 pri ostatných chybových odpovediach; výsledok, ktorý odkazuje na neexistujúce evidence ID alebo porušuje kontrakt, vracia 502 `ANALYTICS_INVALID_RESULT`. Časové limity pripojenia a odpovede sú 2 a 60 sekúnd.
+Obe operácie v live režime vracajú 200. Finančné pravidlá a obmedzenia sú v [docs/FINANCE_WORKFLOW.md](docs/FINANCE_WORKFLOW.md); pravidlá pre textové IT incidenty sú v [docs/DIAGNOSIS.md](docs/DIAGNOSIS.md). Neplatný vstup vracia 400. Java zachováva chyby vstupu 400 a 413 z Pythonu, vracia 503 pri nedostupnom spojení a 502 pri ostatných chybových odpovediach; výsledok, ktorý odkazuje na neexistujúce evidence ID alebo porušuje kontrakt, vracia 502 `ANALYTICS_INVALID_RESULT`. Časové limity pripojenia a odpovede sú 2 a 60 sekúnd.
 
 ### Incidenty (Redis)
 
@@ -183,7 +183,7 @@ Z `services/python-analytics`:
 uv run --locked python -m unittest discover -s tests -v
 ```
 
-Testy oboch jazykov používajú tie isté JSON príklady. Overujú validáciu, typované odpovede, nedostupnosť Pythonu, diagnostickú logiku, kontrolu evidence ID a perzistenciu výsledkov. Funkčná štatistika zostáva zástupná, preto sa jej výpočty zatiaľ neoverujú. Testy incidentov používajú pamäťový repozitár; nenahrádzajú overenie živého Redis.
+Testy oboch jazykov používajú tie isté JSON príklady. Overujú validáciu, typované odpovede, nedostupnosť Pythonu, diagnostickú logiku, kontrolu evidence ID a perzistenciu výsledkov. Testy overujú vypočítané počty, časové poradie, finančné hypotézy a zmeny po odstránení dôkazov. Testy incidentov používajú pamäťový repozitár; nenahrádzajú overenie živého Redis.
 
 Po úprave závislostí v `pyproject.toml` spustite `uv lock` a `uv sync --locked` v adresári služby Python a odovzdajte aktualizovaný `uv.lock`. Docker používa uzamknuté verzie. Po zmene modelov postupujte podľa `contracts/README.md` a znovu exportujte schémy.
 
@@ -193,4 +193,4 @@ Po úprave závislostí v `pyproject.toml` spustite `uv lock` a `uv sync --locke
 - [Syntetické vstupy a oddelené očakávané výsledky](data/README.md).
 - [Kľúče Redis, verzie vstupov a neaktuálne výsledky](docs/REDIS_SK.md).
 
-Import je funkčný krok normalizácie. Výpočty zostávajú zástupné; incidenty a výsledky sa už ukladajú v Redis; nové scenáre netvrdia kvalitu budúceho modelu.
+Import je funkčný krok normalizácie. Popisná štatistika a pravidlová diagnostika sú zapojené; incidenty a výsledky sa ukladajú v Redis; nové scenáre netvrdia kvalitu budúceho modelu.

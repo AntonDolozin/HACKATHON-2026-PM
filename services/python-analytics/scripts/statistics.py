@@ -5,11 +5,12 @@ from __future__ import annotations
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
+import logging
 
-"""Statistics entry point with shared contracts; CSV preparation is work in progress."""
-import pandas as pd
 import numpy as np
 import pandas as pd
+
+logger = logging.getLogger(__name__)
 
 
 
@@ -565,25 +566,8 @@ def calculate_correlation(data:pd.DataFrame):
 from analytics_service.models import AnalysisData, StatisticsResult
 
 
-<<<<<<< HEAD
-
-
-
-
-
-
-def run(data: dict) -> dict:
-
-=======
-def read_dataset(path: str) -> dict:
-    data = pd.read_csv(path)
-    data = data.dropna(how=all)
-    return data.to_dict()
-
-
-# def calculate_correlation(data:)
->>>>>>> 472bc7f82152d245cd3663c78aa7d3fc9d86e6c2
 
 
 def run(data: AnalysisData) -> StatisticsResult:
-    raise NotImplementedError("Statistics calculation is not implemented.")
+    from .observations import run as describe
+    return describe(data)

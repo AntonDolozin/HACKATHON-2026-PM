@@ -90,7 +90,6 @@ class ErrorAndTracingTest(unittest.TestCase):
             ("/v1/statistics", {}, {"method": "GET"}, 405),
             ("/v1/statistics", {}, {"CONTENT_TYPE": "text/plain"}, 415),
             ("/v1/statistics", {"data": None}, {}, 400),
-            ("/v1/statistics", {"data": {}}, {"settings": LIVE}, 501),
             ("/v1/statistics", {}, {"settings": Settings(_env_file=None, max_body_bytes=1)}, 413),
             ("/v1/imports", {"format": "csv", "content": "wrong-header"}, {}, 400),
         ]
@@ -105,8 +104,8 @@ class ErrorAndTracingTest(unittest.TestCase):
 
     def test_missing_or_invalid_ids_generate_uuids(self):
         for incoming in (None, "bad id", "x" * 65, "bad\nheader"):
-            status, body, headers = invoke("/v1/statistics", request_id=incoming, settings=LIVE)
-            self.assertEqual(501, status)
+            status, body, headers = invoke("/missing", request_id=incoming, settings=LIVE)
+            self.assertEqual(404, status)
             UUID(body["requestId"])
             self.assertEqual(body["requestId"], headers["X-Request-Id"])
             self.assertEqual("-", current_request_id())
@@ -114,11 +113,11 @@ class ErrorAndTracingTest(unittest.TestCase):
     def test_parallel_requests_do_not_leak_ids(self):
         ids = [f"parallel-{index}" for index in range(8)]
         def run(request_id):
-            status, body, headers = invoke("/v1/statistics", request_id=request_id, settings=LIVE)
+            status, body, headers = invoke("/missing", request_id=request_id, settings=LIVE)
             return status, body["requestId"], headers["X-Request-Id"]
         with ThreadPoolExecutor(max_workers=4) as pool:
             results = list(pool.map(run, ids))
-        self.assertEqual([(501, value, value) for value in ids], results)
+        self.assertEqual([(404, value, value) for value in ids], results)
         self.assertEqual("-", current_request_id())
 
     def test_runtime_logging_filter_uses_the_active_request_id(self):

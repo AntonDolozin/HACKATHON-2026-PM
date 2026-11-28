@@ -38,6 +38,13 @@
         </dependency>
     </dependencies>
     <build>
+        <resources>
+            <resource><directory>src/main/resources</directory></resource>
+            <resource>
+                <directory>contracts/examples</directory><targetPath>samples</targetPath>
+                <includes><include>request-vip-churn.json</include></includes>
+            </resource>
+        </resources>
         <testResources>
             <testResource><directory>src/test/resources</directory></testResource>
             <testResource><directory>contracts/examples</directory><targetPath>contracts</targetPath></testResource>

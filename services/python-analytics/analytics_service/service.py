@@ -1,12 +1,11 @@
 """Fixed typed entry points; mock fixtures never masquerade as live inference."""
 import json
 import logging
-import types
 from datetime import datetime, timezone
 from enum import Enum
 from pathlib import Path
 
-from scripts import prediction
+from scripts import prediction, statistics
 
 from .models import AnalysisData, AnalysisRequest, DiagnosisResult, StatisticsResult
 from .settings import Settings, get_settings
@@ -27,23 +26,6 @@ CONTRACTS = _contracts_dir()
 CASES = {"hidden_cause": "diagnosis-hidden-cause.json",
          "initial_confirmed": "diagnosis-initial-confirmed.json",
          "insufficient_data": "diagnosis-insufficient-data.json"}
-
-try:
-    # Statistics is owned by another component. A temporary breakage in that module
-    # must not disable diagnosis, so the import is contained here.
-    from scripts import statistics
-except Exception:
-    logger.warning(
-        "scripts.statistics cannot be imported; /v1/statistics will return NOT_IMPLEMENTED. "
-        "Diagnosis is unaffected."
-    )
-    statistics = types.ModuleType("scripts.statistics")
-
-    def _unavailable(data):
-        raise NotImplementedError("Statistics calculation is not implemented.")
-
-    statistics.run = _unavailable
-
 
 class Operation(Enum):
     STATISTICS = "statistics"

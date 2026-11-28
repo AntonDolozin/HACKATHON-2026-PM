@@ -1,5 +1,7 @@
 # Integration decisions and handover
 
+> Current finance workflow and computed statistics: [FINANCE_WORKFLOW.md](FINANCE_WORKFLOW.md). References below to unfinished statistics describe the earlier integration stage.
+
 The attached patch was prepared against an older skeleton. Its runnable demo, finance fixtures, LLM boundary and readiness check have been adapted to the current repository rather than replacing its typed models and dependency setup.
 
 - Domain: finance, illustrated by VIP account closures after gateway maintenance and declined-payment notifications.

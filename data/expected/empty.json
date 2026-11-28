@@ -1,7 +1,7 @@
 {
   "requestValid": true,
   "evidenceIds": [],
-  "analysisHttpStatus": 501,
+  "analysisHttpStatus": 200,
   "importHttpStatus": 200,
   "futureEvaluation": {
     "status": "insufficient_data",

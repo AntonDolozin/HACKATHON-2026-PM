@@ -10,14 +10,14 @@ Všetky nové súbory v `samples/` sú malé **syntetické** príklady na overen
 
 `expected/` je určené výhradne pre testy a QA. Tieto súbory sa nesmú posielať analytickej službe ako vstup. Vstupné identifikátory incidentov sú neutrálne a neobsahujú správnu odpoveď.
 
-Aktuálne testy overujú normalizáciu, zachovanie ID evidence a HTTP kontrakt. Analytické operácie stále vracajú 501. Pole `futureEvaluation` obsahuje cieľové kritériá pre budúcu diagnostiku; zatiaľ sa podľa neho netvrdí presnosť neimplementovaného modelu.
+Aktuálne testy overujú normalizáciu, zachovanie ID evidence a HTTP kontrakt. Analytické operácie v live režime vracajú vypočítané výsledky (HTTP 200). Pole `futureEvaluation` obsahuje cieľové kritériá pre budúcu diagnostiku; zatiaľ sa podľa neho netvrdí presnosť neimplementovaného modelu.
 
 ## Import CSV a JSON
 
 Z koreňového adresára projektu pri spustených službách:
 
 ```powershell
-Invoke-RestMethod -Method Post -Uri http://localhost:8080/api/imports -ContentType application/json -InFile contracts/examples/import-request.json -Headers @{"X-Request-Id"="demo-import-001"}
+Invoke-RestMethod -Method Post -Uri http://localhost:18080/api/imports -ContentType application/json -InFile contracts/examples/import-request.json -Headers @{"X-Request-Id"="demo-import-001"}
 ```
 
 Výsledkom je normalizovaný objekt `{"data": {...}}`, ktorý sa dá následne poslať na `/api/statistics` alebo `/api/predictions`. Import nespúšťa výpočty ani neukladá údaje do Redis.

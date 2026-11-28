@@ -14,12 +14,12 @@ public class PageController {
     @GetMapping("/statistics")
     public String statistics(Model model) {
         model.addAttribute("title", "Statistics");
-        return "placeholder";
+        return "analysis";
     }
 
     @GetMapping("/predictions")
     public String predictions(Model model) {
         model.addAttribute("title", "Predictions");
-        return "placeholder";
+        return "analysis";
     }
 }

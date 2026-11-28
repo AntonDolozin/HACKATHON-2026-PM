@@ -4,7 +4,7 @@
     "E1",
     "E2"
   ],
-  "analysisHttpStatus": 501,
+  "analysisHttpStatus": 200,
   "importHttpStatus": 200,
   "futureEvaluation": {
     "status": "insufficient_data",

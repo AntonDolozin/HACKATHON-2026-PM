@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Signal &amp; Sense — Incident analysis</title>
+    <link rel="stylesheet" th:href="@{/css/analysis.css}">
+    <script defer th:src="@{/js/analysis.js}"></script>
+</head>
+<body>
+<header class="bar"><a th:href="@{/}" class="brand">signal<span>&amp;</span>sense</a>
+    <nav aria-label="Main navigation"><a th:href="@{/}">Overview</a><a th:href="@{/statistics}">Statistics</a><a th:href="@{/predictions}">Diagnosis</a></nav>
+    <span id="service-state" class="badge">Checking services…</span>
+</header>
+<main>
+    <div class="eyebrow">FOLLOW THE EVIDENCE</div>
+    <h1>From an incident to an explanation.</h1>
+    <p class="intro">Load a sample or your own records, save the incident, then compare the evidence and alternative explanations.</p>
+    <div id="notice" role="status" aria-live="polite" hidden></div>
+    <section class="workspace">
+        <div class="card input-panel">
+            <h2>1. Choose your input</h2>
+            <div class="actions"><button id="sample" type="button">Load VIP churn sample</button><label class="file-button">Import JSON / CSV<input id="file" type="file" accept=".json,.csv,application/json,text/csv"></label></div>
+            <p class="hint">The sample is synthetic. JSON accepts the shared analysis format. CSV needs id, source, timestamp and observation columns.</p>
+            <label for="incident">Saved incidents</label>
+            <div class="row"><select id="incident"><option value="">Choose an incident…</option></select><button id="load" type="button">Load</button></div>
+            <p id="revision" class="hint">No incident selected.</p>
+            <label for="title">Incident title</label><input id="title" type="text" placeholder="What needs explaining?" maxlength="500">
+            <label for="symptoms">Observed symptoms <span class="hint">one per line</span></label><textarea id="symptoms" rows="3" placeholder="What changed?"></textarea>
+            <label for="hypothesis">Initial explanation</label><input id="hypothesis" type="text" placeholder="What do you suspect?">
+            <details><summary>Review or edit input records</summary><label for="payload" class="hint">Shared JSON request</label><textarea id="payload" rows="15" spellcheck="false" aria-label="Input JSON"></textarea></details>
+            <div class="actions"><button id="save" type="button">Save incident</button><button id="analyze" class="primary" type="button">Save &amp; analyze</button></div>
+            <p id="input-summary" class="hint">Load an example or import a file to begin.</p>
+        </div>
+        <div class="results">
+            <section class="card"><div class="section-head"><h2>2. What the records show</h2><span id="mode" class="badge">No analysis yet</span></div><div id="statistics"><p class="empty">Record counts, source quality and a timeline will appear here.</p></div></section>
+            <section class="card"><h2>3. Compare explanations</h2><div id="diagnosis"><p class="empty">Hypotheses, supporting evidence and missing information will appear here.</p></div></section>
+            <section class="card"><h2>Evidence timeline</h2><div id="timeline"><p class="empty">No results yet.</p></div></section>
+        </div>
+    </section>
+    <p class="footnote">Computed analysis uses transparent rules. It does not establish causation, estimate a calibrated probability, or call an LLM. Demo mode, when enabled, is labelled separately.</p>
+</main>
+</body>
+</html>
