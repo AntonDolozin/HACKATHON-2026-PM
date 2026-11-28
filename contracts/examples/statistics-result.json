@@ -1,0 +1,26 @@
+{
+  "incidentId": "INC-001",
+  "observations": [
+    {
+      "id": "O1",
+      "description": "Example observation; not a computed result",
+      "evidenceIds": [
+        "E1"
+      ]
+    }
+  ],
+  "dataQuality": {
+    "inputCount": 1,
+    "missingFields": [],
+    "duplicateIds": []
+  },
+  "timeline": [
+    {
+      "timestamp": "2026-11-28T12:00:00Z",
+      "description": "Retry increase was recorded",
+      "evidenceIds": [
+        "E1"
+      ]
+    }
+  ]
+}

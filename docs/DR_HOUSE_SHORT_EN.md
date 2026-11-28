@@ -72,7 +72,7 @@ Responsibilities are assigned below. Some people contribute to multiple areas. E
 
 **Goal:** find hidden root causes from multiple sources. Proposed domain: IT Ops.
 
-**Skeleton:** Java 21 / Spring Boot 3.2.4 + Thymeleaf, Redis, separate Python service. Analytics currently returns 501; persistence is not implemented. This is based on source inspection.
+**Skeleton:** Java 21 / Spring Boot 3.2.4 + Thymeleaf, Redis, separate Python service. Analytics currently returns 501; persistence is not implemented. Typed contracts are available in `contracts/`; Compose starts Java, Python, and Redis. Python dependencies use `pyproject.toml` and `uv.lock`. Follow the root README for setup.
 
 **Pages:** `/` for input, `/statistics` for observations, `/predictions` for diagnosis. Keep existing analytics routes and the `{"data": {...}}` envelope.
 

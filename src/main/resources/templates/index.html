@@ -1,13 +1,11 @@
 <!DOCTYPE html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
-
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Signal & Sense — Research workspace</title>
+    <title>Signal &amp; Sense — Research workspace</title>
     <link rel="stylesheet" href="../static/css/template.css" th:href="@{/css/template.css}">
 </head>
-
 <body>
     <svg class="icon-library" aria-hidden="true">
         <defs>
@@ -66,11 +64,7 @@
         </div>
     </aside>
     <div class="shell">
-        <header class="topbar">
-            <div>Workspace <span>/</span> <strong id="breadcrumb">Overview</strong></div>
-            <div class="topbar-right"><b class="demo-dot"></b> Demo workspace <i></i><button id="help"
-                    aria-label="About this prototype">?</button><span class="avatar small">AL</span></div>
-        </header>
+        <header th:replace="~{fragments/header :: header}"></header>
         <main>
             <section class="page-heading">
                 <div class="eyebrow">THE BIGGER PICTURE</div>
@@ -220,15 +214,14 @@
                 </div>
                 <div id="watchlist-cards" class="investigation-cards"></div>
             </section>
-            <footer><span><b>✳</b> Signal & Sense <i>/</i> Less noise. More understanding.</span><span>Synthetic demo
-                    data · *Known records only · Research prototype</span></footer>
+            <footer th:replace="~{fragments/footer :: footer}"></footer>
         </main>
     </div>
     <dialog id="dialog" aria-labelledby="dialog-title"><button class="close-dialog" aria-label="Close dialog">×</button>
         <div id="dialog-content"></div>
     </dialog>
     <div id="toast" role="status"></div>
-    <script>
+    <script th:inline="none">
         'use strict';
         const cases = [
             { id: 'retail', sector: 'Consumer', ticker: 'RTAIL', icon: '▥', name: 'Retail is slowing. Is the consumer?', summary: 'A demand story — or a change in where people spend?', change: '−4.2%', color: 'mint', title: "What's really behind the retail slowdown?", headline: 'A spending shift, with pockets of pressure.', explanation: 'Weaker store sales align with falling footfall, but travel demand is rising. The evidence favors a shift toward experiences over a broad consumer retreat.', alternative: 'Higher borrowing costs could still be squeezing lower-income households. Aggregate spending may hide that stress.', nodes: ['Retail basket −4.2%', 'Store visits −8%', 'Travel spend +12%', 'Credit stress +3%', 'Spending shift'], steps: [['Store visits fall alongside retail equities', 'Footfall panel · Nov 20', 'supports', 92, 'Store visits fell 8% while the demo retail basket fell 4.2%. This supports softer store demand, but cannot explain why people visit less.', 'footfall'], ['Travel spending points to a different destination', 'Card-spend panel · Nov 22', 'supports', 89, 'Travel spending rose 12% in a separate demo panel. Spending may be rotating toward experiences; different panel samples limit direct comparisons.', 'cards'], ['Credit stress challenges the rotation story', 'Credit indicators · Nov 21', 'challenges', 86, 'Delinquency incidence rose 3%. Financial stress offers an alternative explanation, especially for lower-income cohorts.', 'credit'], ['Store sales confirm weakness, not its cause', 'Company filings · Nov 18', 'supports', 81, 'Comparable sales declined 2.1% across the sample. This corroborates weakness, but does not establish broad demand destruction.', 'filings'], ['Viral sentiment overstates the decline', 'Social sample · Nov 23', 'challenges', 38, 'An unverified post claims spending collapsed 30%. No sample size or reproducible method is provided; excluded at the default threshold.', 'social'], ['Regional transport feed is incomplete', 'Transport panel · Nov 19', 'supports', null, 'Coverage is missing for 4 of 6 regions. The record is retained for inspection and excluded from scoring.', 'transport']] },

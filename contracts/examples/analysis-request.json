@@ -1,0 +1,17 @@
+{
+  "data": {
+    "incidentId": "INC-001",
+    "symptoms": [
+      "High response time"
+    ],
+    "evidence": [
+      {
+        "id": "E1",
+        "source": "application-log",
+        "timestamp": "2026-11-28T12:00:00Z",
+        "component": "api",
+        "observation": "The number of retries increased"
+      }
+    ]
+  }
+}

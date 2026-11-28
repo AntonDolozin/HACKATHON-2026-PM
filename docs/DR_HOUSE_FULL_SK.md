@@ -10,15 +10,15 @@ Príklad vlastného vývojového scenára: aplikácia spomaľuje a procesor je v
 
 ## 2. Overený stav kostry
 
-Plán vychádza zo zdrojových súborov archívu `HACKATHON-2026-PM.zip`. Ide o kontrolu kódu; aplikácia ani testy neboli pri príprave dokumentu spustené. Všetky cesty nižšie sú relatívne ku koreňu repozitára.
+Plán používa aktuálnu kostru projektu. K dispozícii sú typované modely Java/Python, spoločné príklady a schémy v `contracts/`, uzamknuté závislosti Pythonu a Compose pre tri služby. Výpočty ani ukladanie do Redis zatiaľ nie sú implementované. Všetky cesty nižšie sú relatívne ku koreňu repozitára.
 
 | Časť | Aktuálny stav | Čo doplníme |
 | --- | --- | --- |
 | Java 21, Spring Boot 3.2.4, Maven | Pripravený projekt `com.hackathon.app` | Doménové objekty a scenáre aplikácie |
 | Thymeleaf | Stránky `/`, `/statistics`, `/predictions` | Formulár, prehľad dôkazov a výsledky |
 | Redis | Konfigurácia, `StringRedisTemplate`, Docker Compose | Reálne čítanie a zápis incidentov |
-| Java → Python | `AnalyticsGateway` a HTTP adaptér | Dohodnuté vstupy, výstupy a validácia |
-| Python | Samostatný WSGI proces, dve analytické operácie | Výpočty a porovnávanie hypotéz |
+| Java → Python | Typovaný `AnalyticsGateway`, validácia a spoločné schémy | Implementovať riadenie analýzy |
+| Python | Samostatný WSGI proces, Pydantic modely/nastavenia a `uv.lock` | Výpočty a porovnávanie hypotéz |
 | Skripty | `statistics.py` a `prediction.py` sú zástupné implementácie | Implementovať `run(data)` a zapojiť ich do služby |
 | Testy | Testy infraštruktúry a API kontraktu | Funkčné testy, Redis a kvalita analýzy |
 
@@ -26,7 +26,7 @@ PostgreSQL, JPA a herná logika v tejto kostre nie sú. Vrstvy `domain/`, `repos
 
 ## 3. Architektúra a význam existujúcich stránok
 
-Prehliadač komunikuje s Java aplikáciou na porte **8080**. Java spravuje incidenty, pripravuje dáta a ukladá ich do **Redis na porte 6379**. Výpočty odosiela cez HTTP do **Python služby na porte 8001**. Python zatiaľ nemá pripojenie k Redis; údaje mu posiela Java.
+Prehliadač komunikuje s Java aplikáciou na porte **8080**. Plánovaná implementácia Java bude spravovať incidenty, pripravovať dáta a ukladať ich do **Redis na porte 6379**. Výpočty odosiela cez HTTP do **Python služby na porte 8001**. Python zatiaľ nemá pripojenie k Redis; údaje mu posiela Java.
 
 | Existujúca stránka | Navrhované použitie |
 | --- | --- |
@@ -156,7 +156,7 @@ Existujúce URL zachováme. Texty rozhrania preložíme do slovenčiny, názov p
 | `POST /api/statistics` | `POST /v1/statistics` | Dnes 501; doplniť štatistiku a kvalitu dát |
 | `POST /api/predictions` | `POST /v1/predictions` | Dnes 501; doplniť porovnanie hypotéz |
 
-Existujúci obal požiadavky zostáva `{"data": {...}}`. Vnútorná schéma a úspešná odpoveď zatiaľ nie sú v kostre definované.
+Existujúci obal požiadavky zostáva `{"data": {...}}`. Typované vstupy a výsledky sú definované v `contracts/`; oba jazyky testujú rovnaké JSON príklady. Zmeny doménových požiadaviek premietneme do spoločného kontraktu.
 
 **Navrhované nové Java cesty, ktoré ešte treba implementovať:**
 
@@ -209,7 +209,7 @@ Návrh toku: prehliadač pošle na existujúcu analytickú cestu `{"data":{"inci
 }
 ```
 
-Ide o návrhy kontraktu, nie o už implementované odpovede. Štatistika má vlastný dohodnutý výsledok: pozorovania, kvalita dát a časová os s odkazmi na dôkazy.
+Príklady zodpovedajú spoločným modelom; výpočty odpovedí ešte nie sú implementované. Štruktúru štatistiky, kvalitu dát, časovú os a JSON Schema nájdete v `contracts/`.
 
 ## 6. Poradie implementácie a závislosti
 
@@ -223,7 +223,7 @@ Závislosti: dáta a kontrakt odblokujú Python aj frontend. Spoločný `ScriptS
 
 ## 7. Spustenie a kontroly
 
-Požiadavky podľa existujúceho README: JDK 21, Maven 3.6.3+, Python 3.10+ a voliteľne Docker na lokálny Redis. Python kostra aktuálne nepotrebuje externé balíky.
+Lokálny vývoj vyžaduje JDK 21, Maven 3.6.3+, Python 3.10+ a uv. Python závislosti sú definované v `pyproject.toml` a uzamknuté v `uv.lock`. Celý projekt možno spustiť aj príkazom `docker compose up --build`; podrobnosti sú v koreňovom README. Nasledujúci postup spúšťa Java a Python lokálne a Redis v Dockeri.
 
 Z koreňa projektu spustiť Redis:
 
@@ -235,7 +235,8 @@ V druhom termináli z koreňa projektu:
 
 ```bash
 cd services/python-analytics
-python3 -m analytics_service
+uv sync --locked
+uv run --locked python -m analytics_service
 ```
 
 V treťom termináli z koreňa projektu:
@@ -255,10 +256,10 @@ mvn test
 Testy Python zo `services/python-analytics`:
 
 ```bash
-python3 -m unittest discover -s tests -v
+uv run --locked python -m unittest discover -s tests -v
 ```
 
-Premenné prostredia sa čítajú priamo; `.env` sa automaticky nenačítava. Python má aktuálne limit tela požiadavky 1 MiB, preto veľké logy najprv spracujeme na malú vzorku. Docker Compose spúšťa iba Redis. Pri pridaní Python knižníc zapíšeme závislosti a aktualizujeme návod.
+Compose číta koreňový `.env`; lokálny Python číta `.env` z pracovného adresára cez validované nastavenia. Lokálna Java číta priamo premenné procesu. Predvolený limit požiadavky Pythonu je 1 MiB a mení sa cez `ANALYTICS_MAX_BODY_BYTES`. Compose už spúšťa Java, Python a Redis. Pri zmene závislostí aktualizujeme aj `uv.lock`.
 
 ## 8. Minimum na odovzdanie
 

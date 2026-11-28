@@ -1,14 +1,16 @@
-import os
+import logging
 from wsgiref.simple_server import make_server
+
 from .api import application
+from .settings import get_settings
 
 
 def main():
-    host = os.environ.get("ANALYTICS_HOST", "127.0.0.1")
-    port = int(os.environ.get("ANALYTICS_PORT", "8001"))
+    settings = get_settings()
+    logging.basicConfig(level=settings.log_level)
     # Development server only; choose a production WSGI server before deployment.
-    with make_server(host, port, application) as server:
-        print(f"Python analytics skeleton: http://{host}:{port}", flush=True)
+    with make_server(settings.host, settings.port, application) as server:
+        logging.getLogger(__name__).info("Python analytics skeleton: http://%s:%s", settings.host, settings.port)
         server.serve_forever()
 
 
