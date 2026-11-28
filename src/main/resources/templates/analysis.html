@@ -24,6 +24,7 @@
             <p class="hint">The sample is synthetic. JSON accepts the shared analysis format. CSV needs id, source, timestamp and observation columns.</p>
             <label for="incident">Saved incidents</label>
             <div class="row"><select id="incident"><option value="">Choose an incident…</option></select><button id="load" type="button">Load</button></div>
+            <button id="more-incidents" type="button" hidden>Load more incidents</button>
             <p id="revision" class="hint">No incident selected.</p>
             <label for="title">Incident title</label><input id="title" type="text" placeholder="What needs explaining?" maxlength="500">
             <label for="symptoms">Observed symptoms <span class="hint">one per line</span></label><textarea id="symptoms" rows="3" placeholder="What changed?"></textarea>

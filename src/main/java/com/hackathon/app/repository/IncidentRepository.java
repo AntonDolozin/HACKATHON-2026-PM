@@ -3,14 +3,13 @@ package com.hackathon.app.repository;
 import com.hackathon.app.domain.AnalysisKind;
 import com.hackathon.app.domain.Incident;
 
-import java.util.List;
 import java.util.Optional;
 
 public interface IncidentRepository {
     Optional<Incident> findById(String id);
 
-    /** All incidents, oldest first. */
-    List<Incident> findAll();
+    /** At most limit incidents after the opaque cursor, oldest first. */
+    IncidentPage findPage(int limit, String after);
 
     /** Generates a new ID such as {@code INC-001}. */
     String nextId();

@@ -5,13 +5,16 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.hackathon.app.domain.AnalysisKind;
 import com.hackathon.app.domain.Incident;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.domain.Range;
+import org.springframework.data.redis.connection.Limit;
+import org.springframework.data.redis.core.ScanOptions;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.data.redis.core.script.RedisScript;
 import org.springframework.stereotype.Repository;
 
 import java.time.Duration;
-import java.util.Comparator;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -40,6 +43,24 @@ public class RedisIncidentRepository implements IncidentRepository {
             return 1
             """, Long.class);
 
+    /** Preflight every index type before the first mutation: Lua does not roll back runtime errors. */
+    private static final RedisScript<Long> CREATE_INDEXED = new DefaultRedisScript<>("""
+            if redis.call('EXISTS', KEYS[1]) == 1 then return 0 end
+            local legacyType = redis.call('TYPE', KEYS[2]).ok
+            local orderedType = redis.call('TYPE', KEYS[3]).ok
+            if legacyType ~= 'none' and legacyType ~= 'set' then
+                return redis.error_reply('Invalid incident index type')
+            end
+            if orderedType ~= 'none' and orderedType ~= 'zset' then
+                return redis.error_reply('Invalid ordered incident index type')
+            end
+            redis.call('SET', KEYS[1], ARGV[1])
+            redis.call('SADD', KEYS[2], ARGV[2])
+            redis.call('ZADD', KEYS[3], 0, ARGV[3])
+            return 1
+            """, Long.class);
+
+    private volatile boolean orderedIndexReady;
     private final StringRedisTemplate redis;
     private final ObjectMapper objectMapper;
     private final Duration resultTtl;
@@ -48,6 +69,8 @@ public class RedisIncidentRepository implements IncidentRepository {
                                    @Value("${incidents.analysis-ttl:24h}") Duration resultTtl) {
         this.redis = redis;
         this.objectMapper = objectMapper;
+        if (resultTtl.isZero() || resultTtl.isNegative())
+            throw new IllegalArgumentException("incidents.analysis-ttl must be positive");
         this.resultTtl = resultTtl;
     }
 
@@ -57,15 +80,46 @@ public class RedisIncidentRepository implements IncidentRepository {
     }
 
     @Override
-    public List<Incident> findAll() {
-        Set<String> ids = redis.opsForSet().members(INDEX_KEY);
-        if (ids == null || ids.isEmpty()) return List.of();
-        List<String> values = redis.opsForValue().multiGet(ids.stream().map(RedisIncidentRepository::incidentKey).toList());
-        if (values == null) return List.of();
-        return values.stream().filter(Objects::nonNull)
-                .map(json -> read(json, Incident.class))
-                .sorted(Comparator.comparing(Incident::createdAt).thenComparing(Incident::id))
-                .toList();
+    public IncidentPage findPage(int limit, String after) {
+        IncidentCursor.requireLimit(limit);
+        String lower = IncidentCursor.decode(after);
+        ensureOrderedIndex();
+        Range<String> range = lower == null ? Range.unbounded()
+                : Range.from(Range.Bound.exclusive(lower)).to(Range.Bound.unbounded());
+        Set<String> members = redis.opsForZSet().rangeByLex(RedisKeys.orderedIndex(), range,
+                Limit.limit().count(limit + 1));
+        if (members == null || members.isEmpty()) return new IncidentPage(List.of(), null);
+        List<String> ordered = new ArrayList<>(members);
+        List<String> selected = ordered.subList(0, Math.min(limit, ordered.size()));
+        List<String> values = redis.opsForValue().multiGet(selected.stream()
+                .map(IncidentCursor::id).map(RedisIncidentRepository::incidentKey).toList());
+        List<Incident> items = values == null ? List.of() : values.stream().filter(Objects::nonNull)
+                .map(json -> read(json, Incident.class)).toList();
+        String next = ordered.size() > limit ? IncidentCursor.encode(selected.getLast()) : null;
+        return new IncidentPage(items, next);
+    }
+
+    /** Upgrade the legacy set in bounded batches once per application process; never rewrite incident data. */
+    private synchronized void ensureOrderedIndex() {
+        if (orderedIndexReady) return;
+        try (var cursor = redis.opsForSet().scan(INDEX_KEY, ScanOptions.scanOptions().count(256).build())) {
+            List<String> keys = new ArrayList<>(256);
+            while (cursor.hasNext()) {
+                keys.add(incidentKey(cursor.next()));
+                if (keys.size() == 256) { indexLegacyBatch(keys); keys.clear(); }
+            }
+            if (!keys.isEmpty()) indexLegacyBatch(keys);
+        }
+        orderedIndexReady = true;
+    }
+
+    private void indexLegacyBatch(List<String> keys) {
+        List<String> values = redis.opsForValue().multiGet(keys);
+        if (values == null) return;
+        for (String value : values) {
+            if (value != null) redis.opsForZSet().add(RedisKeys.orderedIndex(),
+                    IncidentCursor.member(read(value, Incident.class)), 0);
+        }
     }
 
     @Override
@@ -76,9 +130,10 @@ public class RedisIncidentRepository implements IncidentRepository {
 
     @Override
     public boolean create(Incident incident) {
-        boolean created = Boolean.TRUE.equals(redis.opsForValue().setIfAbsent(incidentKey(incident.id()), write(incident)));
-        if (created) redis.opsForSet().add(INDEX_KEY, incident.id());
-        return created;
+        Long created = redis.execute(CREATE_INDEXED,
+                List.of(incidentKey(incident.id()), INDEX_KEY, RedisKeys.orderedIndex()),
+                write(incident), incident.id(), IncidentCursor.member(incident));
+        return Long.valueOf(1).equals(created);
     }
 
     @Override

@@ -34,7 +34,11 @@ services:
       start_period: 5s
 
   app:
-    build: .
+    build:
+      context: .
+      args:
+        BUILD_COMMIT: ${BUILD_COMMIT:-unknown}
+        BUILD_SOURCE_STATE: ${BUILD_SOURCE_STATE:-unknown}
     ports:
       - "127.0.0.1:${APP_PORT:-18080}:8080"
     environment:

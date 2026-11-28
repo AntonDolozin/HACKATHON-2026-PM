@@ -132,11 +132,12 @@ class ApiInfrastructureTest {
 
     @Test void incidentStorageFailureKeepsTheCommonErrorEnvelope() throws Exception {
         var repository = org.mockito.Mockito.mock(com.hackathon.app.repository.IncidentRepository.class);
-        org.mockito.Mockito.when(repository.findAll()).thenThrow(new org.springframework.dao.DataAccessResourceFailureException("private Redis address"));
+        org.mockito.Mockito.when(repository.findPage(50, null)).thenThrow(new org.springframework.dao.DataAccessResourceFailureException("private Redis address"));
         var gateway = org.mockito.Mockito.mock(com.hackathon.app.analytics.AnalyticsGateway.class);
         var controller = new com.hackathon.app.server.webservice.IncidentController(
                 new com.hackathon.app.service.IncidentService(repository, gateway,
-                        new com.hackathon.app.service.AnalysisResultValidator()));
+                        new com.hackathon.app.service.AnalysisResultValidator(),
+                        new com.hackathon.app.service.IncidentLimits(mapper, 1_048_576)));
         MockMvc isolated = MockMvcBuilders.standaloneSetup(controller)
                 .setControllerAdvice(new com.hackathon.app.server.webservice.IncidentExceptionHandler(),
                         new AnalyticsExceptionHandler(mapper)).addFilters(new RequestIdFilter()).build();
@@ -154,6 +155,26 @@ class ApiInfrastructureTest {
 
     @RestController static class BrokenController {
         @GetMapping("/api/test-failure") public String fail() { throw new IllegalStateException("private-debug-value"); }
+    }
+
+    @Test void healthExposesBuildAndContractMetadataWithoutDependencies() throws Exception {
+        mvc.perform(get("/api/health")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ok"))
+                .andExpect(jsonPath("$.contractVersion").value("0.1"))
+                .andExpect(jsonPath("$.build.version").isString())
+                .andExpect(jsonPath("$.build.commit").isString())
+                .andExpect(jsonPath("$.build.sourceState").isString());
+    }
+
+    @Test void incompatiblePythonResultIsRejectedByTheJavaApi() throws Exception {
+        var result = mapper.readTree(example("statistics-result.json"));
+        ((com.fasterxml.jackson.databind.node.ObjectNode) result).put("contractVersion", "9.9");
+        python.expect(requestTo("http://127.0.0.1:8001/v1/statistics"))
+                .andRespond(withSuccess(mapper.writeValueAsString(result), MediaType.APPLICATION_JSON));
+        mvc.perform(post("/api/statistics").header("X-Request-Id", "contract-mismatch-001")
+                        .contentType(MediaType.APPLICATION_JSON).content(example("analysis-request.json")))
+                .andExpect(status().isBadGateway()).andExpect(jsonPath("$.code").value("ANALYTICS_INVALID_RESULT"))
+                .andExpect(jsonPath("$.requestId").value("contract-mismatch-001"));
     }
 
     private String example(String name) throws IOException {

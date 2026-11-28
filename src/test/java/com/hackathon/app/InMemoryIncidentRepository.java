@@ -3,6 +3,8 @@ package com.hackathon.app;
 import com.hackathon.app.domain.AnalysisKind;
 import com.hackathon.app.domain.Incident;
 import com.hackathon.app.repository.IncidentRepository;
+import com.hackathon.app.repository.IncidentPage;
+import com.hackathon.app.repository.IncidentCursor;
 
 import java.util.Comparator;
 import java.util.List;
@@ -29,9 +31,15 @@ class InMemoryIncidentRepository implements IncidentRepository {
     }
 
     @Override
-    public List<Incident> findAll() {
-        return incidents.values().stream()
-                .sorted(Comparator.comparing(Incident::createdAt).thenComparing(Incident::id)).toList();
+    public IncidentPage findPage(int limit, String after) {
+        IncidentCursor.requireLimit(limit);
+        String lower = IncidentCursor.decode(after);
+        var ordered = incidents.values().stream().sorted(Comparator.comparing(IncidentCursor::member))
+                .filter(item -> lower == null || IncidentCursor.member(item).compareTo(lower) > 0)
+                .limit(limit + 1L).toList();
+        var items = ordered.subList(0, Math.min(limit, ordered.size()));
+        return new IncidentPage(items, ordered.size() > limit
+                ? IncidentCursor.encode(IncidentCursor.member(items.getLast())) : null);
     }
 
     @Override

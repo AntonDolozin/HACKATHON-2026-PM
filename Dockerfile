@@ -1,9 +1,11 @@
 FROM maven:3.10-eclipse-temurin-25 AS build
+ARG BUILD_COMMIT=unknown
+ARG BUILD_SOURCE_STATE=unknown
 WORKDIR /workspace
 COPY pom.xml ./
 COPY src ./src
 COPY contracts ./contracts
-RUN mvn -B -ntp -DskipTests package
+RUN mvn -B -ntp -DskipTests -Dbuild.commit="$BUILD_COMMIT" -Dbuild.sourceState="$BUILD_SOURCE_STATE" package
 
 FROM eclipse-temurin:25-jre
 WORKDIR /app

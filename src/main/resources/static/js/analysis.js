@@ -7,6 +7,8 @@
   let savedId = null;
   let dirty = false;
   let busy = false;
+  let incidentCursor = null;
+  const incidentIds = new Set();
   const displayedModes = new Set();
   const storage = {
     get() { try { return localStorage.getItem('signal-sense-incident'); } catch { return null; } },
@@ -44,6 +46,7 @@
         headers: { 'Content-Type': 'application/json', ...(options.headers || {}) } });
       const body = await response.json().catch(() => null);
       if (!response.ok) throw new Error(apiError(body, response));
+      if (options.onResponse) options.onResponse(response);
       return body;
     } finally { clearTimeout(timer); }
   }
@@ -87,12 +90,39 @@
     $('input-summary').textContent = `${data.sources?.length || 0} sources · ${records} source records · ${data.evidence?.length || 0} evidence items`;
     clearResults();
   }
+  async function loadIncidentPage(after = null) {
+    let next = null;
+    const path = after ? `/api/incidents?after=${encodeURIComponent(after)}` : '/api/incidents';
+    const incidents = await request(path, { onResponse(response) {
+      next = response.headers?.get?.('X-Next-Cursor') || null;
+    } });
+    for (const item of incidents) {
+      if (incidentIds.has(item.id)) continue;
+      incidentIds.add(item.id);
+      $('incident').add(new Option(`${item.id} — ${item.title}`, item.id));
+    }
+    incidentCursor = next;
+    $('more-incidents').hidden = !incidentCursor;
+  }
   async function refreshIncidents(selected = savedId) {
-    const incidents = await request('/api/incidents');
     $('incident').replaceChildren(new Option('Choose an incident…', ''));
-    for (const item of incidents) $('incident').add(new Option(`${item.id} — ${item.title}`, item.id));
+    incidentIds.clear();
+    incidentCursor = null;
+    $('more-incidents').hidden = true;
+    await loadIncidentPage();
+    // A just-saved or restored incident can lie beyond the first page.
+    if (selected && !incidentIds.has(selected)) {
+      const item = await request(`/api/incidents/${encodeURIComponent(selected)}`);
+      incidentIds.add(item.id);
+      $('incident').add(new Option(`${item.id} — ${item.title}`, item.id));
+    }
     if (selected) $('incident').value = selected;
   }
+  $('more-incidents').addEventListener('click', () => task(async () => {
+    if (!incidentCursor) return;
+    await loadIncidentPage(incidentCursor);
+    message('More saved incidents loaded.');
+  }));
   function list(parent, title, values) {
     if (!values?.length) return;
     parent.append(node('h3', title));

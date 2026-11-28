@@ -11,6 +11,8 @@ import com.hackathon.app.analytics.model.StatisticsResult;
 import com.hackathon.app.domain.AnalysisKind;
 import com.hackathon.app.domain.Incident;
 import com.hackathon.app.repository.IncidentRepository;
+import com.hackathon.app.repository.IncidentPage;
+import com.hackathon.app.repository.IncidentCursor;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
@@ -27,16 +29,20 @@ public class IncidentService {
     private final IncidentRepository incidents;
     private final AnalyticsGateway analytics;
     private final AnalysisResultValidator validator;
+    private final IncidentLimits limits;
 
     public IncidentService(IncidentRepository incidents, AnalyticsGateway analytics,
-                           AnalysisResultValidator validator) {
+                           AnalysisResultValidator validator, IncidentLimits limits) {
         this.incidents = incidents;
         this.analytics = analytics;
         this.validator = validator;
+        this.limits = limits;
     }
 
-    public List<Incident> list() {
-        return incidents.findAll();
+    public IncidentPage list(int limit, String after) {
+        IncidentCursor.requireLimit(limit);
+        IncidentCursor.decode(after);
+        return incidents.findPage(limit, after);
     }
 
     public Incident get(String id) {
@@ -51,6 +57,7 @@ public class IncidentService {
         for (int attempt = 0; attempt < UPDATE_ATTEMPTS; attempt++) {
             String candidate = generated ? incidents.nextId() : id;
             Incident incident = Incident.create(candidate, title, symptoms, initialHypothesis, evidence, sources, Instant.now());
+            limits.validate(incident);
             if (incidents.create(incident)) return incident;
             if (!generated) throw new IncidentConflictException("Incident " + id + " already exists");
             // A generated ID can collide with a manually chosen one; take the next number.
@@ -81,6 +88,7 @@ public class IncidentService {
         for (int attempt = 0; attempt < UPDATE_ATTEMPTS; attempt++) {
             Incident current = get(id);
             Incident updated = change.apply(current);
+            limits.validate(updated);
             if (incidents.replace(updated, current.revision())) return updated;
         }
         throw new IncidentConflictException("Incident " + id + " is being changed concurrently, try again");
@@ -101,12 +109,19 @@ public class IncidentService {
         return analyse(request, AnalysisKind.DIAGNOSIS, analytics::predict, validator::validate);
     }
 
+    /** A snapshot is accepted only if its incident revision stayed stable throughout both result reads. */
     public AnalysisSnapshot latestResults(String id) {
-        Incident incident = get(id);
-        long revision = incident.revision();
-        return new AnalysisSnapshot(id, revision,
-                incidents.findResult(id, revision, AnalysisKind.STATISTICS, StatisticsResult.class).orElse(null),
-                incidents.findResult(id, revision, AnalysisKind.DIAGNOSIS, DiagnosisResult.class).orElse(null));
+        for (int attempt = 0; attempt < UPDATE_ATTEMPTS; attempt++) {
+            Incident incident = get(id);
+            long revision = incident.revision();
+            StatisticsResult statistics = incidents.findResult(id, revision, AnalysisKind.STATISTICS, StatisticsResult.class).orElse(null);
+            DiagnosisResult diagnosis = incidents.findResult(id, revision, AnalysisKind.DIAGNOSIS, DiagnosisResult.class).orElse(null);
+            if (get(id).revision() != revision) continue;
+            if (statistics != null) validator.validateContractVersion(statistics.contractVersion());
+            if (diagnosis != null) validator.validateContractVersion(diagnosis.contractVersion());
+            return new AnalysisSnapshot(id, revision, statistics, diagnosis);
+        }
+        throw new IncidentConflictException("Incident " + id + " changed while results were being read, try again");
     }
 
     /**

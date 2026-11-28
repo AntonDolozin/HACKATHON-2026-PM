@@ -269,4 +269,54 @@ class IncidentApiTest {
             return new String(stream.readAllBytes(), StandardCharsets.UTF_8);
         }
     }
+
+    @Test void listsBoundedPagesAndRejectsInvalidCursors() throws Exception {
+        createIncident("{\"id\":\"PAGE-1\",\"title\":\"First\"}").andExpect(status().isCreated());
+        createIncident("{\"id\":\"PAGE-2\",\"title\":\"Second\"}").andExpect(status().isCreated());
+        createIncident("{\"id\":\"PAGE-3\",\"title\":\"Third\"}").andExpect(status().isCreated());
+        var first = mvc.perform(get("/api/incidents").param("limit", "2")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(header().string("X-Page-Limit", "2"))
+                .andExpect(header().exists("X-Next-Cursor")).andExpect(header().exists("Link"))
+                .andExpect(jsonPath("$[0].id").value("PAGE-1")).andReturn();
+        String cursor = first.getResponse().getHeader("X-Next-Cursor");
+        createIncident("{\"id\":\"PAGE-4\",\"title\":\"Added between pages\"}").andExpect(status().isCreated());
+        mvc.perform(get("/api/incidents").param("limit", "2").param("after", cursor))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].id").value("PAGE-3")).andExpect(jsonPath("$[1].id").value("PAGE-4"))
+                .andExpect(header().doesNotExist("X-Next-Cursor"));
+        for (String limit : new String[]{"0", "101", "oops"})
+            mvc.perform(get("/api/incidents").param("limit", limit)).andExpect(status().isBadRequest());
+        mvc.perform(get("/api/incidents").param("after", "bad-cursor")).andExpect(status().isBadRequest());
+        mvc.perform(get("/api/incidents").param("after", "")).andExpect(status().isBadRequest());
+    }
+
+    @Test void oversizedIncidentBodyIsRejectedBeforeJsonParsingAndHasARequestId() throws Exception {
+        mvc.perform(post("/api/incidents").header("X-Request-Id", "incident-too-big")
+                .contentType(MediaType.APPLICATION_JSON).content("x".repeat(1_048_577)))
+                .andExpect(status().isPayloadTooLarge()).andExpect(jsonPath("$.code").value("PAYLOAD_TOO_LARGE"))
+                .andExpect(jsonPath("$.requestId").value("incident-too-big"))
+                .andExpect(header().string("X-Request-Id", "incident-too-big"));
+        org.junit.jupiter.api.Assertions.assertTrue(repository.findPage(50, null).items().isEmpty());
+    }
+
+    @Test void repeatedSmallEvidenceWritesCannotOverfillAnIncident() throws Exception {
+        var body = objectMapper.createObjectNode().put("id", "INC-001").put("title", "Limit boundary");
+        var evidence = body.putArray("evidence");
+        for (int i = 0; i < 1000; i++) evidence.add(((ObjectNode) objectMapper.readTree(EVIDENCE_E1)).deepCopy().put("id", "ITEM-" + i));
+        createIncident(body.toString()).andExpect(status().isCreated());
+        addEvidence(EVIDENCE_E2).andExpect(status().isPayloadTooLarge())
+                .andExpect(jsonPath("$.code").value("PAYLOAD_TOO_LARGE"));
+        mvc.perform(get("/api/incidents/INC-001")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.revision").value(1)).andExpect(jsonPath("$.evidence.length()").value(1000));
+    }
+    @Test void theDefaultListIsBoundedEvenWithoutQueryParameters() throws Exception {
+        for (int i = 0; i < 51; i++) repository.create(com.hackathon.app.domain.Incident.create(
+                "DEFAULT-" + i, "List boundary", java.util.List.of(), null, java.util.List.of(),
+                java.util.List.of(), java.time.Instant.parse("2026-11-28T12:00:00Z").plusSeconds(i)));
+        mvc.perform(get("/api/incidents")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(50))
+                .andExpect(header().string("X-Page-Limit", "50"))
+                .andExpect(header().exists("X-Next-Cursor"));
+    }
 }
