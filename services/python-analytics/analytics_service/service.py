@@ -1,18 +1,48 @@
 """Fixed typed entry points; mock fixtures never masquerade as live inference."""
-import importlib
 import json
+import logging
+import types
 from datetime import datetime, timezone
 from enum import Enum
 from pathlib import Path
 
+from scripts import prediction
+
 from .models import AnalysisData, AnalysisRequest, DiagnosisResult, StatisticsResult
 from .settings import Settings, get_settings
 
-CONTRACTS = Path(__file__).resolve().parents[3] / "contracts" / "examples"
-MODULES = {"statistics": "scripts.statistics", "prediction": "scripts.prediction"}
+logger = logging.getLogger(__name__)
+
+
+def _contracts_dir() -> Path:
+    """Locate contracts/examples from a source checkout; the container may not have it."""
+    for parent in Path(__file__).resolve().parents:
+        candidate = parent / "contracts" / "examples"
+        if candidate.is_dir():
+            return candidate
+    return Path(__file__).resolve().parents[1] / "contracts" / "examples"
+
+
+CONTRACTS = _contracts_dir()
 CASES = {"hidden_cause": "diagnosis-hidden-cause.json",
          "initial_confirmed": "diagnosis-initial-confirmed.json",
          "insufficient_data": "diagnosis-insufficient-data.json"}
+
+try:
+    # Statistics is owned by another component. A temporary breakage in that module
+    # must not disable diagnosis, so the import is contained here.
+    from scripts import statistics
+except Exception:
+    logger.warning(
+        "scripts.statistics cannot be imported; /v1/statistics will return NOT_IMPLEMENTED. "
+        "Diagnosis is unaffected."
+    )
+    statistics = types.ModuleType("scripts.statistics")
+
+    def _unavailable(data):
+        raise NotImplementedError("Statistics calculation is not implemented.")
+
+    statistics.run = _unavailable
 
 
 class Operation(Enum):
@@ -27,21 +57,51 @@ class ScriptService:
 
     def run(self, operation: Operation, data: AnalysisData) -> StatisticsResult | DiagnosisResult:
         model = StatisticsResult if operation is Operation.STATISTICS else DiagnosisResult
-        if self.mode == "live":
-            result = model.model_validate(importlib.import_module(MODULES[operation.value]).run(data))
+        if operation is Operation.STATISTICS:
+            raw = statistics.run(data) if self.mode == "live" else self._mock(operation, data)
+        elif operation is Operation.PREDICTION:
+            if self.mode != "live":
+                raw = self._mock(operation, data)
+            else:
+                observations = self._observations(data)
+                raw = (prediction.run(data) if observations is None
+                       else prediction.run(data, observations=observations))
         else:
-            result = self._mock(operation, data)
+            raise ValueError(f"Unsupported analysis operation: {operation!r}")
+        result = model.model_validate(raw)
         self._check_references(result, data)
         return result
+
+    @staticmethod
+    def _observations(data: AnalysisData):
+        """Use Anton's statistics when available; diagnosis still works without it."""
+        try:
+            result = statistics.run(data)
+        except NotImplementedError:
+            return None
+        except Exception:  # Optional enrichment must not hide the deterministic diagnosis.
+            logger.warning("Statistics failed; diagnosis will run without statistical observations",
+                           exc_info=True)
+            return None
+        return result.observations if isinstance(result, StatisticsResult) else None
 
     @staticmethod
     def _read(name):
         return json.loads((CONTRACTS / name).read_text(encoding="utf-8"))
 
+    def _canonical_sample(self):
+        """Return the mock sample when it exists; a missing fixture is not a crash."""
+        try:
+            return AnalysisRequest.model_validate(self._read("request-vip-churn.json")).data
+        except (OSError, ValueError):
+            logger.info("Mock sample request-vip-churn.json is unavailable; using the demo fallback")
+            return None
+
     def _mock(self, operation, data):
-        canonical = AnalysisRequest.model_validate(self._read("request-vip-churn.json")).data
+        canonical = self._canonical_sample()
         meta = {"mode": "mock", "llm": "stub", "generatedAt": datetime.now(timezone.utc)}
-        if (data.sources == canonical.sources and data.evidence == canonical.evidence
+        if (canonical is not None
+                and data.sources == canonical.sources and data.evidence == canonical.evidence
                 and data.symptoms == canonical.symptoms and data.title == canonical.title
                 and data.initial_hypothesis == canonical.initial_hypothesis):
             name = "statistics-vip-churn.json" if operation is Operation.STATISTICS else CASES[data.mock_case or "hidden_cause"]

@@ -13,6 +13,7 @@ from analytics_service.models import ApiError, ImportRequest
 from analytics_service.settings import Settings
 
 ROOT = Path(__file__).resolve().parents[3]
+LIVE = Settings(_env_file=None, mode="live")
 
 
 def load(relative):
@@ -74,7 +75,7 @@ class AdapterAndScenarioTest(unittest.TestCase):
             payload = load(f"data/samples/{name}.json")
             expected = load(f"data/expected/{name}.json")
             self.assertNotIn("futureEvaluation", payload)
-            status, _, _ = invoke("/v1/statistics", payload)
+            status, _, _ = invoke("/v1/statistics", payload, settings=LIVE)
             self.assertEqual(expected["analysisHttpStatus"], status)
             status, normalized, _ = invoke("/v1/imports", {"format": "json", "content": json.dumps(payload)})
             self.assertEqual(expected["importHttpStatus"], status)
@@ -89,7 +90,7 @@ class ErrorAndTracingTest(unittest.TestCase):
             ("/v1/statistics", {}, {"method": "GET"}, 405),
             ("/v1/statistics", {}, {"CONTENT_TYPE": "text/plain"}, 415),
             ("/v1/statistics", {"data": None}, {}, 400),
-            ("/v1/statistics", {"data": {}}, {}, 501),
+            ("/v1/statistics", {"data": {}}, {"settings": LIVE}, 501),
             ("/v1/statistics", {}, {"settings": Settings(_env_file=None, max_body_bytes=1)}, 413),
             ("/v1/imports", {"format": "csv", "content": "wrong-header"}, {}, 400),
         ]
@@ -104,7 +105,7 @@ class ErrorAndTracingTest(unittest.TestCase):
 
     def test_missing_or_invalid_ids_generate_uuids(self):
         for incoming in (None, "bad id", "x" * 65, "bad\nheader"):
-            status, body, headers = invoke("/v1/statistics", request_id=incoming)
+            status, body, headers = invoke("/v1/statistics", request_id=incoming, settings=LIVE)
             self.assertEqual(501, status)
             UUID(body["requestId"])
             self.assertEqual(body["requestId"], headers["X-Request-Id"])
@@ -113,7 +114,7 @@ class ErrorAndTracingTest(unittest.TestCase):
     def test_parallel_requests_do_not_leak_ids(self):
         ids = [f"parallel-{index}" for index in range(8)]
         def run(request_id):
-            status, body, headers = invoke("/v1/statistics", request_id=request_id)
+            status, body, headers = invoke("/v1/statistics", request_id=request_id, settings=LIVE)
             return status, body["requestId"], headers["X-Request-Id"]
         with ThreadPoolExecutor(max_workers=4) as pool:
             results = list(pool.map(run, ids))

@@ -13,9 +13,9 @@ Obálka požiadavky zostáva `{"data": {...}}`. `incidentId`, `symptoms` a `evid
 
 Java prijíma rovnaký rozšírený obsah, ktorý odovzdáva Pythonu. Vyhľadanie `incidentId` v Redis zatiaľ nie je implementované; samotné ID preto nespúšťa načítanie evidence.
 
-Časy v príkladoch sú v UTC. Zoznamy `evidenceIds`, `supportingEvidenceIds` a `contradictingEvidenceIds` majú odkazovať na pôvodnú evidence. Overenie existencie týchto odkazov a vecnej správnosti výsledku patrí k budúcej aplikačnej logike.
+Časy v príkladoch sú v UTC. Zoznamy `evidenceIds`, `supportingEvidenceIds` a `contradictingEvidenceIds` majú odkazovať na pôvodnú evidence. Python diagnostika overuje existenciu týchto odkazov pred vrátením výsledku a Java `AnalysisResultValidator` ich overuje pred uložením; neexistujúce ID sú chyba, nie tichý úspech.
 
-`status` diagnostiky môže byť `completed` alebo `insufficient_data`. Aktuálny server stále vracia `501 NOT_IMPLEMENTED`; ukážkové odpovede sa používajú iba v testoch. Štruktúra výsledkov neurčuje konkrétnu metódu výpočtu ani model.
+`status` diagnostiky môže byť `completed` alebo `insufficient_data`. Diagnostika (`/v1/predictions`) je implementovaná ako deterministická heuristika: porovnáva počiatočnú hypotézu s alternatívami, používa časové poradie udalostí a vracia `insufficient_data`, keď chýba nezávislé potvrdenie alebo prevládajú protidôkazy. Nejde o štatisticky kalibrovanú pravdepodobnosť. Štatistika (`/v1/statistics`) zostáva zástupná a vracia `501 NOT_IMPLEMENTED`. Podrobnosti sú v [docs/DIAGNOSIS.md](../docs/DIAGNOSIS.md). Štruktúra výsledkov neurčuje konkrétnu metódu výpočtu ani model.
 
 Po zmene modelov spustite z `services/python-analytics`:
 
