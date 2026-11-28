@@ -98,8 +98,11 @@ class IncidentApiTest {
 
     @Test
     void unknownIncidentReturns404() throws Exception {
-        mvc.perform(get("/api/incidents/INC-404")).andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.code").value("INCIDENT_NOT_FOUND"));
+        mvc.perform(get("/api/incidents/INC-404").header("X-Request-Id", "incident-missing-001")).andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("INCIDENT_NOT_FOUND"))
+                .andExpect(jsonPath("$.details").isArray())
+                .andExpect(jsonPath("$.requestId").value("incident-missing-001"))
+                .andExpect(header().string("X-Request-Id", "incident-missing-001"));
         mvc.perform(post("/api/incidents/INC-404/evidence").contentType(MediaType.APPLICATION_JSON).content(EVIDENCE_E1))
                 .andExpect(status().isNotFound());
         mvc.perform(post("/api/statistics").contentType(MediaType.APPLICATION_JSON)

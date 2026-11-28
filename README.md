@@ -1,13 +1,13 @@
 # Hackathon App
 
-Základ aplikácie Dr. House: Java 21, Spring Boot 3.2.4, Thymeleaf, Redis a samostatná analytická služba Python. Pripravené sú typované kontrakty, validácia, konfigurácia a spoločné spustenie služieb. Výpočty, predikčný model a spúšťanie skriptov **zatiaľ nie sú implementované**. Platné analytické požiadavky stále vracajú `501 NOT_IMPLEMENTED`.
+Základ aplikácie Dr. House: Java 21, Spring Boot 3.2.4, Thymeleaf, Redis a samostatná analytická služba Python. Pripravené sú typované kontrakty, normalizácia CSV/JSON, jednotné chyby, sledovanie požiadaviek a spoločné spustenie služieb. Výpočty, predikčný model a spúšťanie skriptov **zatiaľ nie sú implementované**. Platné analytické požiadavky stále vracajú `501 NOT_IMPLEMENTED`.
 
 ## Architektúra
 
 ```text
 Prehliadač → Java / Spring Boot :8080
              ├── Thymeleaf: úvodná stránka, štatistika, predikcie
-             ├── Redis :6379 (konfigurácia; operácie s údajmi ešte chýbajú)
+             ├── Redis :6379 (incidenty a výsledky podľa revízie)
              └── AnalyticsGateway → HTTP → Python :8001
                                             ├── validácia typovaných vstupov a výsledkov
                                             └── ScriptService.run(...) [zástupná implementácia]
@@ -15,7 +15,7 @@ Prehliadač → Java / Spring Boot :8080
                                                   └── scripts/prediction.py
 ```
 
-Java prijíma údaje a odovzdáva ich Pythonu. Python nemá priamy prístup k Redis. Samotné `incidentId` zatiaľ nespúšťa vyhľadanie incidentu v databáze.
+Java prijíma údaje a odovzdáva ich Pythonu. Python nemá priamy prístup k Redis. Požiadavka obsahujúca iba `incidentId` načíta aktuálny incident z Redis; inline evidence sa odovzdáva priamo.
 
 ## Spustenie celého projektu cez Docker
 
@@ -82,7 +82,7 @@ src/main/java/com/hackathon/app/
   config/                         Konfigurácia HTTP klienta
   server/controller/              Stránky Thymeleaf
   server/webservice/              API a spracovanie chýb
-  domain/, repository/, service/  Miesto pre budúcu aplikačnú logiku a Redis
+  domain/, repository/, service/  Incidenty, Redis perzistencia a riadenie analýzy
 src/main/resources/               Nastavenia, šablóny a štýly
 services/python-analytics/
   analytics_service/models/       Pydantic modely vstupu a výsledkov
@@ -107,14 +107,15 @@ Koreňový `.env` číta Docker Compose. Služba Python pri lokálnom spustení 
 | `ANALYTICS_BASE_URL` | `http://127.0.0.1:8001` | Adresa Pythonu pre lokálnu Java aplikáciu |
 | `ANALYTICS_HOST` | `127.0.0.1` | Lokálna adresa Pythonu; v kontajneri `0.0.0.0` |
 | `ANALYTICS_PORT` | `8001` | Hostiteľský port v Compose alebo port lokálneho Pythonu |
-| `ANALYTICS_MAX_BODY_BYTES` | `1048576` | Maximálna veľkosť HTTP požiadavky na Python v bajtoch |
+| `ANALYTICS_MAX_BODY_BYTES` | `1048576` | Limit serializovaného vstupu Java → Python aj HTTP požiadavky na Python v bajtoch |
+| `ANALYTICS_MAX_IMPORT_ROWS` | `1000` | Maximálny počet záznamov pri importe |
 | `ANALYTICS_LOG_LEVEL` | `INFO` | Úroveň logovania služby Python |
 | `REDIS_HOST` | `127.0.0.1` | Adresa Redis pre lokálnu Java aplikáciu |
 | `REDIS_PORT` | `6379` | Hostiteľský port v Compose alebo port Redis pre lokálnu Java aplikáciu |
 | `REDIS_DATABASE` | `0` | Číslo databázy Redis pri lokálnom spustení |
 | `REDIS_USERNAME`, `REDIS_PASSWORD` | prázdne | Voliteľné prihlasovacie údaje lokálnej Java aplikácie |
 
-Dodané Compose prostredie používa lokálny Redis bez autentifikácie a porty publikuje iba na loopback adrese. Premenné pre databázu a prihlasovacie údaje sa do kontajnera Java týmto Compose súborom neprenášajú. Automatické vyhľadávanie Redis repozitárov zostáva vypnuté; operácie s údajmi doplní aplikačná vrstva.
+Dodané Compose prostredie používa lokálny Redis bez autentifikácie a porty publikuje iba na loopback adrese. Premenné pre databázu a prihlasovacie údaje sa do kontajnera Java týmto Compose súborom neprenášajú. Automatické vyhľadávanie Redis repozitárov zostáva vypnuté; incidenty a výsledky ukladá `RedisIncidentRepository`.
 
 Nastavenia Pythonu sa kontrolujú pri spustení. Port musí byť 1–65535 a limit požiadavky kladný. Povolené úrovne logovania sú `DEBUG`, `INFO`, `WARNING`, `ERROR` a `CRITICAL`.
 
@@ -122,6 +123,7 @@ Nastavenia Pythonu sa kontrolujú pri spustení. Port musí byť 1–65535 a lim
 
 | Java API | Python API | Aktuálny výsledok pre platný vstup |
 | --- | --- | --- |
+| `POST /api/imports` | `POST /v1/imports` | `200` – normalizovaný vstup |
 | `POST /api/statistics` | `POST /v1/statistics` | `501 NOT_IMPLEMENTED` |
 | `POST /api/predictions` | `POST /v1/predictions` | `501 NOT_IMPLEMENTED` |
 
@@ -133,7 +135,7 @@ Overenie z koreňového adresára projektu:
 Invoke-WebRequest -Method Post -Uri http://localhost:8080/api/statistics -ContentType application/json -InFile contracts/examples/analysis-request.json
 ```
 
-HTTP 501 je očakávaná odpoveď zástupnej implementácie. PowerShell ju môže zobraziť ako chybu. Neplatný vstup vracia 400. Java vracia 503 pri nedostupnom Pythone a 502 pri inej chybovej odpovedi služby Python; časové limity pripojenia a odpovede zostávajú 2 a 5 sekúnd.
+HTTP 501 je očakávaná odpoveď zástupnej implementácie. PowerShell ju môže zobraziť ako chybu. Neplatný vstup vracia 400. Java zachováva chyby vstupu 400 a 413 z Pythonu, vracia 503 pri nedostupnom spojení a 502 pri ostatných chybových odpovediach; časové limity pripojenia a odpovede zostávajú 2 a 5 sekúnd.
 
 ### Incidenty (Redis)
 
@@ -165,6 +167,14 @@ Z `services/python-analytics`:
 uv run --locked python -m unittest discover -s tests -v
 ```
 
-Testy oboch jazykov používajú tie isté JSON príklady. Overujú validáciu, typované odpovede, nedostupnosť Pythonu, zachovanie HTTP 501 a nastavenia. Funkčné výpočty a perzistencia sa zatiaľ neoverujú, pretože ešte nie sú implementované.
+Testy oboch jazykov používajú tie isté JSON príklady. Overujú validáciu, typované odpovede, nedostupnosť Pythonu, zachovanie HTTP 501 a nastavenia. Výpočty ešte nie sú implementované. Testy incidentov používajú pamäťový repozitár; nenahrádzajú overenie živého Redis.
 
 Po úprave závislostí v `pyproject.toml` spustite `uv lock` a `uv sync --locked` v adresári služby Python a odovzdajte aktualizovaný `uv.lock`. Docker používa uzamknuté verzie. Po zmene modelov postupujte podľa `contracts/README.md` a znovu exportujte schémy.
+
+## Rozšírenia kostry
+
+- [Import CSV/JSON, jednotné chyby a requestId](docs/API_AND_TRACING_SK.md).
+- [Syntetické vstupy a oddelené očakávané výsledky](data/README.md).
+- [Kľúče Redis, verzie vstupov a neaktuálne výsledky](docs/REDIS_SK.md).
+
+Import je funkčný krok normalizácie. Výpočty zostávajú zástupné; incidenty a výsledky sa už ukladajú v Redis; nové scenáre netvrdia kvalitu budúceho modelu.

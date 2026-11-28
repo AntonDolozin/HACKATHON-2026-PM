@@ -7,3 +7,4 @@ target
 **/*.pyc
 .env
 **/.env
+data/expected/

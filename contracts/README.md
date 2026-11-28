@@ -25,3 +25,11 @@ uv run --locked python -m unittest discover -s tests -v
 ```
 
 Aktualizujte aj príslušné Java záznamy v `analytics/model/`, príklady a Java kontraktové testy. Testy oboch jazykov čítajú rovnaké príklady z `contracts/examples/`.
+
+## Import a chyby
+
+`examples/import-request.json` ukazuje požiadavku pre `/api/imports` a `/v1/imports`. Odpoveď importu používa existujúci `AnalysisRequest`; import nič neukladá a nespúšťa analýzu. `schemas/import-request.schema.json` definuje vstup.
+
+`examples/api-error.json` a `schemas/api-error.schema.json` definujú spoločnú chybu `code`, `message`, `details`, `requestId`. Hlavička `X-Request-Id` sa prenáša medzi Java a Pythonom. Podrobnosti sú v [dokumentácii API](../docs/API_AND_TRACING_SK.md).
+
+Testovacie vstupy sú v `data/samples/`, očakávané odpovede iba v `data/expected/`. [Pravidlá Redis](../docs/REDIS_SK.md) nemenia transportný kontrakt a zatiaľ nevykonávajú operácie v databáze.

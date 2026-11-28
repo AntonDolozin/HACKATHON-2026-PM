@@ -6,12 +6,12 @@ import unittest
 from unittest.mock import patch
 
 from pydantic import ValidationError
-from analytics_service.models import AnalysisRequest, DiagnosisResult, StatisticsResult
+from analytics_service.models import AnalysisRequest, DiagnosisResult, StatisticsResult, ApiError, ImportRequest
 from analytics_service.settings import Settings
 
 CONTRACTS = Path(__file__).resolve().parents[3] / "contracts"
 MODELS = {"analysis-request": AnalysisRequest, "statistics-result": StatisticsResult,
-          "diagnosis-result": DiagnosisResult}
+          "diagnosis-result": DiagnosisResult, "import-request": ImportRequest, "api-error": ApiError}
 
 
 class SettingsAndContractsTest(unittest.TestCase):
