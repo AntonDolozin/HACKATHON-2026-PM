@@ -1,6 +1,6 @@
 # Integration decisions and handover
 
-> Current integration state, checked against source commit `b83fda2` on 2026-11-28. Finance workflow: [FINANCE_WORKFLOW.md](FINANCE_WORKFLOW.md).
+> Current integration state on `main`, checked on 2026-11-28. Finance workflow: [FINANCE_WORKFLOW.md](FINANCE_WORKFLOW.md).
 
 The attached patch was prepared against an older skeleton. Its runnable demo, finance fixtures, LLM boundary and readiness check have been adapted to the current repository rather than replacing its typed models and dependency setup.
 
@@ -18,6 +18,10 @@ The attached patch was prepared against an older skeleton. Its runnable demo, fi
 ## Connected frontend and stored incidents
 
 `/statistics` and `/predictions` use the connected `analysis.html` interface and `analysis.js`. The interface imports or loads input, saves an incident through the Java API, runs statistics and diagnosis by incident ID, and renders results. The landing page links directly to `/predictions` through **Analyze incident**.
+
+The browser calls Java only: it loads the synthetic sample, imports JSON/CSV through `/api/imports`, persists incidents in Redis and requests both analyses through Java. Editing a loaded incident creates a new incident when saved. Analysis results are loaded for the current revision only. Readiness and result labels distinguish `live`, `mock`, unavailable and unknown modes.
+
+The homepage remains a separate local illustrative workspace. Its case filters, evidence toggles, local watchlist, methodology dialogs and exports do not claim to read or update saved incidents. Use **Connected** or **Analyze incident** to open the API-backed workflow.
 
 Redis stores incidents, evidence, sources and revision-specific analysis results. An analysis request containing only `incidentId` loads the stored input before calling Python. Adding evidence or a source increments the revision; results from earlier revisions are not returned as current. Python has no direct Redis access.
 

@@ -1,50 +1,140 @@
 async function verifyMichaelaUi(fs, vm, root) {
-  const results=[];
-  const landing=await fs.readFile(root+'/src/main/resources/static/js/app.js','utf8');
-  const analysis=await fs.readFile(root+'/src/main/resources/static/js/analysis.js','utf8');
-  function assert(name,condition){if(!condition)throw Error(name);results.push(name);}
-  for(const scenario of ['live','mock','unknown','down','offline']){
-    const node={textContent:''};let finished;
-    const context=vm.createContext({document:{getElementById(){return node;}},
-      AbortController:class{constructor(){this.signal={};}abort(){}},
-      setTimeout(){return 1;},clearTimeout(){finished=true;},
-      fetch:async()=>{if(scenario==='offline')throw Error('offline');return {ok:scenario!=='down',json:async()=>({status:scenario==='down'?'DOWN':'UP',components:{python:{mode:scenario}}})};}});
-    vm.runInContext(landing,context);
-    for(let i=0;i<15&&!finished;i++)await Promise.resolve();
-    assert('Homepage handles '+scenario+' without claiming the dashboard is computed',node.textContent.includes('illustrative')&&
-      (scenario!=='mock'||node.textContent.includes('mock mode'))&&
-      (scenario!=='unknown'||node.textContent.includes('not reported'))&&
-      (scenario!=='offline'||node.textContent.includes('could not be checked')));
+  const results = [];
+  const assert = (name, condition) => { if (!condition) throw Error(name); results.push(name); };
+  const landing = await fs.readFile(root + '/src/main/resources/static/js/app.js', 'utf8');
+  const analysis = await fs.readFile(root + '/src/main/resources/static/js/analysis.js', 'utf8');
+  const templates = await Promise.all([
+    fs.readFile(root + '/src/main/resources/templates/index.html', 'utf8'),
+    fs.readFile(root + '/src/main/resources/templates/analysis.html', 'utf8')
+  ]);
+
+  for (const scenario of ['live', 'mock', 'unknown', 'down', 'offline']) {
+    const node = { textContent: '' }; let finished;
+    const context = vm.createContext({ document: { getElementById() { return node; } },
+      AbortController: class { constructor() { this.signal = {}; } abort() {} },
+      setTimeout() { return 1; }, clearTimeout() { finished = true; },
+      fetch: async () => { if (scenario === 'offline') throw Error('offline'); return { ok: scenario !== 'down', json: async () => ({ status: scenario === 'down' ? 'DOWN' : 'UP', components: { python: { mode: scenario } } }) }; } });
+    vm.runInContext(landing, context);
+    for (let i = 0; i < 15 && !finished; i++) await Promise.resolve();
+    assert('Homepage handles ' + scenario + ' without claiming the dashboard is computed', node.textContent.includes('illustrative') &&
+      (scenario !== 'mock' || node.textContent.includes('mock mode')) &&
+      (scenario !== 'unknown' || node.textContent.includes('not reported')) &&
+      (scenario !== 'offline' || node.textContent.includes('could not be checked')));
   }
-  const nodes=new Map();
-  function element(id){if(!nodes.has(id))nodes.set(id,{textContent:'',value:'',hidden:false,children:[],append(...v){this.children.push(...v);},replaceChildren(...v){this.children=[...v];},addEventListener(){},add(){}});return nodes.get(id);}
-  const sandbox={document:{getElementById:element,createElement:tag=>({tag,textContent:'',children:[],append(...v){this.children.push(...v);}}),querySelectorAll(){return [];}},
-    AbortController:class{constructor(){this.signal={};}abort(){}},setTimeout(){return 1;},clearTimeout(){},Option:class{},
-    localStorage:{getItem(){throw Error('denied');},setItem(){throw Error('denied');}},
-    fetch:async path=>{if(path==='/api/health/ready')throw Error('offline');return {ok:true,json:async()=>[]};}};
-  const context=vm.createContext(sandbox);
-  const marker=analysis.lastIndexOf('  task(async () => {');
-  const exported=analysis.slice(0,marker)+'globalThis.ui={renderStatistics,renderDiagnosis,clearResults,storage};\nglobalThis.startup='+analysis.slice(marker).trimStart();
-  vm.runInContext(exported,context);await context.startup;
-  const ui=context.ui;
-  assert('Unready services replace the loading indicator',element('service-state').textContent==='Services not ready');
-  assert('Readiness errors remain visible while incident-list loading is attempted',element('notice').textContent.includes('Readiness check failed'));
-  assert('Unavailable browser storage does not interrupt server saving',ui.storage.get()===null&&ui.storage.set('INC-1')===undefined);
-  ui.clearResults();ui.renderDiagnosis({status:'insufficient_data',meta:{mode:'mock'},hypotheses:[]});
-  assert('A diagnosis-only mock response is clearly labelled',element('mode').textContent==='Demo · canned response');
-  ui.clearResults();ui.renderDiagnosis({status:'insufficient_data',meta:{mode:'live'},hypotheses:[]});
-  assert('A diagnosis-only live response is explicitly labelled',element('mode').textContent==='Computed · transparent rules');
-  ui.clearResults();ui.renderDiagnosis({status:'insufficient_data',hypotheses:[]});
-  assert('Missing mode metadata is never presented as live',element('mode').textContent==='Analysis mode not reported');
-  ui.clearResults();ui.renderStatistics({meta:{mode:'live'},observations:[],timeline:[]});ui.renderDiagnosis({status:'insufficient_data',meta:{mode:'mock'},hypotheses:[]});
-  assert('Mixed-mode results trigger a warning',element('mode').textContent.includes('Mixed analysis modes'));
+
+  const nodes = new Map();
+  function element(id) {
+    if (!nodes.has(id)) nodes.set(id, { id, textContent: '', value: '', hidden: false, disabled: false, children: [], handlers: {},
+      append(...values) { this.children.push(...values); }, replaceChildren(...values) { this.children = [...values]; },
+      addEventListener(type, handler) { this.handlers[type] = handler; }, add(value) { this.children.push(value); },
+      setAttribute(name, value) { this[name] = value; }, querySelector(selector) { return element(selector.slice(1)); },
+      querySelectorAll() { return [...nodes.values()].filter(item => ['button', 'input', 'textarea', 'select'].includes(item.tagName)); } });
+    return nodes.get(id);
+  }
+  const requestLog = [];
+  let confirmAnswer = true;
+  let forceCreateError = false;
+  let simulateRevisionRace = false;
+  let simulateMissingAnalysis = false;
+  const sample = { data: { title: 'Synthetic churn sample', symptoms: ['Closures increased'], initialHypothesis: { title: 'Gateway disruption' }, evidence: [], sources: [] } };
+  const stats = { meta: { mode: 'live' }, dataQuality: { inputCount: 0 }, sources: [], observations: [], timeline: [] };
+  const diagnosis = { meta: { mode: 'live' }, status: 'insufficient_data', hypotheses: [], explanation: 'More evidence needed.', uncertainty: [], evidenceChain: [] };
+  const bodyResponse = (data, status = 200, requestId = 'ui-test-request') => ({ ok: status >= 200 && status < 300, status,
+    headers: { get: () => requestId }, json: async () => data });
+  const sandbox = {
+    document: { getElementById: element, createElement: tag => ({ tag, textContent: '', children: [], append(...values) { this.children.push(...values); } }), querySelectorAll() { return []; } },
+    AbortController: class { constructor() { this.signal = {}; } abort() {} }, setTimeout() { return 1; }, clearTimeout() {},
+    Option: class { constructor(text, value) { this.textContent = text; this.value = value; } },
+    window: { confirm() { return confirmAnswer; } },
+    localStorage: { getItem() { throw Error('denied'); }, setItem() { throw Error('denied'); } },
+    fetch: async (path, options = {}) => {
+      requestLog.push({ path, options });
+      if (path === '/api/health/ready') return bodyResponse({ status: 'UP', components: { redis: { status: 'UP' }, python: { status: 'UP', mode: 'live' } } });
+      if (path === '/api/incidents' && options.method === 'POST') return forceCreateError
+        ? bodyResponse({ code: 'INVALID_REQUEST', message: 'Incident title rejected.', details: [{ field: 'title', message: 'is too long' }], requestId: 'REQ-UI-42' }, 400, 'REQ-UI-42')
+        : bodyResponse({ id: 'INC-2', revision: 1, title: 'Synthetic churn sample' }, 201);
+      if (path === '/api/incidents') return bodyResponse([{ id: 'INC-2', title: 'Synthetic churn sample', revision: 1 }]);
+      if (path === '/api/incidents/INC-2' && !path.endsWith('/analysis')) return bodyResponse({ id: 'INC-2', revision: simulateRevisionRace ? 2 : 1, title: 'Synthetic churn sample', symptoms: ['Closures increased'], initialHypothesis: { title: 'Gateway disruption' }, evidence: [], sources: [] });
+      if (path === '/api/incidents/INC-2/analysis') return bodyResponse({ incidentId: 'INC-2', revision: 1, statistics: simulateMissingAnalysis ? null : stats, diagnosis: simulateMissingAnalysis ? null : diagnosis });
+      if (path === '/api/samples/vip-churn') return bodyResponse(sample);
+      if (path === '/api/imports') return bodyResponse(sample);
+      if (path === '/api/statistics') return bodyResponse(stats);
+      if (path === '/api/predictions') return bodyResponse(diagnosis);
+      return bodyResponse({ code: 'INVALID_REQUEST', message: 'Validation failed.', details: [{ field: 'title', message: 'must not be blank' }], requestId: 'REQ-UI-42' }, 400, 'REQ-UI-42');
+    }
+  };
+  const context = vm.createContext(sandbox);
+  const startupAt = analysis.lastIndexOf('  task(async () => {');
+  const source = analysis.slice(0, startupAt) + 'globalThis.ui={renderStatistics,renderDiagnosis,clearResults,storage};\nglobalThis.startup=' + analysis.slice(startupAt).trimStart();
+  vm.runInContext(source, context);
+  await context.startup;
+  const ui = context.ui;
+  assert('Readiness reports the live mode', element('service-state').textContent.includes('live computed analysis'));
+  assert('Unavailable browser storage does not interrupt server-backed workflow', ui.storage.get() === null && ui.storage.set('INC-1') === undefined);
+  assert('Startup loads incident list from Java', requestLog.some(request => request.path === '/api/incidents'));
+
+  await element('sample').handlers.click();
+  assert('Sample control calls Java and fills the editor', requestLog.some(request => request.path === '/api/samples/vip-churn') && element('title').value === sample.data.title);
+  element('payload').value = JSON.stringify({ data: { title: 'Payload title', symptoms: ['Payload symptom'], initialHypothesis: { title: 'Payload hypothesis' }, evidence: [], sources: [] } });
+  element('payload').handlers.input();
+  assert('JSON editor and visible title/symptom/hypothesis fields stay synchronized', element('title').value === 'Payload title' && element('symptoms').value === 'Payload symptom' && element('hypothesis').value === 'Payload hypothesis');
+  await element('save').handlers.click();
+  assert('Save control persists to Java and reports ID/revision', requestLog.some(request => request.path === '/api/incidents' && request.options.method === 'POST') && element('notice').textContent.includes('INC-2') && element('notice').textContent.includes('revision 1'));
+  await element('analyze').handlers.click();
+  assert('Analyze runs both Java operations using incidentId envelope', requestLog.some(request => request.path === '/api/statistics' && JSON.parse(request.options.body).data.incidentId === 'INC-2') && requestLog.some(request => request.path === '/api/predictions' && JSON.parse(request.options.body).data.incidentId === 'INC-2'));
+  assert('Analysis refreshes the persisted current-revision snapshot', requestLog.some(request => request.path === '/api/incidents/INC-2/analysis') && element('notice').textContent.includes('Analysis saved for INC-2'));
+  simulateRevisionRace = true;
+  await element('analyze').handlers.click();
+  assert('Revision changes during analysis clear the returned older results', element('mode').textContent === 'No analysis yet' && element('notice').textContent.includes('changed during analysis'));
+  simulateRevisionRace = false;
+
+  element('incident').value = 'INC-2';
+  simulateMissingAnalysis = true;
+  await element('load').handlers.click();
+  assert('Missing current-revision results explain outdated analysis and offer re-analysis', element('notice').textContent.includes('may be outdated') && element('notice').textContent.includes('re-analyze'));
+  simulateMissingAnalysis = false;
+  await element('load').handlers.click();
+  assert('Saved incident load restores its input and stored analysis', element('title').value === 'Synthetic churn sample' && element('mode').textContent.includes('Computed'));
+  element('title').value = 'Edited title';
+  element('title').handlers.input();
+  confirmAnswer = false;
+  const sampleCalls = requestLog.filter(request => request.path === '/api/samples/vip-churn').length;
+  await element('sample').handlers.click();
+  assert('Dirty input is preserved when replacement is declined', requestLog.filter(request => request.path === '/api/samples/vip-churn').length === sampleCalls && element('title').value === 'Edited title');
+  confirmAnswer = true;
+  const fileControl = element('file');
+  fileControl.files = [{ name: 'input.json', size: 12, async text() { return '{"data":{}}'; } }];
+  await fileControl.handlers.change({ target: fileControl });
+  assert('Import sends file format and contents through Java and clears the file control', requestLog.some(request => request.path === '/api/imports' && JSON.parse(request.options.body).format === 'json') && fileControl.value === '' && element('title').value === sample.data.title);
+  element('title').value = 'Edited before rejected save'; element('title').handlers.input();
+  forceCreateError = true;
+  await element('save').handlers.click();
+  assert('Server validation error and request ID are visible', element('notice').textContent.includes('Incident title rejected') && element('notice').textContent.includes('title: is too long') && element('notice').textContent.includes('REQ-UI-42'));
+
+  ui.clearResults(); ui.renderDiagnosis({ status: 'insufficient_data', meta: { mode: 'mock' }, hypotheses: [] });
+  assert('A diagnosis-only mock result is clearly labelled', element('mode').textContent === 'Demo · canned response');
+  ui.clearResults(); ui.renderDiagnosis({ status: 'insufficient_data', meta: { mode: 'live' }, hypotheses: [] });
+  assert('A diagnosis-only live result is explicitly labelled', element('mode').textContent === 'Computed · transparent rules');
+  ui.clearResults(); ui.renderDiagnosis({ status: 'insufficient_data', hypotheses: [] });
+  assert('Missing mode metadata is never presented as live', element('mode').textContent === 'Analysis mode not reported');
+  ui.clearResults(); ui.renderStatistics({ meta: { mode: 'live' }, observations: [], timeline: [] }); ui.renderDiagnosis({ status: 'insufficient_data', meta: { mode: 'mock' }, hypotheses: [] });
+  assert('Mixed-mode results are identified for re-analysis', element('mode').textContent.includes('Mixed analysis modes'));
   ui.clearResults();
-  assert('Clearing or editing input clears all result sections and mode state',element('mode').textContent==='No analysis yet'&&['statistics','diagnosis','timeline'].every(id=>element(id).children.length===1));
-  return {passed:results.length,checks:results};
+  assert('Clearing results resets all output sections and mode state', element('mode').textContent === 'No analysis yet' && ['statistics', 'diagnosis', 'timeline'].every(id => element(id).children.length === 1));
+
+  assert('Templates contain no dead hash or legacy overview-hash links', templates.every(html => !/<a\b[^>]*href=["']#|<a\b[^>]*href=["']index\.html#/i.test(html)));
+  assert('Analysis navigation points to connected page routes', templates[1].includes('href="/statistics"') && templates[1].includes('href="/predictions"'));
+  assert('Illustrative search and sector filters update the visible collection and empty state', templates[0].includes("$('#search').addEventListener('input', renderCards)") && templates[0].includes("$('#sector').addEventListener('change', renderCards)") && templates[0].includes("$('#empty-state').hidden = filtered.length > 0"));
+  assert('Watchlist is locally persisted and exposes its selected state and live count', templates[0].includes('localStorage.setItem(WATCHLIST_KEY') && templates[0].includes("setAttribute('aria-pressed', saved.has(current.id))") && templates[0].includes("$('#watch-count').textContent = saved.size"));
+  assert('Export contains a timestamp and only the active evidence filter', templates[0].includes("'Exported: ' + new Date().toLocaleString()") && templates[0].includes('VISIBLE EVIDENCE TRAIL') && templates[0].includes('evidenceFilter === \'all\''));
+  assert('Dialogs close on backdrop and return focus to their opener', templates[0].includes("if (e.target === $('#dialog')) closeDialog()") && templates[0].includes("addEventListener('close'") && templates[0].includes('dialogTrigger.focus()'));
+  assert('Overview history navigation restores its active local view', templates[0].includes("window.addEventListener('popstate'") && templates[0].includes('routeView()'));
+  return { passed: results.length, checks: results };
 }
+
 module.exports = verifyMichaelaUi;
 if (require.main === module) {
   verifyMichaelaUi(require('node:fs/promises'), require('node:vm'), require('node:path').resolve(__dirname, '..'))
     .then(result => console.log(JSON.stringify(result, null, 2)))
-    .catch(error => { console.error(error.message); process.exitCode = 1; });
+    .catch(error => { console.error(error.stack || error.message); process.exitCode = 1; });
 }

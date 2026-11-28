@@ -31,6 +31,11 @@
     for (const id of ['statistics', 'diagnosis', 'timeline']) $(id).replaceChildren(node('p', 'No results for this input yet.', 'empty'));
     $('mode').textContent = 'No analysis yet';
   }
+  function apiError(body, response) {
+    const detail = (body?.details || []).map(item => item.field ? `${item.field}: ${item.message}` : item.message).filter(Boolean).join(' ');
+    const requestId = body?.requestId || response.headers?.get?.('X-Request-Id');
+    return [body?.message || `Request failed (${response.status}).`, detail, requestId ? `Request ID: ${requestId}` : ''].filter(Boolean).join(' ');
+  }
   async function request(path, options = {}) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 75000);
@@ -38,7 +43,7 @@
       const response = await fetch(path, { ...options, signal: controller.signal,
         headers: { 'Content-Type': 'application/json', ...(options.headers || {}) } });
       const body = await response.json().catch(() => null);
-      if (!response.ok) throw new Error(body?.message || `Request failed (${response.status}).`);
+      if (!response.ok) throw new Error(apiError(body, response));
       return body;
     } finally { clearTimeout(timer); }
   }
@@ -143,41 +148,67 @@
   }
   async function save() {
     if (!current) throw new Error('Load a sample or import data first.');
-    if (savedId && !dirty) return savedId;
+    if (savedId && !dirty) return { id: savedId, created: false };
     const data = inputData();
     if (!data.title) throw new Error('Enter an incident title before saving.');
     const incident = await post('/api/incidents', { title: data.title, symptoms: data.symptoms,
       initialHypothesis: data.initialHypothesis, evidence: data.evidence || [], sources: data.sources || [] });
     fill({ ...data, incidentId: incident.id }, incident.id, incident.revision);
     storage.set(incident.id);
-    await refreshIncidents();
-    return incident.id;
+    try { await refreshIncidents(incident.id); }
+    catch (error) {
+      $('incident').add(new Option(`${incident.id} — ${incident.title}`, incident.id));
+      $('incident').value = incident.id;
+      message(`Incident ${incident.id} was saved, but the saved list could not refresh: ${error.message}`);
+    }
+    return { id: incident.id, created: true, revision: incident.revision };
   }
-  $('sample').onclick = () => task(async () => {
-    fill((await request('/api/samples/vip-churn')).data);
-    message('Synthetic VIP churn sample loaded. Save & analyze to calculate its result.');
-  });
-  $('file').onchange = event => {
-    const file = event.target.files[0]; if (!file) return;
-    task(async () => {
-      if (file.size > 900000) throw new Error('Choose a file smaller than 900 KB.');
-      const content = await file.text();
-      const result = await post('/api/imports', { format: file.name.toLowerCase().endsWith('.csv') ? 'csv' : 'json', content });
-      fill(result.data); message('File imported. Enter a title, then save & analyze.');
-    });
-  };
-  $('load').onclick = () => task(async () => {
-    const id = $('incident').value; if (!id) throw new Error('Choose a saved incident.');
+  function confirmReplace(label) {
+    return !dirty || window.confirm(`Replace the unsaved edits with ${label}?`);
+  }
+  async function loadIncident(id) {
     const incident = await request(`/api/incidents/${encodeURIComponent(id)}`);
     fill({ incidentId: incident.id, title: incident.title, symptoms: incident.symptoms,
       initialHypothesis: incident.initialHypothesis, evidence: incident.evidence, sources: incident.sources }, incident.id, incident.revision);
+    storage.set(incident.id);
     const result = await request(`/api/incidents/${encodeURIComponent(id)}/analysis`);
     renderStatistics(result.statistics); renderDiagnosis(result.diagnosis);
-    message('Saved incident loaded. Only results for its current revision are shown.');
+    if (!result.statistics && !result.diagnosis) {
+      message(`Loaded ${incident.id} · revision ${incident.revision}. No current-revision analysis is stored; it may be outdated or not yet run. Use Save & analyze to re-analyze.`);
+    } else {
+      message(`Saved incident ${incident.id} · revision ${incident.revision} loaded. Showing only results stored for this revision.`);
+    }
+  }
+  $('sample').addEventListener('click', () => task(async () => {
+    if (!confirmReplace('the sample')) return;
+    fill((await request('/api/samples/vip-churn')).data);
+    message('Synthetic VIP churn sample loaded. Save & analyze to calculate its result.');
+  }));
+  $('file').addEventListener('change', event => {
+    const file = event.target.files[0]; if (!file) return;
+    return task(async () => {
+      try {
+        if (!confirmReplace('the imported file')) return;
+        if (file.size > 900000) throw new Error('Choose a file smaller than 900 KB.');
+        if (!/\.(json|csv)$/i.test(file.name)) throw new Error('Choose a .json or .csv file.');
+        const content = await file.text();
+        const result = await post('/api/imports', { format: file.name.toLowerCase().endsWith('.csv') ? 'csv' : 'json', content });
+        fill(result.data); message('File imported. Enter a title, then save & analyze.');
+      } finally { event.target.value = ''; }
+    });
   });
-  $('save').onclick = () => task(async () => { const id = await save(); message(`Saved as ${id}.`); });
-  $('analyze').onclick = () => task(async () => {
-    const id = await save();
+  $('load').addEventListener('click', () => task(async () => {
+    const id = $('incident').value; if (!id) throw new Error('Choose a saved incident.');
+    if (!confirmReplace('the selected saved incident')) return;
+    await loadIncident(id);
+  }));
+  $('save').addEventListener('click', () => task(async () => {
+    const outcome = await save();
+    message(outcome.created ? `Saved new incident ${outcome.id} · revision ${outcome.revision}.` : `Incident ${outcome.id} is already saved at its current revision.`);
+  }));
+  $('analyze').addEventListener('click', () => task(async () => {
+    const outcome = await save();
+    const id = outcome.id;
     clearResults();
     const outcomes = await Promise.allSettled([
       post('/api/statistics', { data: { incidentId: id } }),
@@ -185,10 +216,50 @@
     ]);
     if (outcomes[0].status === 'fulfilled') renderStatistics(outcomes[0].value);
     if (outcomes[1].status === 'fulfilled') renderDiagnosis(outcomes[1].value);
-    const errors = outcomes.filter(result => result.status === 'rejected').map(result => result.reason.message);
-    message(errors.length ? errors.join(' ') : `Analysis saved for ${id}. You can reload this incident later.`);
-  });
+    const errors = outcomes.flatMap((result, index) => result.status === 'rejected'
+      ? [`${index === 0 ? 'Statistics' : 'Predictions'} failed: ${result.reason.message}`] : []);
+    try {
+      const [latest, stored] = await Promise.all([
+        request(`/api/incidents/${encodeURIComponent(id)}`),
+        request(`/api/incidents/${encodeURIComponent(id)}/analysis`)
+      ]);
+      if (latest.revision !== Number($('revision').textContent.match(/revision (\d+)/)?.[1])) {
+        clearResults();
+        message(`Incident ${id} changed during analysis. Results for the older revision were cleared; load the latest revision and re-analyze.${errors.length ? ` ${errors.join(' ')}` : ''}`);
+        return;
+      }
+      if (!errors.length) { renderStatistics(stored.statistics); renderDiagnosis(stored.diagnosis); }
+    } catch (error) {
+      clearResults();
+      errors.push(`Could not verify the stored revision; results were cleared. ${error.message}`);
+    }
+    const succeeded = outcomes.filter(result => result.status === 'fulfilled').length;
+    message(errors.length ? `${succeeded} of 2 analyses succeeded. ${errors.join(' ')}` : `Analysis saved for ${id} · revision ${$('revision').textContent.split('revision ').pop()}. You can reload this incident later.`);
+  }));
+  function syncFieldsToPayload() {
+    try {
+      const parsed = JSON.parse($('payload').value);
+      if (!parsed?.data || typeof parsed.data !== 'object' || Array.isArray(parsed.data)) return;
+      parsed.data.title = $('title').value.trim();
+      parsed.data.symptoms = $('symptoms').value.split('\n').map(value => value.trim()).filter(Boolean);
+      const title = $('hypothesis').value.trim();
+      if (title) parsed.data.initialHypothesis = { ...(parsed.data.initialHypothesis || {}), title };
+      else delete parsed.data.initialHypothesis;
+      $('payload').value = JSON.stringify(parsed, null, 2);
+    } catch { /* inputData reports malformed JSON when the user saves */ }
+  }
+  function syncPayloadToFields() {
+    try {
+      const parsed = JSON.parse($('payload').value);
+      if (!parsed?.data || typeof parsed.data !== 'object' || Array.isArray(parsed.data)) return;
+      $('title').value = parsed.data.title || '';
+      $('symptoms').value = (parsed.data.symptoms || []).join('\n');
+      $('hypothesis').value = parsed.data.initialHypothesis?.title || '';
+    } catch { /* leave the visible fields intact while the JSON is incomplete */ }
+  }
   for (const id of ['title', 'symptoms', 'hypothesis', 'payload']) $(id).addEventListener('input', () => {
+    if (id === 'payload') syncPayloadToFields();
+    else syncFieldsToPayload();
     if (!current) return;
     dirty = true; clearResults();
     $('save').textContent = savedId ? 'Save as new incident' : 'Save incident';
@@ -199,13 +270,27 @@
     try {
       const readiness = await request('/api/health/ready');
       const mode = readiness.components?.python?.mode;
-      $('service-state').textContent = mode === 'mock' ? 'Services ready · demo mode'
-        : mode === 'live' ? 'Services ready · computed analysis' : 'Services ready · mode not reported';
+      const redis = readiness.components?.redis?.status || 'unknown';
+      const python = readiness.components?.python?.status || 'unknown';
+      $('service-state').textContent = readiness.status !== 'UP'
+        ? `Services unavailable · Redis ${redis} · analytics ${python}`
+        : mode === 'mock' ? 'Services ready · mock mode (canned results)'
+          : mode === 'live' ? 'Services ready · live computed analysis'
+            : 'Services ready · analysis mode unknown';
     } catch (error) {
       $('service-state').textContent = 'Services not ready';
       readinessMessage = 'Readiness check failed: ' + (error.message || 'Service unavailable.');
     }
-    await refreshIncidents(storage.get());
-    message(readinessMessage || 'Load the VIP churn sample or choose a saved incident to begin.');
+    const selected = storage.get();
+    await refreshIncidents(selected);
+    let restored = false;
+    if (selected && $('incident').value === selected) {
+      try { await loadIncident(selected); restored = true; }
+      catch (error) { message(`Could not restore saved incident ${selected}: ${error.message}`); }
+    }
+    if (!restored && selected && $('incident').value !== selected) {
+      message(`Previously selected incident ${selected} is not in the saved list. Choose another incident or load a sample.`);
+    } else if (!restored && !selected) message(readinessMessage || 'Load the VIP churn sample or choose a saved incident to begin.');
+    else if (!restored && readinessMessage) message(readinessMessage);
   });
 })();

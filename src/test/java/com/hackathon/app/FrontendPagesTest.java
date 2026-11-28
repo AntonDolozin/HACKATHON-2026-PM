@@ -58,4 +58,17 @@ class FrontendPagesTest {
                 .andExpect(content().string(containsString("id=\"analyze\"")))
                 .andExpect(content().string(containsString("src=\"/js/analysis.js\"")))
                 .andExpect(content().string(not(containsString("src=\"/js/app.js\""))));
-    }}
+    }
+
+    @Test
+    void connectedNavigationUsesRealRoutesAndMarksTheCurrentPage() throws Exception {
+        mvc.perform(get("/statistics")).andExpect(status().isOk())
+                .andExpect(content().string(containsString("href=\"/statistics\"")))
+                .andExpect(content().string(containsString("href=\"/predictions\"")))
+                .andExpect(content().string(containsString("aria-current=\"page\"")));
+        mvc.perform(get("/predictions")).andExpect(status().isOk())
+                .andExpect(content().string(containsString("href=\"/predictions\"")))
+                .andExpect(content().string(containsString("href=\"/statistics\"")))
+                .andExpect(content().string(containsString("aria-current=\"page\"")));
+    }
+}

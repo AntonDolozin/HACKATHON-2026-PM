@@ -8,8 +8,8 @@
     <script defer src="../static/js/analysis.js" th:src="@{/js/analysis.js}"></script>
 </head>
 <body th:attr="data-page=${activeView}">
-<header class="bar"><a href="index.html" th:href="@{/}" class="brand">signal<span>&amp;</span>sense</a>
-    <nav aria-label="Main navigation"><a href="index.html" th:href="@{/}">Overview</a><a href="index.html#statistics" th:href="@{/#statistics}">Statistics</a><a href="index.html#predictions" th:href="@{/#predictions}">Predictions</a></nav>
+<header class="bar"><a href="/" th:href="@{/}" class="brand">signal<span>&amp;</span>sense</a>
+    <nav aria-label="Main navigation"><a href="/" th:href="@{/}">Overview</a><a href="/statistics" th:href="@{/statistics}" th:classappend="${activeView == 'statistics' ? ' active' : ''}" th:attr="aria-current=${activeView == 'statistics' ? 'page' : null}">Statistics</a><a href="/predictions" th:href="@{/predictions}" th:classappend="${activeView == 'predictions' ? ' active' : ''}" th:attr="aria-current=${activeView == 'predictions' ? 'page' : null}">Predictions</a></nav>
 </header>
 <main id="incident-analysis">
     <span id="service-state" class="badge" role="status" aria-live="polite">Checking services…</span>
@@ -28,7 +28,7 @@
             <label for="title">Incident title</label><input id="title" type="text" placeholder="What needs explaining?" maxlength="500">
             <label for="symptoms">Observed symptoms <span class="hint">one per line</span></label><textarea id="symptoms" rows="3" placeholder="What changed?"></textarea>
             <label for="hypothesis">Initial explanation</label><input id="hypothesis" type="text" placeholder="What do you suspect?">
-            <details><summary>Review or edit input records</summary><label for="payload" class="hint">Shared JSON request</label><textarea id="payload" rows="15" spellcheck="false" aria-label="Input JSON"></textarea></details>
+            <details><summary>Review or edit input records</summary><label for="payload" class="hint">Shared JSON request · title, symptoms and initial explanation sync with the fields above</label><textarea id="payload" rows="15" spellcheck="false" aria-label="Input JSON"></textarea></details>
             <div class="actions"><button id="save" type="button">Save incident</button><button id="analyze" class="primary" type="button">Save &amp; analyze</button></div>
             <p id="input-summary" class="hint">Load an example or import a file to begin.</p>
         </div>

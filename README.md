@@ -51,6 +51,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/smoke.ps1
 
 Skript v live režime overí vypočítaný výsledok aj zmenu po odstránení notifikácií a vypíše `Java -> Python checks passed.`. Kontrola závislostí: `http://localhost:18080/api/health/ready` má vrátiť `UP` pre Redis aj Python. Otvorte `/predictions`, kliknite **Load VIP churn sample** a **Save & analyze**. Stránka uloží incident a zobrazí počty, časovú os, hypotézy a neistotu. `ANALYTICS_MODE=live`; LLM sa nevolá. Podrobnosti: [FINANCE_WORKFLOW.md](docs/FINANCE_WORKFLOW.md).
 
+Na stránke incidentu sa posledný vybraný uložený incident obnoví po obnovení stránky. Načítanie vzorky, súboru alebo iného incidentu pred prepísaním rozpracovaných úprav požiada o potvrdenie. Úprava uloženého incidentu a následné uloženie vytvorí novú položku; pôvodný incident zostáva zachovaný. Analýza vždy načíta výsledky pre aktuálnu revíziu a označí prípad, keď treba spustiť novú analýzu. Homepage zostáva lokálnou syntetickou ukážkou; jej filtre, watchlist a export sú lokálne a explicitne označené ako ilustratívne. Prehľad a connected analýza sú oddelené cez **Analyze incident**.
+
 Ďalšiu end-to-end regresnú kontrolu uloženého workflow spustíte cez HTTP API:
 
 ```bash

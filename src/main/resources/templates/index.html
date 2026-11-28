@@ -343,7 +343,7 @@
                             <input id="hypothesis" type="text" placeholder="What do you suspect?">
                             <details>
                                 <summary>Review or edit input records</summary>
-                                <label for="payload" class="incident-hint">Shared JSON request</label>
+                                <label for="payload" class="incident-hint">Shared JSON request · title, symptoms and initial explanation sync with the fields above</label>
                                 <textarea id="payload" rows="15" spellcheck="false" aria-label="Input JSON"></textarea>
                             </details>
                             <div class="incident-actions">
@@ -386,7 +386,9 @@
             { id: 'freight', sector: 'Industrials', ticker: 'FREIT', icon: '⇄', name: 'Freight cools. Demand or disruption?', summary: 'Port activity tells a more complicated story than prices.', change: '−6.8%', color: 'blue', title: 'Why are freight rates falling?', headline: 'Capacity recovery may explain more than demand.', explanation: 'Falling rates coincide with more available ships and easing port queues. Softer orders remain a counter-signal; the evidence does not establish a broad demand collapse.', alternative: 'Weak factory orders could lead physical shipments. A demand slowdown may appear in later transport data.', nodes: ['Freight rates −6.8%', 'Ship capacity +9%', 'Input spend flat', 'Orders −3%', 'Capacity recovery'], steps: [['Available shipping capacity rises', 'Transport panel · Nov 22', 'supports', 94, 'Capacity is up 9%, adding supply that can depress prices without a change in demand.', 'transport'], ['Port congestion unwinds', 'Transport panel · Nov 21', 'supports', 88, 'Queues fell 18%. This shares a provider with capacity data, so both records count as one evidence family.', 'transport'], ['Factory orders point to weaker demand', 'Company filings · Nov 20', 'challenges', 85, 'Orders fell 3%, a plausible leading signal of future shipment weakness.', 'filings'], ['Input spending remains stable', 'Card-spend panel · Nov 22', 'supports', 80, 'Industrial input spending is flat in the demo sample, weakening the case for an immediate collapse.', 'cards'], ['Anonymous shutdown report lacks context', 'Social sample · Nov 23', 'challenges', 35, 'The report has no verified location or denominator; it cannot support a regional conclusion.', 'social'], ['Credit coverage is unavailable', 'Credit indicators · Nov 19', 'supports', null, 'No matched shipping borrowers in this sample. Missing values are not treated as zero.', 'credit']] },
             { id: 'tech', sector: 'Technology', ticker: 'CLOUD', icon: '⌘', name: 'Cloud growth. Built to last?', summary: 'Hiring and energy use reveal the cost of acceleration.', change: '+8.1%', color: 'lilac', title: 'Is the cloud rally backed by real activity?', headline: 'Activity supports growth; returns remain uncertain.', explanation: 'Energy use and engineering hiring align with reported growth. These are activity proxies, not proof that new capacity will earn attractive returns.', alternative: 'Large infrastructure commitments can lift activity before demand arrives. Capital intensity may pressure future margins.', nodes: ['Cloud basket +8.1%', 'Energy use +14%', 'Software spend +6%', 'Capex +24%', 'Real activity growth'], steps: [['Energy demand tracks new activity', 'Transport & utility panel · Nov 22', 'supports', 93, 'Data center energy use rose 14%. Greater use can reflect training workloads or inefficiency as well as customer demand.', 'transport'], ['Engineering hiring expands', 'Company filings · Nov 21', 'supports', 90, 'Hiring rose 7%, consistent with expansion. Announced openings may not translate to actual hires.', 'filings'], ['Capex growth raises a return question', 'Company filings · Nov 20', 'challenges', 87, 'Capex rose 24%, faster than reported sales. The same filing family is grouped to prevent double counting.', 'filings'], ['Software spending provides corroboration', 'Card-spend panel · Nov 22', 'supports', 83, 'Software spending rose 6% among demo business customers, a separate demand proxy.', 'cards'], ['Viral utilization estimate is unverified', 'Social sample · Nov 23', 'challenges', 42, 'A utilization estimate uses no stated sampling frame. It is flagged as unreliable.', 'social'], ['Credit sample does not cover the issuers', 'Credit indicators · Nov 19', 'supports', null, 'No comparable issuer coverage is available; this cannot confirm financing resilience.', 'credit']] }
         ];
-        let current = cases[0], viewMode = 'map', evidenceFilter = 'all', saved = new Set(), excluded = new Set();
+        const WATCHLIST_KEY = 'signal-sense-watchlist';
+        function loadWatchlist() { try { const values = JSON.parse(localStorage.getItem(WATCHLIST_KEY) || '[]'); return new Set(values.filter(id => cases.some(c => c.id === id))); } catch { return new Set(); } }
+        let current = cases[0], viewMode = 'map', evidenceFilter = 'all', saved = loadWatchlist(), excluded = new Set(), dialogTrigger = null;
         const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
         function card(c) { return `<button class="case-card ${c.id === current.id ? 'active' : ''}" data-case="${c.id}" aria-pressed="${c.id === current.id}"><span class="case-top"><span class="sector-icon ${c.color}">${c.icon}</span><span>${c.sector}</span><span class="case-menu">↗</span></span><strong class="case-name">${c.name}</strong><span class="case-summary">${c.summary}</span><span class="sparkline"><svg viewBox="0 0 320 38" preserveAspectRatio="none" aria-hidden="true"><path d="M0 12 16 10 28 18 44 14 60 20 78 12 94 17 110 14 128 24 144 21 159 27 175 23 191 29 207 23 223 30 240 27 258 32 277 26 298 30 320 34" ${c.id === 'tech' ? 'transform="translate(0 40) scale(1 -1)"' : ''}/></svg></span><span class="case-bottom"><span><strong class="${c.change[0] === '+' ? 'positive' : ''}">${c.change}</strong> ${c.ticker} · 30D</span><span>Explore <span>→</span></span></span></button>` }
         function renderCards() { const query = $('#search').value.toLowerCase(), sector = $('#sector').value; const filtered = cases.filter(c => (sector === 'all' || c.sector === sector) && (c.name + ' ' + c.sector + ' ' + c.ticker).toLowerCase().includes(query)); $('#case-cards').innerHTML = filtered.map(card).join(''); $('#empty-state').hidden = filtered.length > 0; $('#watchlist-cards').innerHTML = cases.filter(c => saved.has(c.id)).map(card).join('') || '<div class="empty-state">No saved investigations yet. Use the star in a deep dive to save one.</div>'; $('#watch-count').textContent = saved.size; }
@@ -473,6 +475,7 @@
             $('#coverage-label').textContent = `${a.eligible.length} of ${current.steps.length} records · ${a.groups} source families`;
             $('#save-case').textContent = saved.has(current.id) ? '★' : '☆';
             $('#save-case').setAttribute('aria-label', saved.has(current.id) ? 'Remove investigation from watchlist' : 'Save investigation to watchlist');
+            $('#save-case').setAttribute('aria-pressed', saved.has(current.id));
             $('#threshold-label').textContent = $('#noise-filter').checked ? a.threshold + '%' : 'Off';
             $('#reliability').disabled = !$('#noise-filter').checked;
             const stable = enough && a.score >= 60;
@@ -498,7 +501,7 @@
         }
         function selectCase(id) { current = cases.find(c => c.id === id) || cases[0]; renderCards(); update(); }
         function toast(text) { $('#toast').textContent = text; $('#toast').classList.add('visible'); clearTimeout(window.toastTimer); window.toastTimer = setTimeout(() => $('#toast').classList.remove('visible'), 3000); }
-        function modal(html) { $('#dialog-content').innerHTML = html; $('#dialog').showModal(); }
+        function modal(html, trigger = document.activeElement) { dialogTrigger = trigger; $('#dialog-content').innerHTML = html; $('#dialog').showModal(); $('.close-dialog').focus(); }
         function methodology() { modal('<div class="eyebrow">TRANSPARENT BY DESIGN</div><h2 id="dialog-title">How evidence becomes a view</h2><p>This prototype uses invented baskets, metrics and source records, dated November 2026. No live feeds are connected.</p><ol class="method-list"><li><strong>Check the record.</strong> Missing values are excluded. The default reliability threshold removes weak sources.</li><li><strong>Group related evidence.</strong> Records from the same source family are averaged to reduce double counting. Families are assumed independent for this demo.</li><li><strong>Weigh both sides.</strong> Each family contributes its mean reliability. Its supporting share is weighted by record reliability. Support is the sum of these supporting contributions divided by total family weight, rounded to a whole number.</li><li><strong>Check coverage.</strong> Fewer than three families triggers a coverage warning. Support below 60 flags sensitivity; below 50 favors counter-evidence.</li><li><strong>Keep the uncertainty.</strong> Scores are heuristic support, not probabilities or forecasts. Reliability ratings are illustrative inputs. No causal or investment conclusion is established.</li></ol><p class="dialog-note">The evidence quality tile is the rounded mean of the 15 records with known reliability. Sparklines are illustrative trends, not recorded price series.</p>'); }
         $('#search').addEventListener('input', renderCards); $('#sector').addEventListener('change', renderCards); $('#noise-filter').addEventListener('change', update); $('#reliability').addEventListener('input', update);
         document.addEventListener('click', e => {
@@ -509,7 +512,7 @@
             }
             const m = e.target.closest('[data-mode]');
             if (m && m.dataset.mode === 'api') {
-                navigate('incident-analysis');
+                window.location.assign('/predictions');
                 return;
             }
             if (m && m.dataset.mode === 'demo') {
@@ -518,7 +521,7 @@
             }
             if (m) {
                 viewMode = m.dataset.mode;
-                $$('[data-mode]').forEach(b => {
+                $$('.segmented [data-mode]').forEach(b => {
                     b.classList.toggle('selected', b === m);
                     b.setAttribute('aria-pressed', b === m);
                 });
@@ -534,10 +537,14 @@
                 renderEvidence();
             }
             const n = e.target.closest('[data-nav]');
-            if (n) navigate(n.dataset.nav);
+            if (n) {
+                if (n.dataset.nav === 'statistics') window.location.assign('/statistics');
+                else if (n.dataset.nav === 'predictions' || n.dataset.nav === 'incident-analysis') window.location.assign('/predictions');
+                else navigate(n.dataset.nav);
+            }
         });
         $('#evidence-list').addEventListener('change', e => { if (e.target.matches('[data-record]')) { const key = current.id + e.target.dataset.record; e.target.checked ? excluded.delete(key) : excluded.add(key); update(); } });
-        $('#save-case').addEventListener('click', () => { saved.has(current.id) ? saved.delete(current.id) : saved.add(current.id); renderCards(); update(); toast(saved.has(current.id) ? 'Investigation added to your watchlist' : 'Investigation removed from your watchlist'); });
+        $('#save-case').addEventListener('click', () => { saved.has(current.id) ? saved.delete(current.id) : saved.add(current.id); let persisted = true; try { localStorage.setItem(WATCHLIST_KEY, JSON.stringify([...saved])); } catch { persisted = false; } renderCards(); update(); toast((saved.has(current.id) ? 'Investigation added to your local watchlist' : 'Investigation removed from your local watchlist') + (persisted ? '' : ' for this page only; browser storage is unavailable')); });
         function navigate(view) {
             $$('[data-nav]').forEach(button => {
                 button.classList.toggle('active', button.dataset.nav === view);
@@ -588,22 +595,23 @@
                 'incident-analysis': 'Load records, save an incident, and compare the results.'
             }[view];
             $('#new-investigation').hidden = !['overview', 'investigations'].includes(view);
-            const hash = ['statistics', 'predictions', 'incident-analysis'].includes(view) ? `#${view}` : '';
-            history.replaceState(null, '', `${location.pathname}${location.search}${hash}`);
+            const hash = ['overview', 'investigations', 'sources', 'watchlist'].includes(view) ? `#${view}` : '';
+            if (`${location.pathname}${location.search}${location.hash}` !== `${location.pathname}${location.search}${hash}`) history.pushState({ view }, '', `${location.pathname}${location.search}${hash}`);
             renderCards();
         }
         $('#source-list').innerHTML = [['Company filings', 'Reported sales, hiring and capital expenditure', 'Financial statements'], ['Card-spend panel', 'Consumer and business spending proxies', 'Transaction panels'], ['Transport & utilities', 'Shipping capacity, port queues and energy use', 'Operational data'], ['Footfall panel', 'Store visits across a sample of locations', 'Location data'], ['Credit indicators', 'Borrower stress and delinquency trends', 'Credit data'], ['Social sample', 'Unverified narrative signals; low reliability', 'Sentiment data']].map((s, i) => `<article class="source-row"><span class="sector-icon ${i % 2 ? 'blue' : 'mint'}">${i + 1}</span><div><h3>${s[0]}</h3><p>${s[1]}</p></div><span class="pill ${i === 5 ? 'amber' : 'green'}">${s[2]}</span><span class="subtle">Synthetic</span></article>`).join('');
-        $('#new-investigation').addEventListener('click', () => modal('<div class="eyebrow">START WITH A QUESTION</div><h2 id="dialog-title">Choose an investigation</h2><p>Explore a ready-to-run scenario with a complete evidence trail.</p><div class="scenario-options">' + cases.map(c => `<button class="scenario-option" data-start="${c.id}"><span class="sector-icon ${c.color}">${c.icon}</span><span><strong>${c.name}</strong><small>${c.sector} · 6 evidence records</small></span><span>→</span></button>`).join('') + '</div><p class="dialog-note">This local prototype includes three curated scenarios. Live imports are not connected.</p>'));
-        $('#dialog').addEventListener('click', e => { const start = e.target.closest('[data-start]'); if (start) { selectCase(start.dataset.start); navigate('investigations'); $('#dialog').close(); toast('Investigation opened'); } if (e.target === $('#dialog')) $('#dialog').close(); }); $('.close-dialog').onclick = () => $('#dialog').close(); $('#sidebar-method').onclick = methodology; $('#help').onclick = methodology; $('#score-info').onclick = methodology;
-        $('#export').addEventListener('click', () => { const a = analyze(); const text = ['SIGNAL & SENSE | DEMO RESEARCH BRIEF', current.title, 'Synthetic scenario, November 2026 — no live data', '', `Evidence support: ${a.eligible.length ? a.score + '/100' : 'unavailable'} (heuristic, not a probability)`, `${a.eligible.length} included records across ${a.groups} source families`, '', $('#conclusion-title').textContent, $('#conclusion-text').textContent, '', 'ALTERNATIVE', current.alternative, '', 'EVIDENCE TRAIL', ...current.steps.map((s, i) => `${i + 1}. ${s[0]} | ${s[1]} | ${s[3] === null ? 'missing' : s[3] + '% reliability'} | ${a.eligible.includes(s) ? 'included' : 'excluded'}\n${s[4]}`), '', 'METHOD: Missing values excluded; threshold ' + a.threshold + '%. Related records averaged by source family. Family supporting shares are weighted by reliability. Fewer than three families indicates insufficient coverage. Associations do not establish causation.'].join('\n'); const url = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' })); const link = document.createElement('a'); link.href = url; link.download = 'signal-and-sense-' + current.id + '-brief.txt'; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); toast('Research brief exported'); });
+        $('#new-investigation').addEventListener('click', e => modal('<div class="eyebrow">START WITH A QUESTION</div><h2 id="dialog-title">Choose an investigation</h2><p>Explore a ready-to-run local illustrative scenario with a complete synthetic evidence trail.</p><div class="scenario-options">' + cases.map(c => `<button class="scenario-option" data-start="${c.id}"><span class="sector-icon ${c.color}">${c.icon}</span><span><strong>${c.name}</strong><small>${c.sector} · 6 illustrative evidence records</small></span><span>→</span></button>`).join('') + '</div><p class="dialog-note">Opening a scenario changes only the local illustrative dashboard. Use Analyze incident to run the connected workflow.</p>', e.currentTarget));
+        function closeDialog() { $('#dialog').close(); if (dialogTrigger?.isConnected) dialogTrigger.focus(); }
+        $('#dialog').addEventListener('click', e => { const start = e.target.closest('[data-start]'); if (start) { selectCase(start.dataset.start); navigate('investigations'); closeDialog(); toast('Illustrative scenario opened locally'); } if (e.target === $('#dialog')) closeDialog(); });
+        $('#dialog').addEventListener('close', () => { if (dialogTrigger?.isConnected) dialogTrigger.focus(); });
+        $('.close-dialog').addEventListener('click', closeDialog);
+        $('#sidebar-method').addEventListener('click', e => methodology(e.currentTarget)); $('#help').addEventListener('click', e => methodology(e.currentTarget)); $('#score-info').addEventListener('click', e => methodology(e.currentTarget));
+        $('#export').addEventListener('click', () => { const a = analyze(); const visible = current.steps.map((s, i) => ({ s, i })).filter(({ s }) => evidenceFilter === 'all' || s[2] === evidenceFilter); const text = ['SIGNAL & SENSE | ILLUSTRATIVE LOCAL RESEARCH BRIEF', current.title, 'Synthetic scenario · illustrative/local data', 'Exported: ' + new Date().toLocaleString(), '', `Evidence support: ${a.eligible.length ? a.score + '/100' : 'unavailable'} (heuristic, not a probability)`, `${a.eligible.length} included records across ${a.groups} source families`, `Visible evidence filter: ${evidenceFilter}`, '', $('#conclusion-title').textContent, $('#conclusion-text').textContent, '', 'ALTERNATIVE', current.alternative, '', 'VISIBLE EVIDENCE TRAIL', ...visible.map(({ s, i }) => `${i + 1}. ${s[0]} | ${s[1]} | ${s[3] === null ? 'missing' : s[3] + '% reliability'} | ${a.eligible.includes(s) ? 'included' : 'excluded'}\n${s[4]}`), '', 'METHOD: Missing values excluded; threshold ' + a.threshold + '%. Related records averaged by source family. Family supporting shares are weighted by reliability. Fewer than three families indicates insufficient coverage. Associations do not establish causation.'].join('\n'); const url = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' })); const link = document.createElement('a'); link.href = url; link.download = 'signal-and-sense-' + current.id + '-brief.txt'; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); toast('Illustrative local brief exported'); });
         const known = cases.flatMap(c => c.steps).map(s => s[3]).filter(v => v !== null); document.querySelector('.stats article:nth-child(3)>div').innerHTML = Math.round(known.reduce((a, b) => a + b, 0) / known.length) + '<em>%</em> <small>Mean reliability*</small>';
         renderCards(); update();
-        const initialView = {
-            '#statistics': 'statistics',
-            '#predictions': 'predictions',
-            '#incident-analysis': 'incident-analysis'
-        }[location.hash];
-        if (initialView) navigate(initialView);
+        function routeView() { return ({ '#overview': 'overview', '#investigations': 'investigations', '#sources': 'sources', '#watchlist': 'watchlist' })[location.hash] || 'overview'; }
+        navigate(routeView());
+        window.addEventListener('popstate', () => navigate(routeView()));
     </script>
 </body>
 
