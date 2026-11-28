@@ -1,22 +1,22 @@
 # Dr. House – Detailed Plan Based on the Current Skeleton
 
-## Team Responsibilities – Choose One Role
+## Assigned Team Responsibilities
 
-Assign one primary owner to each role below. Fill in the names before coding. Each owner is responsible for implementing, checking, and handing over their deliverable. Roles 3 and 4 work on separate Python files.
+Responsibilities are assigned below. Some people contribute to multiple areas. Each assigned person is responsible for implementation, verification, and handover within their area. In role 4, Yehor owns diagnosis and Anton owns AI integration.
 
 | # | Name | Role | Main responsibility |
 | --- | --- | --- | --- |
-| 1 | TBD | Integration and operations | Process startup, configuration, shared contract, and integration |
-| 2 | TBD | Java backend and Redis | Incidents, evidence, API, and persistence |
-| 3 | TBD | Python statistics | Normalized observations, anomalies, and data quality |
-| 4 | TBD | Python diagnosis / AI | Hypotheses, assessment, and result explanations |
-| 5 | TBD | Data and scenarios | Public data, format conversion, and expected results |
-| 6 | TBD | Frontend and UX | All three pages and integration with the Java API |
-| 7 | TBD | QA and presentation | Testing, evaluation, demo, and pitch |
+| 1 | Vlad | Integration and operations | Process startup, configuration, shared contract, and integration |
+| 2 | Maksim, Yehor | Java backend and Redis | Incidents, evidence, API, and persistence |
+| 3 | Anton | Python statistics | Normalized observations, anomalies, and data quality |
+| 4 | Yehor (diagnosis), Anton (AI) | Python diagnosis / AI | Hypotheses, assessment, and result explanations |
+| 5 | Anton, Ester | Data and scenarios | Public data, format conversion, and expected results |
+| 6 | Michaela | Frontend and UX | All three pages and integration with the Java API |
+| 7 | Michaela, Olexi | QA and presentation | Testing, evaluation, demo, and pitch |
 
-### Member 1 – Integration and Operations
+### 1. Vlad – Integration and Operations
 
-**Assigned to:** ____________________
+**Assigned to:** Vlad
 
 **Deliverable:** A runnable integrated application, documented setup, and an agreed API contract.
 
@@ -32,9 +32,9 @@ Assign one primary owner to each role below. Fill in the names before coding. Ea
 
 **Done when:** the complete workflow works and another member can run it using the README.
 
-### Member 2 – Java Backend and Redis
+### 2. Maksim, Yehor – Java Backend and Redis
 
-**Assigned to:** ____________________
+**Assigned to:** Maksim, Yehor
 
 **Deliverable:** Working incident API, Redis persistence, and Java-side analysis orchestration.
 
@@ -53,9 +53,9 @@ Assign one primary owner to each role below. Fill in the names before coding. Ea
 
 **Done when:** an incident can be loaded from Redis after a page refresh and analysis uses the correct evidence.
 
-### Member 3 – Python Statistics
+### 3. Anton – Python Statistics
 
-**Assigned to:** ____________________
+**Assigned to:** Anton
 
 **Deliverable:** A working statistics function returning anomalies and data-quality observations with evidence IDs.
 
@@ -71,9 +71,11 @@ Assign one primary owner to each role below. Fill in the names before coding. Ea
 
 **Done when:** statistics provide verifiable observations usable by both the page and the diagnosis logic.
 
-### Member 4 – Python Diagnosis / AI
+### 4. Yehor, Anton – Python Diagnosis / AI
 
-**Assigned to:** ____________________
+**Assigned to:** Yehor, Anton
+
+**Responsibility split:** Yehor – diagnosis logic, hypothesis comparison, and evidence assessment. Anton – AI integration, structured model output, and model error handling.
 
 **Deliverable:** A working diagnosis function returning hypotheses, evidence references, and uncertainty.
 
@@ -91,9 +93,9 @@ Assign one primary owner to each role below. Fill in the names before coding. Ea
 
 **Done when:** `/v1/predictions` returns an evidence-based result instead of 501. Coordinate statistics integration with member 3.
 
-### Member 5 – Data and Scenarios
+### 5. Anton, Ester – Data and Scenarios
 
-**Assigned to:** ____________________
+**Assigned to:** Anton, Ester
 
 **Deliverable:** Loadable incident samples, documented provenance, and separate expected answers.
 
@@ -110,9 +112,9 @@ Assign one primary owner to each role below. Fill in the names before coding. Ea
 
 **Done when:** the team has loadable incidents and QA has separate expected results.
 
-### Member 6 – Frontend and UX
+### 6. Michaela – Frontend and UX
 
-**Assigned to:** ____________________
+**Assigned to:** Michaela
 
 **Deliverable:** Three connected pages: incident input, statistics, and explained diagnosis.
 
@@ -131,9 +133,9 @@ Assign one primary owner to each role below. Fill in the names before coding. Ea
 
 **Done when:** a user can move from incident selection to an explained result without developer assistance.
 
-### Member 7 – QA and Presentation
+### 7. Michaela, Olexi – QA and Presentation
 
-**Assigned to:** ____________________
+**Assigned to:** Michaela, Olexi
 
 **Deliverable:** Acceptance test results, a demo script, presentation, and backup recording.
 
