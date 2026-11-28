@@ -1,2 +1,2 @@
-/** Future application use cases. Analytics transport lives in the analytics package. */
+/** Application use cases: incident management and incident-based analysis. */
 package com.hackathon.app.service;

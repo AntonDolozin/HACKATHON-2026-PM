@@ -1,6 +1,6 @@
 # Hackathon App
 
-Základ aplikácie Dr. House: Java 21, Spring Boot 3.2.4, Thymeleaf, Redis a samostatná analytická služba Python. Pripravené sú typované kontrakty, validácia, konfigurácia a spoločné spustenie služieb. Výpočty, predikčný model, načítanie incidentov z Redis a spúšťanie skriptov **zatiaľ nie sú implementované**. Platné analytické požiadavky stále vracajú `501 NOT_IMPLEMENTED`.
+Základ aplikácie Dr. House: Java 21, Spring Boot 3.2.4, Thymeleaf, Redis a samostatná analytická služba Python. Pripravené sú typované kontrakty, validácia, konfigurácia a spoločné spustenie služieb. Výpočty, predikčný model a spúšťanie skriptov **zatiaľ nie sú implementované**. Platné analytické požiadavky stále vracajú `501 NOT_IMPLEMENTED`.
 
 ## Architektúra
 
@@ -134,6 +134,20 @@ Invoke-WebRequest -Method Post -Uri http://localhost:8080/api/statistics -Conten
 ```
 
 HTTP 501 je očakávaná odpoveď zástupnej implementácie. PowerShell ju môže zobraziť ako chybu. Neplatný vstup vracia 400. Java vracia 503 pri nedostupnom Pythone a 502 pri inej chybovej odpovedi služby Python; časové limity pripojenia a odpovede zostávajú 2 a 5 sekúnd.
+
+### Incidenty (Redis)
+
+| Java API | Význam |
+| --- | --- |
+| `GET /api/incidents` | Zoznam incidentov |
+| `POST /api/incidents` | Vytvorenie incidentu: `{"title": "...", "symptoms": [...], "evidence": [...]}`; `id` je voliteľné, inak sa vygeneruje `INC-001`, `INC-002`… Vracia 201 |
+| `GET /api/incidents/{id}` | Detail incidentu vrátane `revision` |
+| `POST /api/incidents/{id}/evidence` | Pridanie jednej evidence (rovnaký formát ako v kontrakte); zvýši `revision` |
+| `GET /api/incidents/{id}/analysis` | Uložené výsledky štatistiky a diagnostiky pre aktuálnu `revision`; zastarané výsledky sa vracajú ako `null` |
+
+Požiadavka `{"data":{"incidentId":"INC-001"}}` na `/api/statistics` alebo `/api/predictions` načíta symptómy a evidence z Redis, odošle ich do Pythonu a výsledok uloží pod analyzovanú revíziu. Požiadavka so `symptoms` alebo `evidence` priamo v tele sa odovzdá bez zmeny. Chyby: 404 `INCIDENT_NOT_FOUND`, 409 `INCIDENT_CONFLICT` (duplicitné ID incidentu alebo evidence), 400 `INVALID_REQUEST`, 503 `STORAGE_UNAVAILABLE` pri nedostupnom Redis.
+
+Kľúče Redis: `incident:{id}` (JSON), `incidents` (množina ID), `incident:seq` (počítadlo ID) a `analysis:{id}:{revision}:{statistics|diagnosis}` s TTL `INCIDENTS_ANALYSIS_TTL` (predvolene 24 h).
 
 Kontroly `/api/health` a `/health` potvrdzujú iba beh procesov, nie pripravenosť modelu alebo skutočné čítanie a zápis v Redis. Python API ani `ScriptService` nepovoľujú výber ľubovoľného skriptu alebo príkazu.
 

@@ -1,2 +1,2 @@
-/** Future domain entities. No game entities or business rules are retained. */
+/** Domain entities: incidents and the analysis kinds stored for them. */
 package com.hackathon.app.domain;

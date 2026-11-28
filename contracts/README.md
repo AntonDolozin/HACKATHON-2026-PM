@@ -11,7 +11,7 @@ Spoločný základ pre Java backend, službu Python a používateľské rozhrani
 
 Obálka požiadavky zostáva `{"data": {...}}`. `incidentId`, `symptoms` a `evidence` sú zatiaľ voliteľné; `{"data":{}}` je platná požiadavka na zástupnú implementáciu. Ak sa evidence uvedie, každý záznam potrebuje neprázdne `id`, `source`, `observation` a čas `timestamp` s časovým pásmom. `component` je voliteľný. Identifikátory evidence musia byť v jednej požiadavke jedinečné. Neznáme polia sa odmietajú.
 
-Java prijíma rovnaký rozšírený obsah, ktorý odovzdáva Pythonu. Vyhľadanie `incidentId` v Redis zatiaľ nie je implementované; samotné ID preto nespúšťa načítanie evidence.
+Java prijíma rovnaký rozšírený obsah, ktorý odovzdáva Pythonu. Ak požiadavka obsahuje iba `incidentId` (bez `symptoms` a `evidence`), Java načíta symptómy a evidence incidentu z Redis a Pythonu odošle rozšírený obsah.
 
 Časy v príkladoch sú v UTC. Zoznamy `evidenceIds`, `supportingEvidenceIds` a `contradictingEvidenceIds` majú odkazovať na pôvodnú evidence. Overenie existencie týchto odkazov a vecnej správnosti výsledku patrí k budúcej aplikačnej logike.
 
