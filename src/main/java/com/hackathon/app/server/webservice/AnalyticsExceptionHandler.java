@@ -1,121 +1,76 @@
 package com.hackathon.app.server.webservice;
 
-import com.fasterxml.jackson.core.JsonParseException;
-import com.fasterxml.jackson.databind.JsonMappingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.hackathon.app.server.RequestIds;
 import com.hackathon.app.analytics.PayloadTooLargeException;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
-import org.springframework.http.converter.HttpMessageNotReadableException;
-import org.springframework.web.HttpMediaTypeNotSupportedException;
-import org.springframework.web.HttpRequestMethodNotSupportedException;
+import com.hackathon.app.server.RequestIds;
+import org.springframework.http.*;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
-import org.springframework.web.client.ResourceAccessException;
-import org.springframework.web.client.RestClientException;
-import org.springframework.web.client.RestClientResponseException;
-import org.springframework.web.servlet.NoHandlerFoundException;
-import org.springframework.web.servlet.resource.NoResourceFoundException;
+import org.springframework.web.client.*;
+import org.springframework.web.context.request.WebRequest;
+import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
+import java.net.SocketTimeoutException;
+import java.net.http.HttpTimeoutException;
 import java.util.List;
 
+/** Common API errors, preserving local request IDs across upstream failures. */
 @RestControllerAdvice
-public class AnalyticsExceptionHandler {
-    private static final Logger log = LoggerFactory.getLogger(AnalyticsExceptionHandler.class);
+public class AnalyticsExceptionHandler extends ResponseEntityExceptionHandler {
     private final ObjectMapper mapper;
 
-    public AnalyticsExceptionHandler(ObjectMapper mapper) {
-        this.mapper = mapper;
-    }
+    public AnalyticsExceptionHandler(ObjectMapper mapper) { this.mapper = mapper; }
 
-    private ResponseEntity<ApiError> error(HttpStatus status, String code, String message, List<ApiError.Detail> details) {
-        return ResponseEntity.status(status).body(new ApiError(code, message, details, RequestIds.current()));
-    }
-
-    @ExceptionHandler(PayloadTooLargeException.class)
-    ResponseEntity<ApiError> payloadTooLarge(PayloadTooLargeException exception) {
-        return error(HttpStatus.PAYLOAD_TOO_LARGE, "PAYLOAD_TOO_LARGE", "Request body exceeds the size limit.", List.of());
+    @Override
+    protected ResponseEntity<Object> handleExceptionInternal(Exception error, Object body,
+            HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+        String code = switch (status.value()) {
+            case 400 -> "INVALID_REQUEST";
+            case 404 -> "NOT_FOUND";
+            case 405 -> "METHOD_NOT_ALLOWED";
+            case 413 -> "PAYLOAD_TOO_LARGE";
+            case 415 -> "JSON_REQUIRED";
+            default -> "REQUEST_FAILED";
+        };
+        return new ResponseEntity<>(new ApiError(code, "The request could not be processed.", List.of(), RequestIds.current()), headers, status);
     }
 
     @ExceptionHandler(RestClientResponseException.class)
-    ResponseEntity<ApiError> upstreamError(RestClientResponseException exception) {
-        int status = exception.getStatusCode().value();
-        if (status == 501) {
-            return error(HttpStatus.NOT_IMPLEMENTED, "NOT_IMPLEMENTED",
-                    "Calculations and Python script execution are not implemented yet.", List.of());
-        }
-        if (status == 400 || status == 413) {
-            HttpStatus clientStatus = HttpStatus.valueOf(status);
+    ResponseEntity<ApiError> upstream(RestClientResponseException error) {
+        int status = error.getStatusCode().value();
+        if (status == 400 || status == 413 || status == 415 || status == 422) {
             try {
-                ApiError upstream = mapper.readValue(exception.getResponseBodyAsByteArray(), ApiError.class);
-                if (upstream.code() != null && upstream.code().matches("[A-Z][A-Z0-9_]*")
-                        && upstream.message() != null && !upstream.message().isBlank()) {
-                    List<ApiError.Detail> details = upstream.details().stream()
-                            .filter(d -> d.field() != null && d.message() != null).limit(20).toList();
-                    return error(clientStatus, upstream.code(), upstream.message(), details);
+                ApiError upstream = mapper.readValue(error.getResponseBodyAsByteArray(), ApiError.class);
+                if (upstream.code() != null && upstream.message() != null) {
+                    return ResponseEntity.status(status).body(new ApiError(upstream.code(), upstream.message(), upstream.details(), RequestIds.current()));
                 }
-            } catch (Exception ignored) {
-                // A malformed upstream error must still use the local error contract.
-            }
-            return error(clientStatus, status == 413 ? "PAYLOAD_TOO_LARGE" : "INVALID_DATA",
-                    status == 413 ? "Request body exceeds the size limit." : "Request does not match the contract.", List.of());
+            } catch (Exception ignored) { }
+            return response(status, "INVALID_DATA", "The Python service rejected the request.");
         }
-        log.warn("Python service error: status={}", status);
-        return error(HttpStatus.BAD_GATEWAY, "ANALYTICS_ERROR", "The Python service returned an error.", List.of());
-    }
-
-    @ExceptionHandler(ResourceAccessException.class)
-    ResponseEntity<ApiError> unavailable(ResourceAccessException exception) {
-        return error(HttpStatus.SERVICE_UNAVAILABLE, "ANALYTICS_UNAVAILABLE", "The Python service is unavailable.", List.of());
+        if (status == 501) return response(501, "NOT_IMPLEMENTED", "Live calculations are not implemented yet.");
+        return response(502, "ANALYTICS_ERROR", "The Python service returned an error.");
     }
 
     @ExceptionHandler(RestClientException.class)
-    ResponseEntity<ApiError> invalidUpstream(RestClientException exception) {
-        return error(HttpStatus.BAD_GATEWAY, "ANALYTICS_ERROR", "The Python service returned an invalid response.", List.of());
-    }
-
-    @ExceptionHandler(HttpMessageNotReadableException.class)
-    ResponseEntity<ApiError> invalidInput(HttpMessageNotReadableException exception) {
-        Throwable cause = exception.getCause();
-        String field = "body";
-        if (cause instanceof JsonMappingException mapping) {
-            StringBuilder path = new StringBuilder();
-            for (JsonMappingException.Reference ref : mapping.getPath()) {
-                if (ref.getFieldName() != null) {
-                    if (!path.isEmpty()) path.append('.');
-                    path.append(ref.getFieldName());
-                } else if (ref.getIndex() >= 0) path.append('[').append(ref.getIndex()).append(']');
+    ResponseEntity<ApiError> unavailable(RestClientException error) {
+        for (Throwable cause = error; cause != null; cause = cause.getCause()) {
+            if (cause instanceof SocketTimeoutException || cause instanceof HttpTimeoutException) {
+                return response(504, "ANALYTICS_TIMEOUT", "Analysis exceeded the configured time limit.");
             }
-            if (!path.isEmpty()) field = path.toString();
         }
-        boolean malformed = cause == null || cause instanceof JsonParseException;
-        return error(HttpStatus.BAD_REQUEST, malformed ? "INVALID_JSON" : "INVALID_DATA",
-                malformed ? "Malformed JSON request." : "Request does not match the contract.",
-                List.of(new ApiError.Detail(field, "Invalid value or malformed JSON.")));
+        return response(503, "ANALYTICS_UNAVAILABLE", "The Python service is unavailable.");
     }
 
-    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
-    ResponseEntity<ApiError> unsupportedMethod(HttpRequestMethodNotSupportedException exception) {
-        var response = error(HttpStatus.METHOD_NOT_ALLOWED, "METHOD_NOT_ALLOWED", "HTTP method is not supported.", List.of());
-        if (exception.getSupportedMethods() == null) return response;
-        return ResponseEntity.status(response.getStatusCode()).header("Allow", String.join(", ", exception.getSupportedMethods())).body(response.getBody());
-    }
-
-    @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
-    ResponseEntity<ApiError> unsupportedMedia(HttpMediaTypeNotSupportedException exception) {
-        return error(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "JSON_REQUIRED", "Content-Type must be application/json.", List.of());
-    }
-
-    @ExceptionHandler({NoResourceFoundException.class, NoHandlerFoundException.class})
-    ResponseEntity<ApiError> notFound(Exception exception) {
-        return error(HttpStatus.NOT_FOUND, "NOT_FOUND", "Endpoint not found.", List.of());
+    @ExceptionHandler(PayloadTooLargeException.class)
+    ResponseEntity<ApiError> tooLarge(PayloadTooLargeException error) {
+        return response(413, "PAYLOAD_TOO_LARGE", "The request exceeds the configured size limit.");
     }
 
     @ExceptionHandler(Exception.class)
-    ResponseEntity<ApiError> internalError(Exception exception) {
-        log.error("Unhandled request failure", exception);
-        return error(HttpStatus.INTERNAL_SERVER_ERROR, "INTERNAL_ERROR", "An internal error occurred.", List.of());
+    ResponseEntity<ApiError> internal(Exception error) {
+        return response(500, "INTERNAL_ERROR", "An internal error occurred.");
+    }
+
+    private static ResponseEntity<ApiError> response(int status, String code, String message) {
+        return ResponseEntity.status(status).body(new ApiError(code, message, List.of(), RequestIds.current()));
     }
 }

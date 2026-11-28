@@ -31,12 +31,12 @@ class ApiTest(unittest.TestCase):
     def test_health(self):
         status, body = self.request("/health", method="GET")
         self.assertEqual(200, status)
-        self.assertEqual("skeleton", body["mode"])
+        self.assertEqual("mock", body["mode"])
 
     def test_both_operations_are_explicit_stubs(self):
         for path in ("/v1/statistics", "/v1/predictions"):
             with self.subTest(path=path):
-                status, body = self.request(path)
+                status, body = self.request(path, settings=Settings(_env_file=None, mode="live"))
                 self.assertEqual(501, status)
                 self.assertEqual("NOT_IMPLEMENTED", body["code"])
 

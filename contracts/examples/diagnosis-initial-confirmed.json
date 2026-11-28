@@ -1,0 +1,41 @@
+{
+  "contractVersion": "0.1",
+  "incidentId": "INC-001",
+  "status": "initial_hypothesis_confirmed",
+  "rootCauseHypothesisId": "H1",
+  "confidence": 0.78,
+  "hypotheses": [
+    {
+      "id": "H1",
+      "title": "A competitor raised its savings rates",
+      "obvious": true,
+      "verdict": "confirmed",
+      "score": 0.78,
+      "rationale": "Closures start after the rate change and the clients' tickets mention better rates elsewhere.",
+      "rejectionReason": null,
+      "supportingEvidenceIds": ["CT-002", "CR-001", "TX-008"],
+      "contradictingEvidenceIds": [],
+      "missingInformation": []
+    },
+    {
+      "id": "H2",
+      "title": "False 'payment declined' push notifications after payment-gateway maintenance",
+      "obvious": false,
+      "verdict": "rejected",
+      "score": 0.09,
+      "rationale": "No closure is preceded by a declined payment.",
+      "rejectionReason": "No declined payments or notifications precede the closures.",
+      "supportingEvidenceIds": [],
+      "contradictingEvidenceIds": ["TX-007"],
+      "missingInformation": []
+    }
+  ],
+  "evidenceChain": [
+    { "step": 1, "statement": "Closures follow the competitor's rate rise.", "evidenceIds": ["CR-001", "TX-008"] },
+    { "step": 2, "statement": "The closing client cites better rates elsewhere.", "evidenceIds": ["CT-002"] },
+    { "step": 3, "statement": "The alternative hypothesis finds no supporting events.", "evidenceIds": ["TX-007"] }
+  ],
+  "explanation": "The obvious explanation holds: the evidence agrees with it and the alternatives were tested and rejected. (Mock fixture for UI states; content is illustrative.)",
+  "uncertainty": ["The sample is small."],
+  "meta": { "mode": "mock", "llm": "stub", "generatedAt": "2026-11-28T12:00:00Z" }
+}
