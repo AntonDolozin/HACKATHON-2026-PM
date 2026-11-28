@@ -16,17 +16,17 @@ public class AnalyticsExceptionHandler {
         if (error.getStatusCode().value() == 501) {
             return ResponseEntity.status(HttpStatus.NOT_IMPLEMENTED)
                     .body(Map.of("code", "NOT_IMPLEMENTED",
-                            "message", "Расчёты и запуск Python-скриптов пока не реализованы."));
+                            "message", "Calculations and Python script execution are not implemented yet."));
         }
         return ResponseEntity.status(HttpStatus.BAD_GATEWAY)
                 .body(Map.of("code", "ANALYTICS_ERROR",
-                        "message", "Ошибка ответа Python-сервиса."));
+                        "message", "The Python service returned an error."));
     }
 
     @ExceptionHandler(RestClientException.class)
     ResponseEntity<Map<String, String>> unavailable(RestClientException error) {
         return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
                 .body(Map.of("code", "ANALYTICS_UNAVAILABLE",
-                        "message", "Python-сервис недоступен."));
+                        "message", "The Python service is unavailable."));
     }
 }
