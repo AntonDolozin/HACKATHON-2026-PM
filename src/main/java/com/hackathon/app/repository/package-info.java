@@ -1,2 +1,2 @@
-/** Redis persistence. Key schema is documented in {@link com.hackathon.app.repository.RedisIncidentRepository}. */
+/** Redis key conventions and revision-aware incident/result persistence. */
 package com.hackathon.app.repository;

@@ -1,0 +1,11 @@
+{
+  "code": "INVALID_DATA",
+  "message": "Request does not match the contract.",
+  "details": [
+    {
+      "field": "data.evidence[0].timestamp",
+      "message": "Timestamp must include a timezone."
+    }
+  ],
+  "requestId": "demo-request-001"
+}

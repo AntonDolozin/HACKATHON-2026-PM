@@ -1,0 +1,10 @@
+{
+  "requestValid": true,
+  "evidenceIds": [],
+  "analysisHttpStatus": 501,
+  "importHttpStatus": 200,
+  "futureEvaluation": {
+    "status": "insufficient_data",
+    "rootCause": null
+  }
+}

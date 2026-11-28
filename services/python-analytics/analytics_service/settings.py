@@ -13,6 +13,7 @@ class Settings(BaseSettings):
     host: str = Field(default="127.0.0.1", min_length=1)
     port: int = Field(default=8001, ge=1, le=65535)
     max_body_bytes: int = Field(default=1_048_576, ge=1)
+    max_import_rows: int = Field(default=1000, ge=1)
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
 
 

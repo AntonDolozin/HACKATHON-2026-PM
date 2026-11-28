@@ -1,8 +1,11 @@
 package com.hackathon.app.analytics;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.hackathon.app.analytics.model.ImportRequest;
+import com.hackathon.app.server.RequestIds;
 import com.hackathon.app.analytics.model.DiagnosisResult;
 import com.hackathon.app.analytics.model.StatisticsResult;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -14,10 +17,19 @@ import java.nio.charset.StandardCharsets;
 public class HttpAnalyticsGateway implements AnalyticsGateway {
     private final RestTemplate restTemplate;
     private final ObjectMapper objectMapper;
+    private final int maxBodyBytes;
 
-    public HttpAnalyticsGateway(RestTemplate analyticsRestTemplate, ObjectMapper objectMapper) {
+    public HttpAnalyticsGateway(RestTemplate analyticsRestTemplate, ObjectMapper objectMapper,
+                                @Value("${analytics.max-body-bytes}") int maxBodyBytes) {
         this.restTemplate = analyticsRestTemplate;
         this.objectMapper = objectMapper;
+        if (maxBodyBytes < 1) throw new IllegalArgumentException("analytics.max-body-bytes must be positive");
+        this.maxBodyBytes = maxBodyBytes;
+    }
+
+    @Override
+    public AnalysisRequest importData(ImportRequest request) {
+        return post("/v1/imports", request, AnalysisRequest.class);
     }
 
     @Override
@@ -30,10 +42,12 @@ public class HttpAnalyticsGateway implements AnalyticsGateway {
         return post("/v1/predictions", request, DiagnosisResult.class);
     }
 
-    private <T> T post(String path, AnalysisRequest request, Class<T> responseType) {
+    private <T> T post(String path, Object request, Class<T> responseType) {
         byte[] body = objectMapper.valueToTree(request).toString().getBytes(StandardCharsets.UTF_8);
+        if (body.length > maxBodyBytes) throw new PayloadTooLargeException();
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
+        headers.set(RequestIds.HEADER, RequestIds.current());
         // The minimal WSGI server requires a fixed-length request body.
         headers.setContentLength(body.length);
         return restTemplate.postForObject(path, new HttpEntity<>(body, headers), responseType);

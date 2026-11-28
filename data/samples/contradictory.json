@@ -1,0 +1,24 @@
+{
+  "data": {
+    "incidentId": "INC-DEMO-003",
+    "symptoms": [
+      "Reports disagree about service latency"
+    ],
+    "evidence": [
+      {
+        "id": "E1",
+        "source": "http-log",
+        "timestamp": "2026-11-28T12:05:00Z",
+        "component": "api",
+        "observation": "Reported p95 latency was 1200 ms for 12:00-12:05 UTC."
+      },
+      {
+        "id": "E2",
+        "source": "metrics-export",
+        "timestamp": "2026-11-28T12:05:00Z",
+        "component": "api",
+        "observation": "Reported p95 latency was 80 ms for the same 12:00-12:05 UTC interval."
+      }
+    ]
+  }
+}

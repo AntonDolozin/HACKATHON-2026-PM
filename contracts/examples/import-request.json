@@ -1,0 +1,5 @@
+{
+  "format": "csv",
+  "incidentId": "INC-DEMO-001",
+  "content": "id,source,timestamp,component,observation\nE1,configuration-audit,2026-11-28T12:00:00Z,api,retryLimit changed from 2 to 20.\nE2,service-metrics,2026-11-28T12:02:00Z,api,Downstream requests increased from 100/s to 900/s while inbound traffic stayed at 100/s.\n"
+}

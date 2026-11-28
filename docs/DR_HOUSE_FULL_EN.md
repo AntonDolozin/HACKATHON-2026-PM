@@ -46,10 +46,10 @@ Responsibilities are assigned below. Some people contribute to multiple areas. E
 
 - [ ] Implement incident creation, retrieval, and evidence submission.
 - [ ] Store incidents and results using `StringRedisTemplate`; automatic Redis repositories are disabled.
-- [ ] Agree on JSON serialization, key naming, and optional TTLs. Suggested keys: `incident:{id}` and `analysis:{id}:{revision}`.
+- [ ] Agree on JSON serialization, key naming, and optional TTLs. Use the key builders in `RedisKeys` and the versioning rules in `docs/REDIS_SK.md`.
 - [ ] Invalidate previous results or mark them as outdated when evidence changes.
 - [ ] Load incident data before analysis and send it through the existing gateway.
-- [ ] Extend validation and error mapping. Currently, Python HTTP errors other than 501 become 502; unavailability becomes 503.
+- [ ] Extend validation and error mapping. Python input errors 400/413 are preserved, 501 stays 501, other upstream errors become 502, and unavailability becomes 503. Errors share a requestId and details envelope.
 
 **Done when:** an incident can be loaded from Redis after a page refresh and analysis uses the correct evidence.
 
@@ -176,7 +176,7 @@ This plan uses the current project skeleton. Typed Java/Python models, shared ex
 | Scripts | `statistics.py` and `prediction.py` are stubs | Implement `run(data)` and connect the scripts to the service |
 | Tests | Infrastructure and API contract tests | Functional tests, Redis integration, and analysis quality |
 
-PostgreSQL, JPA, and game logic are absent from this skeleton. The `domain/`, `repository/`, and `service/` layers currently contain only `package-info.java`.
+PostgreSQL, JPA, and game logic are absent from this skeleton. The domain/repository layers now include `AnalysisVersion` and `RedisKeys` conventions; actual incident persistence and application orchestration remain unimplemented.
 
 ## Architecture and Existing Pages
 

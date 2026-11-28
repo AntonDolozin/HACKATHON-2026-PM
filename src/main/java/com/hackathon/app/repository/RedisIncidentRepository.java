@@ -28,8 +28,8 @@ import java.util.Set;
  */
 @Repository
 public class RedisIncidentRepository implements IncidentRepository {
-    static final String INDEX_KEY = "incidents";
-    static final String SEQUENCE_KEY = "incident:seq";
+    static final String INDEX_KEY = RedisKeys.index();
+    static final String SEQUENCE_KEY = RedisKeys.sequence();
 
     /** Compare-and-set on the stored revision, so concurrent evidence updates are not lost. */
     private static final RedisScript<Long> REPLACE_IF_REVISION = new DefaultRedisScript<>("""
@@ -100,11 +100,11 @@ public class RedisIncidentRepository implements IncidentRepository {
     }
 
     static String incidentKey(String id) {
-        return "incident:" + id;
+        return RedisKeys.incident(id);
     }
 
     static String resultKey(String incidentId, long revision, AnalysisKind kind) {
-        return "analysis:" + incidentId + ":" + revision + ":" + kind.key();
+        return RedisKeys.analysis(incidentId, revision, kind);
     }
 
     private String write(Object value) {

@@ -1,11 +1,28 @@
 import logging
+import types
 from enum import Enum
 
-from scripts import prediction, statistics
+from scripts import prediction
 
 from .models import AnalysisData, DiagnosisResult, StatisticsResult
 
 logger = logging.getLogger(__name__)
+
+try:
+    # Statistics is owned by another component. A temporary breakage in that module
+    # must not disable diagnosis, so the import is contained here.
+    from scripts import statistics
+except Exception:
+    logger.warning(
+        "scripts.statistics cannot be imported; /v1/statistics will return NOT_IMPLEMENTED. "
+        "Diagnosis is unaffected."
+    )
+    statistics = types.ModuleType("scripts.statistics")
+
+    def _unavailable(data):
+        raise NotImplementedError("Statistics calculation is not implemented.")
+
+    statistics.run = _unavailable
 
 
 class Operation(Enum):
