@@ -3,6 +3,8 @@ package com.hackathon.app.service;
 import com.hackathon.app.analytics.AnalysisRequest;
 import com.hackathon.app.analytics.AnalyticsGateway;
 import com.hackathon.app.analytics.model.AnalysisData;
+import com.hackathon.app.analytics.model.AnalysisData.InitialHypothesis;
+import com.hackathon.app.analytics.model.AnalysisData.Source;
 import com.hackathon.app.analytics.model.DiagnosisResult;
 import com.hackathon.app.analytics.model.Evidence;
 import com.hackathon.app.analytics.model.StatisticsResult;
@@ -14,6 +16,8 @@ import org.springframework.stereotype.Service;
 import java.time.Instant;
 import java.util.List;
 import java.util.function.Function;
+import java.util.function.UnaryOperator;
+import java.util.stream.Stream;
 
 @Service
 public class IncidentService {
@@ -37,11 +41,12 @@ public class IncidentService {
     }
 
     /** Creates an incident. Without an explicit ID one is generated, e.g. {@code INC-001}. */
-    public Incident create(String id, String title, List<String> symptoms, List<Evidence> evidence) {
+    public Incident create(String id, String title, List<String> symptoms, InitialHypothesis initialHypothesis,
+                           List<Evidence> evidence, List<Source> sources) {
         boolean generated = id == null;
         for (int attempt = 0; attempt < UPDATE_ATTEMPTS; attempt++) {
             String candidate = generated ? incidents.nextId() : id;
-            Incident incident = Incident.create(candidate, title, symptoms, evidence, Instant.now());
+            Incident incident = Incident.create(candidate, title, symptoms, initialHypothesis, evidence, sources, Instant.now());
             if (incidents.create(incident)) return incident;
             if (!generated) throw new IncidentConflictException("Incident " + id + " already exists");
             // A generated ID can collide with a manually chosen one; take the next number.
@@ -51,15 +56,37 @@ public class IncidentService {
 
     /** Adds evidence and bumps the revision, which makes earlier analysis results outdated. */
     public Incident addEvidence(String id, Evidence item) {
+        return update(id, current -> {
+            requireFreeIds(current, Stream.of(item.id()));
+            return current.withEvidence(item, Instant.now());
+        });
+    }
+
+    /** Adds a whole data source (a table of records) and bumps the revision. */
+    public Incident addSource(String id, Source source) {
+        return update(id, current -> {
+            if (current.hasSource(source.id())) {
+                throw new IncidentConflictException("Source " + source.id() + " already exists in incident " + id);
+            }
+            requireFreeIds(current, Incident.recordIds(source));
+            return current.withSource(source, Instant.now());
+        });
+    }
+
+    private Incident update(String id, UnaryOperator<Incident> change) {
         for (int attempt = 0; attempt < UPDATE_ATTEMPTS; attempt++) {
             Incident current = get(id);
-            if (current.hasEvidence(item.id())) {
-                throw new IncidentConflictException("Evidence " + item.id() + " already exists in incident " + id);
-            }
-            Incident updated = current.withEvidence(item, Instant.now());
+            Incident updated = change.apply(current);
             if (incidents.replace(updated, current.revision())) return updated;
         }
         throw new IncidentConflictException("Incident " + id + " is being changed concurrently, try again");
+    }
+
+    private static void requireFreeIds(Incident incident, Stream<String> candidates) {
+        var clashes = incident.clashingDataIds(candidates);
+        if (!clashes.isEmpty()) {
+            throw new IncidentConflictException("IDs already used in incident " + incident.id() + ": " + String.join(", ", clashes));
+        }
     }
 
     public StatisticsResult statistics(AnalysisRequest request) {
@@ -79,18 +106,24 @@ public class IncidentService {
     }
 
     /**
-     * A request carrying only {@code incidentId} is analysed with the evidence stored in Redis, and the result
-     * is saved under the revision that was analysed. A request with inline symptoms or evidence is forwarded as is.
+     * A request carrying only {@code incidentId} (optionally with a demo {@code mockCase}) is analysed with the
+     * symptoms, initial hypothesis, evidence and sources stored in Redis. The result is saved under the revision
+     * that was analysed; demo results chosen by {@code mockCase} are not saved. Any other request is forwarded as is.
      */
     private <T> T analyse(AnalysisRequest request, AnalysisKind kind, Function<AnalysisRequest, T> operation) {
         AnalysisData data = request.data();
         boolean storedIncident = data.incidentId() != null && data.symptoms().isEmpty() && data.evidence().isEmpty()
-                && data.sources().isEmpty() && data.title() == null && data.initialHypothesis() == null && data.mockCase() == null;
+                && data.sources().isEmpty() && data.title() == null && data.initialHypothesis() == null;
         if (!storedIncident) return operation.apply(request);
 
         Incident incident = get(data.incidentId());
-        T result = operation.apply(new AnalysisRequest(incident.toAnalysisData()));
-        if (result != null) incidents.saveResult(incident.id(), incident.revision(), kind, result);
+        AnalysisData stored = incident.toAnalysisData();
+        if (data.mockCase() != null) {
+            stored = new AnalysisData(stored.incidentId(), stored.symptoms(), stored.evidence(), stored.title(),
+                    stored.initialHypothesis(), stored.sources(), data.mockCase());
+        }
+        T result = operation.apply(new AnalysisRequest(stored));
+        if (result != null && data.mockCase() == null) incidents.saveResult(incident.id(), incident.revision(), kind, result);
         return result;
     }
 }
