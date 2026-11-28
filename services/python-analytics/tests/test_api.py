@@ -31,14 +31,14 @@ class ApiTest(unittest.TestCase):
     def test_health(self):
         status, body = self.request("/health", method="GET")
         self.assertEqual(200, status)
-        self.assertEqual("skeleton", body["mode"])
+        self.assertEqual("live", body["mode"])
 
     def test_statistics_remains_a_stub_and_prediction_is_available(self):
-        status, body = self.request("/v1/statistics")
+        status, body = self.request("/v1/statistics", settings=Settings(_env_file=None, mode="live"))
         self.assertEqual(501, status)
         self.assertEqual("NOT_IMPLEMENTED", body["code"])
 
-        status, body = self.request("/v1/predictions")
+        status, body = self.request("/v1/predictions", settings=Settings(_env_file=None, mode="live"))
         self.assertEqual(200, status)
         self.assertEqual("insufficient_data", body["status"])
         self.assertIsNone(body["rootCause"])
@@ -57,7 +57,8 @@ class ApiTest(unittest.TestCase):
                  "observation": "p95 response time rose to 3.2 seconds"},
             ],
         }}
-        status, body = self.request("/v1/predictions", json.dumps(payload).encode())
+        status, body = self.request("/v1/predictions", json.dumps(payload).encode(),
+                                    settings=Settings(_env_file=None, mode="live"))
 
         self.assertEqual(200, status)
         self.assertEqual("completed", body["status"])

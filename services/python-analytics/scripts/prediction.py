@@ -301,7 +301,7 @@ def _observation_effects(observations: Sequence[Observation],
         ids = [evidence_id for evidence_id in observation.evidence_ids if evidence_id in known_ids]
         if not ids:
             continue
-        assessment = _classify_text(observation.description)
+        assessment = _classify_text(observation.description or observation.statement or "")
         for key in assessment.supporting:
             support.setdefault(key, []).extend(ids)
             used.setdefault(key, []).append(observation.id)

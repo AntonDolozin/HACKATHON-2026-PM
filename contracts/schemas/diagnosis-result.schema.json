@@ -1,6 +1,38 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$defs": {
+    "EvidenceStep": {
+      "additionalProperties": false,
+      "properties": {
+        "step": {
+          "minimum": 1,
+          "title": "Step",
+          "type": "integer"
+        },
+        "statement": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Statement",
+          "type": "string"
+        },
+        "evidenceIds": {
+          "items": {
+            "minLength": 1,
+            "pattern": "\\S",
+            "type": "string"
+          },
+          "title": "Evidenceids",
+          "type": "array"
+        }
+      },
+      "required": [
+        "step",
+        "statement",
+        "evidenceIds"
+      ],
+      "title": "EvidenceStep",
+      "type": "object"
+    },
     "Hypothesis": {
       "additionalProperties": false,
       "properties": {
@@ -15,6 +47,63 @@
           "pattern": "\\S",
           "title": "Title",
           "type": "string"
+        },
+        "obvious": {
+          "default": false,
+          "title": "Obvious",
+          "type": "boolean"
+        },
+        "verdict": {
+          "default": "open",
+          "enum": [
+            "confirmed",
+            "rejected",
+            "open"
+          ],
+          "title": "Verdict",
+          "type": "string"
+        },
+        "score": {
+          "anyOf": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Score"
+        },
+        "rationale": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "pattern": "\\S",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Rationale"
+        },
+        "rejectionReason": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "pattern": "\\S",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Rejectionreason"
         },
         "supportingEvidenceIds": {
           "items": {
@@ -50,10 +139,54 @@
       ],
       "title": "Hypothesis",
       "type": "object"
+    },
+    "ResultMeta": {
+      "additionalProperties": false,
+      "properties": {
+        "mode": {
+          "enum": [
+            "mock",
+            "live"
+          ],
+          "title": "Mode",
+          "type": "string"
+        },
+        "llm": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "pattern": "\\S",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Llm"
+        },
+        "generatedAt": {
+          "format": "date-time",
+          "title": "Generatedat",
+          "type": "string"
+        }
+      },
+      "required": [
+        "mode",
+        "generatedAt"
+      ],
+      "title": "ResultMeta",
+      "type": "object"
     }
   },
   "additionalProperties": false,
   "properties": {
+    "contractVersion": {
+      "const": "0.1",
+      "default": "0.1",
+      "title": "Contractversion",
+      "type": "string"
+    },
     "incidentId": {
       "anyOf": [
         {
@@ -71,6 +204,8 @@
     "status": {
       "enum": [
         "completed",
+        "root_cause_found",
+        "initial_hypothesis_confirmed",
         "insufficient_data"
       ],
       "title": "Status",
@@ -102,6 +237,61 @@
       "pattern": "\\S",
       "title": "Explanation",
       "type": "string"
+    },
+    "rootCauseHypothesisId": {
+      "anyOf": [
+        {
+          "minLength": 1,
+          "pattern": "\\S",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Rootcausehypothesisid"
+    },
+    "confidence": {
+      "anyOf": [
+        {
+          "maximum": 1,
+          "minimum": 0,
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Confidence"
+    },
+    "evidenceChain": {
+      "items": {
+        "$ref": "#/$defs/EvidenceStep"
+      },
+      "title": "Evidencechain",
+      "type": "array"
+    },
+    "uncertainty": {
+      "items": {
+        "minLength": 1,
+        "pattern": "\\S",
+        "type": "string"
+      },
+      "title": "Uncertainty",
+      "type": "array"
+    },
+    "meta": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ResultMeta"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
     }
   },
   "required": [

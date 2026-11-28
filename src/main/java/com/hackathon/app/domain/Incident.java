@@ -51,7 +51,7 @@ public record Incident(String id, String title, List<String> symptoms, List<Evid
     }
 
     public AnalysisData toAnalysisData() {
-        return new AnalysisData(id, symptoms, evidence);
+        return new AnalysisData(id, symptoms, evidence, null, null, List.of(), null);
     }
 
     /** IDs become part of Redis keys, so only a safe character set is allowed. */

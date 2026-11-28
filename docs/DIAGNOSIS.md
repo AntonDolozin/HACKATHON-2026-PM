@@ -3,12 +3,15 @@
 Owner: Yehor (diagnosis). AI integration: Anton.
 
 This document describes the implemented behaviour of
-`services/python-analytics/scripts/prediction.py`. The shared result contract in
-`contracts/` is unchanged: no new response fields were introduced, so the Java
-models, JSON Schemas and frontend examples remain valid.
+`services/python-analytics/scripts/prediction.py`. The shared result contract is
+version 0.1: this engine still emits the same core fields (`status`, `rootCause`,
+`hypotheses`, `explanation`) and leaves the new optional fields at their
+defaults, so the Java models, JSON Schemas and frontend examples remain valid.
 
 `POST /api/predictions` on Java forwards to `POST /v1/predictions` on Python.
-`/v1/statistics` remains a `501 NOT_IMPLEMENTED` stub until Anton implements it.
+In `ANALYTICS_MODE=live` (the default) this engine runs; `/v1/statistics` remains
+a `501 NOT_IMPLEMENTED` stub until Anton implements it. `mock` mode returns
+labelled demo fixtures instead of running the engine.
 
 ## What the engine does
 

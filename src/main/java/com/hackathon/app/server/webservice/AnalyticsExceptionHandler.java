@@ -45,7 +45,7 @@ public class AnalyticsExceptionHandler {
         int status = exception.getStatusCode().value();
         if (status == 501) {
             return error(HttpStatus.NOT_IMPLEMENTED, "NOT_IMPLEMENTED",
-                    "Statistics calculation is not implemented yet.", List.of());
+                    "Calculations and Python script execution are not implemented yet.", List.of());
         }
         if (status == 400 || status == 413) {
             HttpStatus clientStatus = HttpStatus.valueOf(status);

@@ -17,6 +17,7 @@ import java.util.Set;
  * invariants that the JSON Schema cannot express: every referenced evidence ID
  * must exist in the request, a completed diagnosis must name one of its
  * hypotheses, and an insufficient diagnosis must not invent a root cause.
+ * Optional contract lists may be absent and are treated as empty.
  */
 @Component
 public class AnalysisResultValidator {
@@ -26,12 +27,12 @@ public class AnalysisResultValidator {
         requireMatchingIncident(request, result.incidentId());
         Set<String> known = knownEvidenceIds(request);
         if (result.dataQuality() == null) throw invalid("Statistics result is missing dataQuality");
-        for (StatisticsResult.Observation observation : requireList(result.observations(), "observations")) {
+        for (StatisticsResult.Observation observation : optionalList(result.observations())) {
             if (observation == null) throw invalid("Statistics result contains a null observation");
             requireText(observation.id(), "observation id");
             requireReferences(known, observation.evidenceIds(), "observation " + observation.id());
         }
-        for (StatisticsResult.TimelineEntry entry : requireList(result.timeline(), "timeline")) {
+        for (StatisticsResult.TimelineEntry entry : optionalList(result.timeline())) {
             if (entry == null) throw invalid("Statistics result contains a null timeline entry");
             if (entry.timestamp() == null) throw invalid("Timeline entry is missing a timestamp");
             requireReferences(known, entry.evidenceIds(), "timeline entry");
@@ -47,7 +48,7 @@ public class AnalysisResultValidator {
         Set<String> known = knownEvidenceIds(request);
         Set<String> ids = new HashSet<>();
         Set<String> titles = new HashSet<>();
-        for (DiagnosisResult.Hypothesis hypothesis : requireList(result.hypotheses(), "hypotheses")) {
+        for (DiagnosisResult.Hypothesis hypothesis : optionalList(result.hypotheses())) {
             if (hypothesis == null) throw invalid("Diagnosis result contains a null hypothesis");
             requireText(hypothesis.id(), "hypothesis id");
             requireText(hypothesis.title(), "hypothesis title");
@@ -65,24 +66,44 @@ public class AnalysisResultValidator {
                 throw invalid("Hypothesis " + hypothesis.id()
                         + " lists the same evidence as support and contradiction: " + overlap);
             }
-            requireList(hypothesis.missingInformation(), "missingInformation");
+            for (String item : optionalList(hypothesis.missingInformation())) {
+                requireText(item, "missingInformation entry");
+            }
+            if ("rejected".equals(hypothesis.verdict())) {
+                requireText(hypothesis.rejectionReason(), "rejectionReason");
+            }
         }
-        if (result.status() == DiagnosisResult.Status.COMPLETED) {
+        if (result.status() == DiagnosisResult.Status.INSUFFICIENT_DATA) {
+            if (result.rootCause() != null) {
+                throw invalid("An insufficient_data diagnosis must not report a rootCause");
+            }
+        } else {
             requireText(result.rootCause(), "rootCause");
             if (!titles.contains(result.rootCause())) {
                 throw invalid("rootCause must name one of the reported hypotheses");
             }
-        } else if (result.rootCause() != null) {
-            throw invalid("An insufficient_data diagnosis must not report a rootCause");
+        }
+        if (result.rootCauseHypothesisId() != null && !ids.contains(result.rootCauseHypothesisId())) {
+            throw invalid("rootCauseHypothesisId must name one of the reported hypotheses");
+        }
+        for (DiagnosisResult.EvidenceStep step : optionalList(result.evidenceChain())) {
+            if (step == null) throw invalid("Diagnosis result contains a null evidence step");
+            requireReferences(known, step.evidenceIds(), "evidence step " + step.step());
         }
         return result;
     }
 
     private static Set<String> knownEvidenceIds(AnalysisRequest request) {
         Set<String> ids = new HashSet<>();
-        for (Evidence evidence : requireList(request.data().evidence(), "evidence")) {
+        for (Evidence evidence : optionalList(request.data().evidence())) {
             if (evidence == null) throw invalid("Request contains null evidence");
             ids.add(evidence.id());
+        }
+        for (var source : request.data().sources()) {
+            for (var record : source.records()) {
+                var id = record.get("id");
+                if (id != null && id.isTextual()) ids.add(id.textValue());
+            }
         }
         return ids;
     }
@@ -94,9 +115,8 @@ public class AnalysisResultValidator {
     }
 
     private static Set<String> requireReferences(Set<String> known, List<String> references, String where) {
-        List<String> values = requireList(references, where + " evidence IDs");
         Set<String> result = new HashSet<>();
-        for (String reference : values) {
+        for (String reference : optionalList(references)) {
             requireText(reference, where + " evidence ID");
             if (!known.contains(reference)) {
                 throw invalid(where + " references unknown evidence ID " + reference);
@@ -106,9 +126,8 @@ public class AnalysisResultValidator {
         return result;
     }
 
-    private static <T> List<T> requireList(List<T> value, String name) {
-        if (value == null) throw invalid("Result is missing " + name);
-        return value;
+    private static <T> List<T> optionalList(List<T> value) {
+        return value == null ? List.of() : value;
     }
 
     private static void requireText(String value, String field) {

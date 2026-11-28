@@ -1,10 +1,12 @@
 # Dr. House – stručný plán pre 7 ľudí
 
+> Aktuálny stav integrácie a dohodnuté rozhodnutia: [INTEGRATION.md](INTEGRATION.md). Nasledujúci plán zahŕňa aj budúcu implementáciu live analytiky a UI.
+
 ## Cieľ a základ
 
-Odhaľovať skrytú príčinu problému z viacerých zdrojov, porovnávať hypotézy a ukázať dôkazy. Pri nedostatku údajov priznať neistotu. Navrhovaná doména: **IT Ops**.
+Odhaľovať skrytú príčinu problému z viacerých zdrojov, porovnávať hypotézy a ukázať dôkazy. Pri nedostatku údajov priznať neistotu. Zvolená doména: **financie (odchod VIP klientov)**.
 
-Hotová kostra: **Java 21 / Spring Boot 3.2.4 + Thymeleaf + Redis + samostatný Python servis**. Java beží na 8080, Python na 8001, Redis na 6379. Analytika a ukladanie ešte nie sú implementované; analytické API vracia 501. Typované kontrakty sú v `contracts/`; Compose spúšťa Java, Python a Redis. Python závislosti sú v `pyproject.toml` a `uv.lock`. Postup spustenia je v koreňovom README.
+Hotová kostra: **Java 25 / Spring Boot 3.5.16 + Thymeleaf + Redis + samostatný Python servis**. Java beží na 8080, Python na 8001, Redis na 6379. Diagnostika je implementovaná ako deterministická heuristika; štatistika zostáva `501` a `mock` režim vracia označené ukážky. Typované kontrakty sú v `contracts/`; Compose spúšťa Java, Python a Redis. Python závislosti sú v `pyproject.toml` a `uv.lock`. Postup spustenia je v koreňovom README.
 
 ## Rozdelenie úloh
 
@@ -42,7 +44,7 @@ Zachováme obal `{"data": {...}}`. Java načíta dôkazy z Redis a pošle ich Py
 
 **Dáta:** kandidát [OpenRCA](https://github.com/microsoft/OpenRCA); overiť podmienky a vybrať malú vzorku. Syntetické prípady označiť a ich použitie pri hodnotení potvrdiť s mentormi. Správne odpovede neposielať analyzátoru.
 
-**Pozor pri integrácii:** Java čaká na Python 5 sekúnd, Python má predvolený nastaviteľný limit 1 MiB. Compose a lokálny Python čítajú príslušný `.env`; lokálna Java ho automaticky nenačítava. Health endpointy nepotvrdzujú funkčnú analýzu ani Redis.
+**Pozor pri integrácii:** Java čaká na Python 60 sekúnd, Python má predvolený nastaviteľný limit 1 MiB. Compose a lokálny Python čítajú príslušný `.env`; lokálna Java ho automaticky nenačítava. Health endpointy nepotvrdzujú funkčnú analýzu ani Redis.
 
 **Hotovo:** celý tok funguje, výsledok má dôkazy a alternatívy, neistota je viditeľná, testy majú zaznamenané výsledky a demo sa dá zopakovať. Priority hodnotenia: príčina 35 %, hypotézy 25 %, vysvetlenie 20 %, prototyp 20 %.
 

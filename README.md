@@ -111,6 +111,7 @@ Koreňový `.env` číta Docker Compose. Služba Python pri lokálnom spustení 
 | `ANALYTICS_MAX_BODY_BYTES` | `1048576` | Limit serializovaného vstupu Java → Python aj HTTP požiadavky na Python v bajtoch |
 | `ANALYTICS_MAX_IMPORT_ROWS` | `1000` | Maximálny počet záznamov pri importe |
 | `ANALYTICS_LOG_LEVEL` | `INFO` | Úroveň logovania služby Python |
+| `ANALYTICS_MODE` | `live` | `live` spúšťa implementované skripty; `mock` vracia označené demo fixtures |
 | `REDIS_HOST` | `127.0.0.1` | Adresa Redis pre lokálnu Java aplikáciu |
 | `REDIS_PORT` | `6379` | Hostiteľský port v Compose alebo port Redis pre lokálnu Java aplikáciu |
 | `REDIS_DATABASE` | `0` | Číslo databázy Redis pri lokálnom spustení |
@@ -119,6 +120,8 @@ Koreňový `.env` číta Docker Compose. Služba Python pri lokálnom spustení 
 Dodané Compose prostredie používa lokálny Redis bez autentifikácie a porty publikuje iba na loopback adrese. Premenné pre databázu a prihlasovacie údaje sa do kontajnera Java týmto Compose súborom neprenášajú. Automatické vyhľadávanie Redis repozitárov zostáva vypnuté; incidenty a výsledky ukladá `RedisIncidentRepository`.
 
 Nastavenia Pythonu sa kontrolujú pri spustení. Port musí byť 1–65535 a limit požiadavky kladný. Povolené úrovne logovania sú `DEBUG`, `INFO`, `WARNING`, `ERROR` a `CRITICAL`.
+
+Predvolený režim `ANALYTICS_MODE=live` spúšťa implementované skripty: `/v1/predictions` používa deterministickú diagnostiku a `/v1/statistics` zostáva `501`. Režim `ANALYTICS_MODE=mock` vracia označené demo fixtures pre ukážkové dáta; chýbajúce fixtures nezastavia službu, použije sa demo odpoveď.
 
 ## API a spoločné kontrakty
 
