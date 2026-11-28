@@ -1,10 +1,23 @@
 'use strict';
 (() => {
-  const $ = id => document.getElementById(id);
+  const root = document.getElementById('incident-analysis');
+  if (!root) throw new Error('Incident analysis container is missing.');
+  const $ = id => root.querySelector(`#${id}`);
   let current = null;
   let savedId = null;
   let dirty = false;
   let busy = false;
+  const displayedModes = new Set();
+  const storage = {
+    get() { try { return localStorage.getItem('signal-sense-incident'); } catch { return null; } },
+    set(id) { try { localStorage.setItem('signal-sense-incident', id); } catch { /* Server save remains successful. */ } }
+  };
+  function labelMode(result) {
+    displayedModes.add(result.meta?.mode || 'unknown');
+    $('mode').textContent = displayedModes.size > 1 ? 'Mixed analysis modes — rerun both analyses'
+      : displayedModes.has('mock') ? 'Demo · canned response'
+      : displayedModes.has('live') ? 'Computed · transparent rules' : 'Analysis mode not reported';
+  }
 
   function node(tag, text, className) {
     const element = document.createElement(tag);
@@ -14,6 +27,7 @@
   }
   function message(text) { $('notice').textContent = text || ''; $('notice').hidden = !text; }
   function clearResults() {
+    displayedModes.clear();
     for (const id of ['statistics', 'diagnosis', 'timeline']) $(id).replaceChildren(node('p', 'No results for this input yet.', 'empty'));
     $('mode').textContent = 'No analysis yet';
   }
@@ -32,13 +46,13 @@
   async function task(action) {
     if (busy) return;
     busy = true;
-    document.querySelectorAll('button,input,textarea,select').forEach(e => { e.disabled = true; });
+    root.querySelectorAll('button,input,textarea,select').forEach(e => { e.disabled = true; });
     message('Working…');
     try { await action(); }
     catch (error) { message(error.name === 'AbortError' ? 'Analysis took too long. Try again.' : error.message || 'The service could not be reached.'); }
     finally {
       busy = false;
-      document.querySelectorAll('button,input,textarea,select').forEach(e => { e.disabled = false; });
+      root.querySelectorAll('button,input,textarea,select').forEach(e => { e.disabled = false; });
     }
   }
   function inputData() {
@@ -83,7 +97,7 @@
   }
   function renderStatistics(result) {
     if (!result) return;
-    $('mode').textContent = result.meta?.mode === 'mock' ? 'Demo · canned response' : 'Computed · transparent rules';
+    labelMode(result);
     const box = $('statistics'); box.replaceChildren();
     box.append(node('div', result.dataQuality?.inputCount ?? 0, 'count'), node('p', 'input records', 'hint'));
     if (result.sources?.length) {
@@ -110,6 +124,7 @@
   }
   function renderDiagnosis(result) {
     if (!result) return;
+    labelMode(result);
     const box = $('diagnosis'); box.replaceChildren();
     const winner = result.rootCause || result.hypotheses?.find(h => h.id === result.rootCauseHypothesisId)?.title;
     box.append(node('div', result.status === 'insufficient_data' ? 'More evidence is needed.' : `Best-supported explanation: ${winner || 'See hypotheses below.'}`, 'summary'), node('p', result.explanation));
@@ -134,7 +149,7 @@
     const incident = await post('/api/incidents', { title: data.title, symptoms: data.symptoms,
       initialHypothesis: data.initialHypothesis, evidence: data.evidence || [], sources: data.sources || [] });
     fill({ ...data, incidentId: incident.id }, incident.id, incident.revision);
-    localStorage.setItem('signal-sense-incident', incident.id);
+    storage.set(incident.id);
     await refreshIncidents();
     return incident.id;
   }
@@ -163,6 +178,7 @@
   $('save').onclick = () => task(async () => { const id = await save(); message(`Saved as ${id}.`); });
   $('analyze').onclick = () => task(async () => {
     const id = await save();
+    clearResults();
     const outcomes = await Promise.allSettled([
       post('/api/statistics', { data: { incidentId: id } }),
       post('/api/predictions', { data: { incidentId: id } })
@@ -179,10 +195,17 @@
     if (savedId) message('Edited input will be saved as a new incident. The original stays in your saved list.');
   });
   task(async () => {
-    const readiness = await request('/api/health/ready');
-    const mode = readiness.components?.python?.mode;
-    $('service-state').textContent = mode === 'mock' ? 'Services ready · demo mode' : 'Services ready · computed analysis';
-    await refreshIncidents(localStorage.getItem('signal-sense-incident'));
-    message('Load the VIP churn sample or choose a saved incident to begin.');
+    let readinessMessage = '';
+    try {
+      const readiness = await request('/api/health/ready');
+      const mode = readiness.components?.python?.mode;
+      $('service-state').textContent = mode === 'mock' ? 'Services ready · demo mode'
+        : mode === 'live' ? 'Services ready · computed analysis' : 'Services ready · mode not reported';
+    } catch (error) {
+      $('service-state').textContent = 'Services not ready';
+      readinessMessage = 'Readiness check failed: ' + (error.message || 'Service unavailable.');
+    }
+    await refreshIncidents(storage.get());
+    message(readinessMessage || 'Load the VIP churn sample or choose a saved incident to begin.');
   });
 })();
