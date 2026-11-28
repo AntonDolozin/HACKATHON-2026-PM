@@ -1,5 +1,7 @@
 # Diagnosis Logic (`/v1/predictions`)
 
+> Current finance workflow and computed statistics: [FINANCE_WORKFLOW.md](FINANCE_WORKFLOW.md). References below to unfinished statistics describe the earlier integration stage.
+
 Owner: Yehor (diagnosis). AI integration: Anton.
 
 This document describes the implemented behaviour of

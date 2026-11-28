@@ -623,6 +623,9 @@ def validate_result(result: DiagnosisResult, data: AnalysisData) -> DiagnosisRes
 def run(data: AnalysisData, observations: Sequence[Observation] | None = None,
         ai_review: AiReview | None = None) -> DiagnosisResult:
     """Compare candidate hypotheses for the supplied incident data."""
+    if data.sources:
+        from .finance import run as diagnose_finance
+        return diagnose_finance(data)
     drafts, onset, onset_id, _, by_id, _ = _build_drafts(data, observations or ())
     ai_used = _apply_review(drafts, data, ai_review)
     for draft in drafts:

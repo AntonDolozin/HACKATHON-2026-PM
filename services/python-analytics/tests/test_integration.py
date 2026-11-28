@@ -71,8 +71,12 @@ class IntegrationTest(unittest.TestCase):
         with patch("scripts.prediction.run", return_value=result) as run:
             self.assertEqual("root_cause_found", service.run(Operation.PREDICTION, data).status)
             run.assert_called_once()
+<<<<<<< HEAD
             self.assertEqual((data,), run.call_args.args)
             self.assertIsInstance(run.call_args.kwargs["observations"], list)
+=======
+            self.assertEqual(data, run.call_args.args[0])
+>>>>>>> cb21c8c5b10d7cc789d6ccaac20891554ca1930d
         result.hypotheses[0].supporting_evidence_ids.append("NOT-IN-REQUEST")
         with patch("scripts.prediction.run", return_value=result), self.assertRaises(ValueError):
             service.run(Operation.PREDICTION, data)

@@ -10,6 +10,6 @@ class JsonAdapter:
             request = AnalysisRequest.model_validate_json(content)
         except ValidationError as error:
             raise ImportFailure("JSON does not match the evidence contract.", validation_details(error)) from error
-        if len(request.data.evidence) > max_rows:
+        if len(request.data.evidence) + sum(len(source.records) for source in request.data.sources) > max_rows:
             raise ImportFailure("The import contains too many evidence records.")
         return attach_incident(request, incident_id)

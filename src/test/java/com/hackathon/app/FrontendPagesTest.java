@@ -23,10 +23,17 @@ class FrontendPagesTest {
         for (String[] page : pages) {
             mvc.perform(get(page[0])).andExpect(status().isOk())
                     .andExpect(content().string(containsString("data-page=\"" + page[1] + "\"")))
-                    .andExpect(content().string(containsString("id=\"breadcrumb\"")))
-                    .andExpect(content().string(containsString("id=\"sidebar-method\"")))
-                    .andExpect(content().string(containsString("id=\"footer-data-label\"")))
                     .andExpect(content().string(not(containsString("th:replace"))));
+            if ("overview".equals(page[1])) {
+                mvc.perform(get(page[0]))
+                        .andExpect(content().string(containsString("id=\"breadcrumb\"")))
+                        .andExpect(content().string(containsString("id=\"sidebar-method\"")))
+                        .andExpect(content().string(containsString("id=\"footer-data-label\"")));
+            } else {
+                mvc.perform(get(page[0]))
+                        .andExpect(content().string(containsString("id=\"analyze\"")))
+                        .andExpect(content().string(containsString("/js/analysis.js")));
+            }
         }
     }
 

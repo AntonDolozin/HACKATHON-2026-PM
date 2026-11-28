@@ -16,13 +16,13 @@ public class PageController {
     public String statistics(Model model) {
         model.addAttribute("title", "Statistics");
         model.addAttribute("activeView", "statistics");
-        return "index";
+        return "analysis";
     }
 
     @GetMapping("/predictions")
     public String predictions(Model model) {
         model.addAttribute("title", "Hypotheses");
         model.addAttribute("activeView", "predictions");
-        return "index";
+        return "analysis";
     }
 }

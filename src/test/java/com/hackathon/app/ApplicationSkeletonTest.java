@@ -60,6 +60,17 @@ class ApplicationSkeletonTest {
     }
 
     @Test
+    void browserWorkspaceAndSyntheticSampleAreAvailable() throws Exception {
+        mvc.perform(get("/predictions")).andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("/js/analysis.js")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Save &amp; analyze")));
+        mvc.perform(get("/api/samples/vip-churn")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.sources.length()").value(5))
+                .andExpect(jsonPath("$.data.sources[0].records.length()").value(8))
+                .andExpect(jsonPath("$.data.initialHypothesis.title").value("A competitor raised its savings rates"));
+    }
+
+    @Test
     void bothRoutesReachTheSeparatePythonService() throws Exception {
         String payload = example("analysis-request.json");
         int wireLength = objectMapper.writeValueAsBytes(objectMapper.readValue(payload, AnalysisRequest.class)).length;
