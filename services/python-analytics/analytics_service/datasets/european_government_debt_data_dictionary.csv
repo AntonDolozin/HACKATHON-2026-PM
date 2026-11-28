@@ -1,0 +1,24 @@
+file,column,type,description
+european_government_debt_quickstart.csv,country_code,string,"Eurostat country code (e.g. DE, FR; EL = Greece, UK = United Kingdom; EU27_2020 = European Union)"
+european_government_debt_quickstart.csv,country_iso2,string,"ISO 3166-1 alpha-2 code for joining with other data (GR, GB, ...); empty for country groups"
+european_government_debt_quickstart.csv,country,string,Country name
+european_government_debt_quickstart.csv,period,string,"Period as published (YYYY-Qn, e.g. 2024-Q3)"
+european_government_debt_quickstart.csv,date,string,"First day of the period (YYYY-MM-DD), handy for plotting"
+european_government_debt_quickstart.csv,year,integer,Calendar year
+european_government_debt_quickstart.csv,debt_pct_gdp,number,Government debt in % of GDP (the Maastricht debt ratio; the EU limit is 60%)
+european_government_debt_quickstart.csv,debt_million_eur,number,Government debt in million euro
+european_government_debt_quickstart.csv,debt_million_national_currency,number,Government debt in million national currency
+european_government_debt.csv / .parquet,country_code,string,"Eurostat country code (e.g. DE, FR; EL = Greece, UK = United Kingdom; EU27_2020 = European Union)"
+european_government_debt.csv / .parquet,country_iso2,string,"ISO 3166-1 alpha-2 code for joining with other data (GR, GB, ...); empty for country groups"
+european_government_debt.csv / .parquet,country,string,Country or country-group name
+european_government_debt.csv / .parquet,is_country_group,boolean,True for groups such as EU27_2020 or euro area aggregates (exclude them when comparing countries)
+european_government_debt.csv / .parquet,measure_code,string,Measure code (see codes.csv)
+european_government_debt.csv / .parquet,measure,string,Measure (label)
+european_government_debt.csv / .parquet,period,string,"Period as published (YYYY-Qn, e.g. 2024-Q3)"
+european_government_debt.csv / .parquet,date,string,"First day of the period (YYYY-MM-DD), handy for plotting"
+european_government_debt.csv / .parquet,year,integer,Calendar year
+european_government_debt.csv / .parquet,quarter,integer,Quarter number (1-4)
+european_government_debt.csv / .parquet,value,number,"General government consolidated gross debt; its unit depends on measure_code (PC_GDP = % of GDP, MIO_EUR = million euro, MIO_NAC = million national currency)"
+european_government_debt.csv / .parquet,flag,string,Eurostat status flag(s) for the value (empty = normal)
+european_government_debt.csv / .parquet,flag_meaning,string,Plain-English meaning of the flag
+codes.csv,dimension / code / label,string,Lookup of every code used in the files
