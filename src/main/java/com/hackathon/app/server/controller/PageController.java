@@ -13,13 +13,13 @@ public class PageController {
 
     @GetMapping("/statistics")
     public String statistics(Model model) {
-        model.addAttribute("title", "Статистика");
+        model.addAttribute("title", "Statistics");
         return "placeholder";
     }
 
     @GetMapping("/predictions")
     public String predictions(Model model) {
-        model.addAttribute("title", "Прогнозирование");
+        model.addAttribute("title", "Predictions");
         return "placeholder";
     }
 }

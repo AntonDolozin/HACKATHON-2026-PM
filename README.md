@@ -1,139 +1,139 @@
 # Hackathon App
 
-Technológie aplikácie: Java 21, Maven, Spring Boot 3.2.4 a Thymeleaf. Databáza je **Redis**. Python beží v samostatnom procese. Verzia Spring Boot bola zachovaná z pôvodného projektu.
+Application stack: Java 21, Maven, Spring Boot 3.2.4 and Thymeleaf. The database is **Redis**. Python runs as a separate process. The Spring Boot version was kept from the original project.
 
-Pripravená je iba infraštruktúra: stránky, smerovanie požiadaviek, HTTP klient služby Python, nastavenia Redis a body na ďalšie rozšírenie. Aplikačná logika, štatistické výpočty, predikčný model, spúšťanie skriptov a operácie ukladania údajov **zatiaľ nie sú implementované**. Herná logika, bot, komentáre, hodnotenia, používatelia, pôvodné testy ani herné zdroje neboli prenesené. PostgreSQL, JPA a pôvodné prihlasovacie údaje boli z kostry odstránené. Pôvodný archív zostal nezmenený.
+Only the infrastructure is in place: pages, request routing, the HTTP client for the Python service, Redis settings and extension points. Application logic, statistical calculations, the prediction model, script execution and data storage operations are **not implemented yet**. Game logic, the bot, comments, ratings, users, the original tests and game assets were not carried over. PostgreSQL, JPA and the original credentials were removed from the skeleton. The original archive was left unchanged.
 
-## Architektúra
+## Architecture
 
 ```text
-Prehliadač → Java / Spring Boot :8080
-             ├── Thymeleaf: úvodná stránka, štatistika, predikcie
-             ├── Redis :6379 (pripojenie je nastavené, operácie s údajmi zatiaľ chýbajú)
-             └── AnalyticsGateway → HTTP → Python :8001
-                                            └── ScriptService.run(...) [zástupná implementácia]
-                                                  ├── scripts/statistics.py
-                                                  └── scripts/prediction.py
+Browser → Java / Spring Boot :8080
+          ├── Thymeleaf: home page, statistics, predictions
+          ├── Redis :6379 (connection is configured, data operations are still missing)
+          └── AnalyticsGateway → HTTP → Python :8001
+                                         └── ScriptService.run(...) [placeholder implementation]
+                                               ├── scripts/statistics.py
+                                               └── scripts/prediction.py
 ```
 
-Služba Python zatiaľ nepristupuje k Redis: údaje na budúce výpočty jej odovzdáva aplikácia Java. Priame pripojenie Pythonu k databáze možno pridať po definovaní požiadaviek na údaje.
+The Python service does not access Redis yet: the Java application passes it the data for future calculations. A direct Python connection to the database can be added once the data requirements are defined.
 
-## Štruktúra
+## Structure
 
 ```text
-pom.xml                           Aplikácia Java
-compose.yaml                      Lokálny Redis s trvalým zväzkom
+pom.xml                           Java application
+compose.yaml                      Local Redis with a persistent volume
 src/main/java/com/hackathon/app/
-  Application.java                Hlavný vstupný bod
-  config/                         Nastavenia HTTP klienta
-  server/controller/              Stránky Thymeleaf
-  server/webservice/              API a spracovanie chýb služby Python
-  analytics/                      Kontrakt a HTTP adaptér služby Python
-  domain/                         Priestor pre budúce doménové entity
-  repository/                     Priestor na prácu s Redis
-  service/                        Priestor pre aplikačné scenáre
+  Application.java                Main entry point
+  config/                         HTTP client settings
+  server/controller/              Thymeleaf pages
+  server/webservice/              API and Python service error handling
+  analytics/                      Python service contract and HTTP adapter
+  domain/                         Space for future domain entities
+  repository/                     Space for Redis access
+  service/                        Space for application use cases
 src/main/resources/
-  application.properties          Porty, Redis, adresa Pythonu a časové limity
-  templates/                      Základ používateľského rozhrania a spoločné fragmenty
-  static/css/                     Základné štýly
+  application.properties          Ports, Redis, Python address and timeouts
+  templates/                      UI base and shared fragments
+  static/css/                     Base styles
 services/python-analytics/
-  analytics_service/api.py         HTTP smerovanie
-  analytics_service/service.py     Rozhranie budúceho spúšťania skriptov
-  scripts/                        Zástupné implementácie štatistiky a modelu
-  tests/                          Testy smerovania a kontraktu
+  analytics_service/api.py         HTTP routing
+  analytics_service/service.py     Interface for future script execution
+  scripts/                        Placeholder statistics and model implementations
+  tests/                          Routing and contract tests
 ```
 
-Hlavný Java balík je `com.hackathon.app`, Maven súradnice sú `com.hackathon:hackathon-app`. Prázdne vrstvy sú označené súbormi `package-info.java`.
+The main Java package is `com.hackathon.app`, the Maven coordinates are `com.hackathon:hackathon-app`. Empty layers are marked with `package-info.java` files.
 
-## Spustenie
+## Running
 
-Potrebné sú JDK 21, Maven 3.6.3+ a Python 3.10+. Docker slúži iba na pohodlné spustenie lokálneho Redis. Služba Python zatiaľ nevyžaduje žiadne externé balíky.
+You need JDK 21, Maven 3.6.3+ and Python 3.10+. Docker is only used as a convenient way to run a local Redis. The Python service does not need any external packages yet.
 
-Z koreňového adresára projektu:
+From the project root:
 
 ```powershell
 docker compose up -d redis
 ```
 
-V samostatnom termináli z koreňového adresára projektu:
+In a separate terminal, from the project root:
 
 ```powershell
 cd services/python-analytics
 python -m analytics_service
 ```
 
-V ďalšom termináli z koreňového adresára projektu:
+In another terminal, from the project root:
 
 ```powershell
 mvn spring-boot:run
 ```
 
-Otvorte <http://localhost:8080>. Kontroly dostupnosti: `GET http://localhost:8080/api/health` a `GET http://127.0.0.1:8001/health`.
+Open <http://localhost:8080>. Health checks: `GET http://localhost:8080/api/health` and `GET http://127.0.0.1:8001/health`.
 
-Kontroly dostupnosti potvrdzujú beh procesov, nie pripojenie k Redis ani pripravenosť modelu. Základ aplikácie Java sa spustí aj bez bežiaceho Redis alebo Pythonu: pripojenia budú potrebné pri budúcich operáciách. Vstavaný WSGI server Pythonu je určený na lokálny vývoj.
+The health checks confirm that the processes are running, not that Redis is connected or the model is ready. The Java application starts even without Redis or Python running: those connections will be needed for future operations. Python's built-in WSGI server is intended for local development only.
 
-## Nastavenia
+## Settings
 
-Procesy čítajú premenné prostredia priamo; súbor `.env` sa automaticky nenačítava.
+The processes read environment variables directly; a `.env` file is not loaded automatically.
 
-| Premenná | Predvolená hodnota | Účel |
+| Variable | Default | Purpose |
 | --- | --- | --- |
-| `APP_PORT` | `8080` | Port aplikácie Java |
-| `ANALYTICS_BASE_URL` | `http://127.0.0.1:8001` | Adresa služby Python pre aplikáciu Java |
-| `ANALYTICS_HOST` | `127.0.0.1` | Adresa, na ktorej služba Python prijíma spojenia |
-| `ANALYTICS_PORT` | `8001` | Port služby Python |
-| `REDIS_HOST` | `127.0.0.1` | Adresa Redis |
-| `REDIS_PORT` | `6379` | Port Redis |
-| `REDIS_DATABASE` | `0` | Číslo databázy |
-| `REDIS_USERNAME` | prázdne | Používateľské meno Redis, ak sa vyžaduje |
-| `REDIS_PASSWORD` | prázdne | Heslo Redis, ak sa vyžaduje |
+| `APP_PORT` | `8080` | Java application port |
+| `ANALYTICS_BASE_URL` | `http://127.0.0.1:8001` | Python service address used by the Java application |
+| `ANALYTICS_HOST` | `127.0.0.1` | Address the Python service listens on |
+| `ANALYTICS_PORT` | `8001` | Python service port |
+| `REDIS_HOST` | `127.0.0.1` | Redis address |
+| `REDIS_PORT` | `6379` | Redis port |
+| `REDIS_DATABASE` | `0` | Database number |
+| `REDIS_USERNAME` | empty | Redis username, if required |
+| `REDIS_PASSWORD` | empty | Redis password, if required |
 
-Redis v `compose.yaml` je sprístupnený iba cez adresu loopback a ukladá údaje do zväzku `redis-data`. Spring Boot vytvára `StringRedisTemplate`; vlastné repozitáre zatiaľ nie sú implementované a ich automatické vyhľadávanie je vypnuté. Schémy kľúčov, TTL a formát hodnôt sa určia pri implementácii doménovej logiky.
+Redis in `compose.yaml` is exposed only on the loopback address and stores data in the `redis-data` volume. Spring Boot creates a `StringRedisTemplate`; custom repositories are not implemented yet and their auto-discovery is disabled. Key schemas, TTLs and value formats will be decided when the domain logic is implemented.
 
-## Kontrakt analytiky
+## Analytics contract
 
-| Java API | Python API | Aktuálny výsledok |
+| Java API | Python API | Current result |
 | --- | --- | --- |
 | `POST /api/statistics` | `POST /v1/statistics` | `501 NOT_IMPLEMENTED` |
 | `POST /api/predictions` | `POST /v1/predictions` | `501 NOT_IMPLEMENTED` |
 
-Dočasný formát JSON požiadavky je rovnaký pre obe operácie:
+The temporary JSON request format is the same for both operations:
 
 ```json
 {"data": {}}
 ```
 
-Pole `data` je povinné a musí byť objektom. Konkrétne polia ani formát úspešného výsledku zatiaľ nie sú definované. Java vracia `503 ANALYTICS_UNAVAILABLE`, ak služba Python nie je dostupná, a `502 ANALYTICS_ERROR` pri inej chybovej odpovedi služby Python. Časový limit pripojenia je 2 sekundy a časový limit odpovede 5 sekúnd.
+The `data` field is required and must be an object. The specific fields and the success response format are not defined yet. Java returns `503 ANALYTICS_UNAVAILABLE` if the Python service is unreachable, and `502 ANALYTICS_ERROR` for any other error response from the Python service. The connect timeout is 2 seconds and the read timeout is 5 seconds.
 
-Overenie zástupnej implementácie v PowerShelli:
+Checking the placeholder implementation in PowerShell:
 
 ```powershell
 Invoke-WebRequest -Method Post -Uri http://localhost:8080/api/statistics -ContentType application/json -Body '{"data":{}}'
 ```
 
-Očakávaná odpoveď je HTTP 501; PowerShell ju môže zobraziť ako chybu požiadavky. Ide o zámerné správanie zástupnej implementácie. Skripty sa zatiaľ neimportujú ani nespúšťajú. API neobsahuje parametre na odovzdanie ľubovoľného názvu skriptu alebo príkazu.
+The expected response is HTTP 501; PowerShell may show it as a request error. This is the intended behavior of the placeholder implementation. Scripts are not imported or executed yet. The API has no parameters for passing an arbitrary script name or command.
 
-## Overenie
+## Verification
 
-Z koreňového adresára projektu:
+From the project root:
 
 ```powershell
 mvn test
 ```
 
-Z adresára `services/python-analytics`:
+From the `services/python-analytics` directory:
 
 ```powershell
 python -m unittest discover -s tests -v
 ```
 
-Java testy overujú spustenie kontextu s konfiguráciou Redis, stránky, odovzdanie požiadavky HTTP klientom a spracovanie nedostupnosti Pythonu; externá HTTP služba je v nich nahradená testovacou náhradou. Python testy overujú HTTP kontrakt a zástupné implementácie. Skutočné čítanie a zápis do Redis ani kvalita modelu sa neoverujú: táto funkcionalita zatiaľ nie je implementovaná.
+The Java tests check context startup with the Redis configuration, the pages, request forwarding by the HTTP client and handling of an unavailable Python service; the external HTTP service is replaced with a test double. The Python tests check the HTTP contract and the placeholder implementations. Actual Redis reads and writes and model quality are not tested: that functionality is not implemented yet.
 
-## Ďalšie kroky implementácie
+## Next implementation steps
 
-1. Definovať doménový model a polia požiadaviek a odpovedí.
-2. Určiť kľúče a dátové štruktúry Redis a pridať repozitáre.
-3. Implementovať štatistické výpočty v `scripts/statistics.py`.
-4. Pripojiť model v `scripts/prediction.py`.
-5. Nahradiť zástupnú implementáciu `ScriptService.run` pevným výberom skriptu, časovým limitom vykonávania a spracovaním chýb.
-6. Prepojiť zadávanie údajov a zobrazovanie výsledkov s pripravenými stránkami.
+1. Define the domain model and the request and response fields.
+2. Decide on Redis keys and data structures and add repositories.
+3. Implement statistical calculations in `scripts/statistics.py`.
+4. Plug the model into `scripts/prediction.py`.
+5. Replace the `ScriptService.run` placeholder with a fixed script selection, an execution timeout and error handling.
+6. Connect data input and result display to the prepared pages.
