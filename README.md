@@ -51,6 +51,15 @@ powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/smoke.ps1
 
 Skript v live režime overí vypočítaný výsledok aj zmenu po odstránení notifikácií a vypíše `Java -> Python checks passed.`. Kontrola závislostí: `http://localhost:18080/api/health/ready` má vrátiť `UP` pre Redis aj Python. Otvorte `/predictions`, kliknite **Load VIP churn sample** a **Save & analyze**. Stránka uloží incident a zobrazí počty, časovú os, hypotézy a neistotu. `ANALYTICS_MODE=live`; LLM sa nevolá. Podrobnosti: [FINANCE_WORKFLOW.md](docs/FINANCE_WORKFLOW.md).
 
+Ďalšiu end-to-end regresnú kontrolu uloženého workflow spustíte cez HTTP API:
+
+```bash
+ANALYTICS_MODE=live docker compose up -d --build
+python3 scripts/regression_diagnosis.py
+```
+
+Na Windows použite `python scripts/regression_diagnosis.py`. Skript overí live režim, vytvorenie incidentu, vypočítanú štatistiku, nájdenie skrytej príčiny, counter-evidence voči očakávanej hypotéze, platnosť evidence ID, uloženie výsledkov, `insufficient_data` pri neúplných dátach a invalidáciu výsledkov po zmene revision. Vypíše `PASS`/`FAIL` pre každú kontrolu a pri chybe skončí s kódom `1`. Vyžaduje bežiaci stack v `live` režime; v `mock` režime zámerne zlyhá. Testovacie incidenty necháva v Redis.
+
 ## Lokálny vývoj
 
 Potrebujete JDK 25, Maven 3.6.3+, Python 3.10+ a uv. Kontajner Pythonu používa uv 0.13.9 a Python 3.13. Python závislosti sú uvedené v `pyproject.toml` a ich konkrétne verzie sú uložené v `uv.lock`.

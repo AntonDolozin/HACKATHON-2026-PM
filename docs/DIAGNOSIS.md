@@ -75,16 +75,15 @@ operations. HTTP input cannot select a script path or command:
 
 ### Statistics (Anton)
 
-When statistics is available, `ScriptService` calls `statistics.run(data)` and
-passes the resulting `observations` to `prediction.run`. An observation can link
+`ScriptService` calls `statistics.run(data)` and passes the resulting
+`observations` to `prediction.run`. An observation can link
 one of its `evidenceIds` to a hypothesis when its description matches a family.
-It never makes a single-source hypothesis sufficient. While statistics still
-raises `NotImplementedError`, diagnosis runs without observations.
+It never makes a single-source hypothesis sufficient. If statistics is
+temporarily unavailable or fails, diagnosis still runs without observations.
 
 `analytics_service/service.py` imports this module behind a guard. If the module
 is missing or temporarily fails to import, only `/v1/statistics` returns
-`NOT_IMPLEMENTED`; diagnosis keeps working. `scripts/statistics.py` itself is
-owned by its author and is not modified by the diagnosis change.
+`NOT_IMPLEMENTED`; diagnosis keeps working.
 
 ### AI review (Anton)
 

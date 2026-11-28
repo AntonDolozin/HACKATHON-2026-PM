@@ -3,7 +3,7 @@ package com.hackathon.app.analytics.model;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import java.util.List;
 
-/** Result contract only; hypothesis comparison is not implemented. */
+/** Hypothesis comparison computed by the Python service (live) or a labelled fixture (mock); {@code meta.mode} says which. */
 public record DiagnosisResult(String contractVersion, String incidentId, Status status, String rootCause,
                               List<Hypothesis> hypotheses, String explanation,
                               String rootCauseHypothesisId, Double confidence, List<EvidenceStep> evidenceChain,

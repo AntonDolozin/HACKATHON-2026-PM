@@ -112,6 +112,10 @@ def run(data: AnalysisData) -> DiagnosisResult:
     winner = disruption if disruption_ok and not rates_ok else rates if rates_ok and not disruption_ok else None
     chain = [EvidenceStep(step=i + 1, statement=f"Client {m['entity']}: a declined payment during maintenance and a delivered notification preceded closure by {m['lag']:.2f} hours.",
                           evidence_ids=m["ids"]) for i, m in enumerate(matches)]
+    for match in rate_matches:
+        chain.append(EvidenceStep(step=len(chain) + 1,
+                                  statement=f"Client {match['entity']}: a rate increase preceded a CRM reason citing better rates and a later account closure.",
+                                  evidence_ids=match["ids"]))
     uncertainty = ["This is a deterministic event-matching rule, not proof of causation or a calibrated probability.",
                    "The sample does not establish the population baseline or non-closing control group."]
     if unmatched:
