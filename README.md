@@ -1,21 +1,21 @@
 # Hackathon App
 
-Základ aplikácie Dr. House: Java 21, Spring Boot 3.2.4, Thymeleaf, Redis a samostatná analytická služba Python. Pripravené sú typované kontrakty, validácia, konfigurácia a spoločné spustenie služieb. Výpočty, predikčný model a spúšťanie skriptov **zatiaľ nie sú implementované**. Platné analytické požiadavky stále vracajú `501 NOT_IMPLEMENTED`.
+Základ aplikácie Dr. House: Java 21, Spring Boot 3.2.4, Thymeleaf, Redis a samostatná analytická služba Python. Pripravené sú typované kontrakty, validácia, konfigurácia a spoločné spustenie služieb. Incidenty, dôkazy a výsledky sa ukladajú v Redis. Diagnostika (`/v1/predictions`) je implementovaná ako deterministická heuristika, ktorá porovnáva hypotézy, odkazuje na evidence ID a vracia `insufficient_data`, keď dôkazy nestačia. Štatistika (`/v1/statistics`) zostáva zástupná a vracia `501 NOT_IMPLEMENTED`.
 
 ## Architektúra
 
 ```text
 Prehliadač → Java / Spring Boot :8080
              ├── Thymeleaf: úvodná stránka, štatistika, predikcie
-             ├── Redis :6379 (konfigurácia; operácie s údajmi ešte chýbajú)
+             ├── Redis :6379 (incidenty, revízie a uložené výsledky)
              └── AnalyticsGateway → HTTP → Python :8001
                                             ├── validácia typovaných vstupov a výsledkov
-                                            └── ScriptService.run(...) [zástupná implementácia]
-                                                  ├── scripts/statistics.py
-                                                  └── scripts/prediction.py
+                                            └── ScriptService.run(...) (dve pevné operácie)
+                                                  ├── scripts/statistics.py [zástupná implementácia]
+                                                  └── scripts/prediction.py [heuristická diagnostika]
 ```
 
-Java prijíma údaje a odovzdáva ich Pythonu. Python nemá priamy prístup k Redis. Samotné `incidentId` zatiaľ nespúšťa vyhľadanie incidentu v databáze.
+Java prijíma údaje a odovzdáva ich Pythonu. Python nemá priamy prístup k Redis. Ak požiadavka obsahuje iba `incidentId`, Java načíta incident z Redis a odošle rozšírené symptómy a evidence.
 
 ## Spustenie celého projektu cez Docker
 
@@ -76,6 +76,7 @@ contracts/
   README.md                       Pravidlá spoločného kontraktu
   examples/                       Vstup a ukážkové výsledky pre oba jazyky
   schemas/                        Exportované JSON Schema
+docs/DIAGNOSIS.md                 Pravidlá diagnostiky a integračné body
 src/main/java/com/hackathon/app/
   analytics/model/                Java záznamy pre evidence, vstup a výsledky
   analytics/                      Typovaný HTTP klient služby Python
@@ -123,9 +124,9 @@ Nastavenia Pythonu sa kontrolujú pri spustení. Port musí byť 1–65535 a lim
 | Java API | Python API | Aktuálny výsledok pre platný vstup |
 | --- | --- | --- |
 | `POST /api/statistics` | `POST /v1/statistics` | `501 NOT_IMPLEMENTED` |
-| `POST /api/predictions` | `POST /v1/predictions` | `501 NOT_IMPLEMENTED` |
+| `POST /api/predictions` | `POST /v1/predictions` | `200` s hypotézami, evidence ID alebo `insufficient_data` |
 
-Obálka zostáva `{"data": {...}}`; prázdny objekt `{"data":{}}` je zatiaľ platný. Polia `incidentId`, `symptoms` a `evidence` sú definované v [kontraktoch](contracts/README.md). Neznáme polia a neplatné hodnoty sa odmietajú. Príklady odpovedí sú syntetické testovacie údaje; server ich nevracia ako vypočítané výsledky.
+Obálka zostáva `{"data": {...}}`; prázdny objekt `{"data":{}}` je platný a diagnostika naň odpovie `insufficient_data`. Polia `incidentId`, `symptoms` a `evidence` sú definované v [kontraktoch](contracts/README.md). Neznáme polia a neplatné hodnoty sa odmietajú. Príklady v `contracts/examples/` sú syntetické testovacie údaje, nie uložené výsledky; server vracia vypočítanú diagnostiku pre skutočný vstup.
 
 Overenie z koreňového adresára projektu:
 
@@ -133,7 +134,7 @@ Overenie z koreňového adresára projektu:
 Invoke-WebRequest -Method Post -Uri http://localhost:8080/api/statistics -ContentType application/json -InFile contracts/examples/analysis-request.json
 ```
 
-HTTP 501 je očakávaná odpoveď zástupnej implementácie. PowerShell ju môže zobraziť ako chybu. Neplatný vstup vracia 400. Java vracia 503 pri nedostupnom Pythone a 502 pri inej chybovej odpovedi služby Python; časové limity pripojenia a odpovede zostávajú 2 a 5 sekúnd.
+HTTP 501 je očakávaná odpoveď iba pre zástupnú štatistiku. Diagnostika vracia 200; jej pravidlá a integračné body sú v [docs/DIAGNOSIS.md](docs/DIAGNOSIS.md). PowerShell môže 501 zobraziť ako chybu. Neplatný vstup vracia 400. Java vracia 503 pri nedostupnom Pythone a 502 pri inej chybovej odpovedi služby Python; výsledok, ktorý odkazuje na neexistujúce evidence ID alebo porušuje kontrakt, vracia 502 `ANALYTICS_INVALID_RESULT`. Časové limity pripojenia a odpovede zostávajú 2 a 5 sekúnd.
 
 ### Incidenty (Redis)
 
@@ -165,6 +166,6 @@ Z `services/python-analytics`:
 uv run --locked python -m unittest discover -s tests -v
 ```
 
-Testy oboch jazykov používajú tie isté JSON príklady. Overujú validáciu, typované odpovede, nedostupnosť Pythonu, zachovanie HTTP 501 a nastavenia. Funkčné výpočty a perzistencia sa zatiaľ neoverujú, pretože ešte nie sú implementované.
+Testy oboch jazykov používajú tie isté JSON príklady. Overujú validáciu, typované odpovede, nedostupnosť Pythonu, diagnostickú logiku, kontrolu evidence ID a perzistenciu výsledkov. Funkčná štatistika zostáva zástupná, preto sa jej výpočty zatiaľ neoverujú.
 
 Po úprave závislostí v `pyproject.toml` spustite `uv lock` a `uv sync --locked` v adresári služby Python a odovzdajte aktualizovaný `uv.lock`. Docker používa uzamknuté verzie. Po zmene modelov postupujte podľa `contracts/README.md` a znovu exportujte schémy.

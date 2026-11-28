@@ -1,5 +1,6 @@
 package com.hackathon.app.server.webservice;
 
+import com.hackathon.app.service.InvalidAnalyticsResultException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -16,11 +17,18 @@ public class AnalyticsExceptionHandler {
         if (error.getStatusCode().value() == 501) {
             return ResponseEntity.status(HttpStatus.NOT_IMPLEMENTED)
                     .body(Map.of("code", "NOT_IMPLEMENTED",
-                            "message", "Calculations and Python script execution are not implemented yet."));
+                            "message", "Statistics calculation is not implemented yet."));
         }
         return ResponseEntity.status(HttpStatus.BAD_GATEWAY)
                 .body(Map.of("code", "ANALYTICS_ERROR",
                         "message", "The Python service returned an error."));
+    }
+
+    @ExceptionHandler(InvalidAnalyticsResultException.class)
+    ResponseEntity<Map<String, String>> invalidResult(InvalidAnalyticsResultException error) {
+        return ResponseEntity.status(HttpStatus.BAD_GATEWAY)
+                .body(Map.of("code", "ANALYTICS_INVALID_RESULT",
+                        "message", error.getMessage()));
     }
 
     @ExceptionHandler(RestClientException.class)

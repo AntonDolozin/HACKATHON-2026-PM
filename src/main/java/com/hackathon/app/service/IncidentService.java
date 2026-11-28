@@ -13,6 +13,7 @@ import org.springframework.stereotype.Service;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.function.BiFunction;
 import java.util.function.Function;
 
 @Service
@@ -21,10 +22,13 @@ public class IncidentService {
 
     private final IncidentRepository incidents;
     private final AnalyticsGateway analytics;
+    private final AnalysisResultValidator validator;
 
-    public IncidentService(IncidentRepository incidents, AnalyticsGateway analytics) {
+    public IncidentService(IncidentRepository incidents, AnalyticsGateway analytics,
+                           AnalysisResultValidator validator) {
         this.incidents = incidents;
         this.analytics = analytics;
+        this.validator = validator;
     }
 
     public List<Incident> list() {
@@ -63,11 +67,11 @@ public class IncidentService {
     }
 
     public StatisticsResult statistics(AnalysisRequest request) {
-        return analyse(request, AnalysisKind.STATISTICS, analytics::statistics);
+        return analyse(request, AnalysisKind.STATISTICS, analytics::statistics, validator::validate);
     }
 
     public DiagnosisResult predict(AnalysisRequest request) {
-        return analyse(request, AnalysisKind.DIAGNOSIS, analytics::predict);
+        return analyse(request, AnalysisKind.DIAGNOSIS, analytics::predict, validator::validate);
     }
 
     public AnalysisSnapshot latestResults(String id) {
@@ -81,15 +85,20 @@ public class IncidentService {
     /**
      * A request carrying only {@code incidentId} is analysed with the evidence stored in Redis, and the result
      * is saved under the revision that was analysed. A request with inline symptoms or evidence is forwarded as is.
+     * Every result is validated against the actual request before it is stored or returned.
      */
-    private <T> T analyse(AnalysisRequest request, AnalysisKind kind, Function<AnalysisRequest, T> operation) {
+    private <T> T analyse(AnalysisRequest request, AnalysisKind kind, Function<AnalysisRequest, T> operation,
+                          BiFunction<AnalysisRequest, T, T> validation) {
         AnalysisData data = request.data();
         boolean storedIncident = data.incidentId() != null && data.symptoms().isEmpty() && data.evidence().isEmpty();
-        if (!storedIncident) return operation.apply(request);
+        if (!storedIncident) {
+            return validation.apply(request, operation.apply(request));
+        }
 
         Incident incident = get(data.incidentId());
-        T result = operation.apply(new AnalysisRequest(incident.toAnalysisData()));
-        if (result != null) incidents.saveResult(incident.id(), incident.revision(), kind, result);
+        AnalysisRequest expanded = new AnalysisRequest(incident.toAnalysisData());
+        T result = validation.apply(expanded, operation.apply(expanded));
+        incidents.saveResult(incident.id(), incident.revision(), kind, result);
         return result;
     }
 }
