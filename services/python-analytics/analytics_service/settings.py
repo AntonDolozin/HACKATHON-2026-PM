@@ -15,6 +15,8 @@ class Settings(BaseSettings):
     max_body_bytes: int = Field(default=1_048_576, ge=1)
     max_import_rows: int = Field(default=1000, ge=1)
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
+    mode: Literal["mock", "live"] = "mock"
+    llm_provider: Literal["stub"] = Field(default="stub", validation_alias="LLM_PROVIDER")
 
 
 @cache

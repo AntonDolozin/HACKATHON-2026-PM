@@ -24,6 +24,13 @@ class SettingsAndContractsTest(unittest.TestCase):
                 schema.pop("$schema")
                 self.assertEqual(model.model_json_schema(by_alias=True), schema)
 
+    def test_finance_examples_follow_the_same_models(self):
+        for path in (CONTRACTS / "examples").glob("*.json"):
+            model = AnalysisRequest if path.name.startswith(("request-", "analysis-request")) else (
+                StatisticsResult if path.name.startswith("statistics-") else DiagnosisResult)
+            with self.subTest(example=path.name):
+                model.model_validate_json(path.read_text(encoding="utf-8"))
+
     def test_environment_overrides_dotenv(self):
         with TemporaryDirectory() as directory:
             env_file = Path(directory) / ".env"
@@ -34,6 +41,7 @@ class SettingsAndContractsTest(unittest.TestCase):
             self.assertEqual("WARNING", settings.log_level)
 
     def test_invalid_settings_fail_at_startup(self):
-        for values in ({"port": 0}, {"port": 65536}, {"max_body_bytes": 0}, {"log_level": "INVALID"}):
+        for values in ({"port": 0}, {"port": 65536}, {"max_body_bytes": 0}, {"log_level": "INVALID"},
+                       {"mode": "invalid"}, {"LLM_PROVIDER": "unconfigured"}):
             with self.subTest(values=values), self.assertRaises(ValidationError):
                 Settings(_env_file=None, **values)

@@ -1,10 +1,12 @@
 # Dr. House – podrobný plán podľa hotovej kostry
 
+> Aktuálny stav integrácie a dohodnuté rozhodnutia: [INTEGRATION.md](INTEGRATION.md). Nasledujúci plán zahŕňa aj budúcu implementáciu live analytiky a UI.
+
 ## 1. Cieľ
 
 Vytvoriť funkčný prototyp, ktorý prepája rôzne údaje, porovnáva hypotézy a odhaľuje skrytú príčinu problému. Výsledok obsahuje overiteľné dôkazy, alternatívne vysvetlenia a chýbajúce informácie.
 
-**Navrhovaná doména zostáva IT Ops:** diagnostika incidentov v aplikáciách. Doménu si tím potvrdí pred prípravou finálnych dát.
+**Zvolená doména: financie**, scenár odchodu VIP klientov.
 
 Príklad vlastného vývojového scenára: aplikácia spomaľuje a procesor je vyťažený. Prvé vysvetlenie je nárast návštevnosti. Logy, metriky a história zmien však ukážu, že nová konfigurácia zvýšila počet opakovaných požiadaviek a preťažila závislú službu. Tento príklad je syntetický a treba ho tak označiť.
 
@@ -14,7 +16,7 @@ Plán používa aktuálnu kostru projektu. K dispozícii sú typované modely Ja
 
 | Časť | Aktuálny stav | Čo doplníme |
 | --- | --- | --- |
-| Java 21, Spring Boot 3.2.4, Maven | Pripravený projekt `com.hackathon.app` | Doménové objekty a scenáre aplikácie |
+| Java 25, Spring Boot 3.5.16, Maven | Pripravený projekt `com.hackathon.app` | Doménové objekty a scenáre aplikácie |
 | Thymeleaf | Stránky `/`, `/statistics`, `/predictions` | Formulár, prehľad dôkazov a výsledky |
 | Redis | Konfigurácia, `StringRedisTemplate`, Docker Compose | Reálne čítanie a zápis incidentov |
 | Java → Python | Typovaný `AnalyticsGateway`, validácia a spoločné schémy | Implementovať riadenie analýzy |
@@ -57,7 +59,7 @@ Existujúce URL zachováme. Texty rozhrania preložíme do slovenčiny, názov p
 - Overiť lokálne spustenie Java, Python a Redis.
 - S členmi 2–5 uzavrieť vstupný a výstupný kontrakt.
 - Koordinovať zmeny `AnalyticsGateway`, `HttpAnalyticsGateway` a spoločnej konfigurácie.
-- Vyriešiť časový rozpočet analýzy. Aktuálne HTTP limity sú 2 sekundy na pripojenie a 5 sekúnd na odpoveď; dlhšia analýza si vyžiada úpravu alebo asynchrónny postup.
+- Vyriešiť časový rozpočet analýzy. Aktuálne HTTP limity sú 2 sekundy na pripojenie a 60 sekúnd na odpoveď; dlhšia analýza si vyžiada úpravu alebo asynchrónny postup.
 - Udržiavať návod na spustenie a priebežne spájať malé pull requesty.
 
 **Hotovo:** celý tok funguje a ďalší člen ho spustí podľa README.
