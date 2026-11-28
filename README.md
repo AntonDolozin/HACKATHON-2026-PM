@@ -167,7 +167,7 @@ Obe operácie v live režime vracajú 200. Finančné pravidlá a obmedzenia sú
 
 | Java API | Význam |
 | --- | --- |
-| `GET /api/incidents` | Zoznam incidentov |
+| `GET /api/incidents` | Stránkovaný zoznam: predvolene 50, `limit` 1–100, ďalšia stránka cez `X-Next-Cursor` a parameter `after` |
 | `POST /api/incidents` | Vytvorenie incidentu: `{"title": "...", "symptoms": [...], "initialHypothesis": {"title": "..."}, "evidence": [...], "sources": [...]}` (polia ako v kontrakte, napr. `contracts/examples/request-vip-churn.json`); `id` je voliteľné, inak sa vygeneruje `INC-001`, `INC-002`… Vracia 201 |
 | `GET /api/incidents/{id}` | Detail incidentu vrátane `revision` |
 | `POST /api/incidents/{id}/evidence` | Pridanie jednej evidence (rovnaký formát ako v kontrakte); zvýši `revision` |
@@ -219,3 +219,10 @@ Kontroly balenia: `python -m unittest discover -s scripts/tests -v`.
 - [Kľúče Redis, verzie vstupov a neaktuálne výsledky](docs/REDIS_SK.md).
 
 Import je funkčný krok normalizácie. Popisná štatistika a pravidlová diagnostika sú zapojené; incidenty a výsledky sa ukladajú v Redis; nové scenáre netvrdia kvalitu budúceho modelu.
+
+## Identifikácia zostavenia a súbežné čítanie
+
+Java health endpointy poskytujú build commit, verziu aplikácie a podporovaný analytický kontrakt. Čítanie uložených výsledkov znovu overuje revíziu incidentu; pri opakovaných súbežných zmenách vráti 409. Podrobnosti a rozhranie metadát pre Python sú v [dokumentácii backendu](docs/BACKEND_VERSIONING_SK.md).
+
+
+Limity zápisu incidentov, stránkované API a izolované integračné testy Redis: [BACKEND_STORAGE_SK.md](docs/BACKEND_STORAGE_SK.md).

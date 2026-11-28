@@ -28,6 +28,7 @@ public final class RedisKeys {
     }
 
     public static String index() { return "incidents"; }
+    public static String orderedIndex() { return "incidents:created:v1"; }
     public static String sequence() { return "incident:seq"; }
 
     public static String analysis(String incidentId, long revision, com.hackathon.app.domain.AnalysisKind kind) {

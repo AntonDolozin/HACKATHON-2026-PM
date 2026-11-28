@@ -146,6 +146,14 @@ class AnalysisResultValidatorTest {
         assertThrows(InvalidAnalyticsResultException.class, () -> validator.validate(request, result));
     }
 
+    @Test
+    void rejectsExplicitlyIncompatibleContractsAndKeepsLegacyResponsesCompatible() {
+        assertDoesNotThrow(() -> validator.validateContractVersion("0.1"));
+        assertDoesNotThrow(() -> validator.validateContractVersion(null));
+        assertThrows(InvalidAnalyticsResultException.class, () -> validator.validateContractVersion("9.9"));
+        assertThrows(InvalidAnalyticsResultException.class, () -> validator.validateContractVersion(""));
+    }
+
     private static DiagnosisResult diagnosis(String incidentId, DiagnosisResult.Status status, String rootCause,
                                              List<String> supporting, List<String> contradicting, String title) {
         return new DiagnosisResult(null, incidentId, status, rootCause,

@@ -36,11 +36,12 @@ async function verifyMichaelaUi(fs, vm, root) {
   let forceCreateError = false;
   let simulateRevisionRace = false;
   let simulateMissingAnalysis = false;
+  let savedOutsideFirstPage = false;
   const sample = { data: { title: 'Synthetic churn sample', symptoms: ['Closures increased'], initialHypothesis: { title: 'Gateway disruption' }, evidence: [], sources: [] } };
   const stats = { meta: { mode: 'live' }, dataQuality: { inputCount: 0 }, sources: [], observations: [], timeline: [] };
   const diagnosis = { meta: { mode: 'live' }, status: 'insufficient_data', hypotheses: [], explanation: 'More evidence needed.', uncertainty: [], evidenceChain: [] };
   const bodyResponse = (data, status = 200, requestId = 'ui-test-request') => ({ ok: status >= 200 && status < 300, status,
-    headers: { get: () => requestId }, json: async () => data });
+    headers: { get: name => name === 'X-Request-Id' ? requestId : name === 'X-Next-Cursor' && Array.isArray(data) && data[0]?.id === 'INC-2' ? 'test-next-cursor' : null }, json: async () => data });
   const sandbox = {
     document: { getElementById: element, createElement: tag => ({ tag, textContent: '', children: [], append(...values) { this.children.push(...values); } }), querySelectorAll() { return []; } },
     AbortController: class { constructor() { this.signal = {}; } abort() {} }, setTimeout() { return 1; }, clearTimeout() {},
@@ -53,7 +54,10 @@ async function verifyMichaelaUi(fs, vm, root) {
       if (path === '/api/incidents' && options.method === 'POST') return forceCreateError
         ? bodyResponse({ code: 'INVALID_REQUEST', message: 'Incident title rejected.', details: [{ field: 'title', message: 'is too long' }], requestId: 'REQ-UI-42' }, 400, 'REQ-UI-42')
         : bodyResponse({ id: 'INC-2', revision: 1, title: 'Synthetic churn sample' }, 201);
-      if (path === '/api/incidents') return bodyResponse([{ id: 'INC-2', title: 'Synthetic churn sample', revision: 1 }]);
+      if (path === '/api/incidents') return bodyResponse(savedOutsideFirstPage
+        ? [{ id: 'INC-1', title: 'First-page incident', revision: 1 }]
+        : [{ id: 'INC-2', title: 'Synthetic churn sample', revision: 1 }]);
+      if (path === '/api/incidents?after=test-next-cursor') return bodyResponse([{ id: 'INC-3', title: 'Next page', revision: 1 }]);
       if (path === '/api/incidents/INC-2' && !path.endsWith('/analysis')) return bodyResponse({ id: 'INC-2', revision: simulateRevisionRace ? 2 : 1, title: 'Synthetic churn sample', symptoms: ['Closures increased'], initialHypothesis: { title: 'Gateway disruption' }, evidence: [], sources: [] });
       if (path === '/api/incidents/INC-2/analysis') return bodyResponse({ incidentId: 'INC-2', revision: 1, statistics: simulateMissingAnalysis ? null : stats, diagnosis: simulateMissingAnalysis ? null : diagnosis });
       if (path === '/api/samples/vip-churn') return bodyResponse(sample);
@@ -72,13 +76,19 @@ async function verifyMichaelaUi(fs, vm, root) {
   assert('Readiness reports the live mode', element('service-state').textContent.includes('live computed analysis'));
   assert('Unavailable browser storage does not interrupt server-backed workflow', ui.storage.get() === null && ui.storage.set('INC-1') === undefined);
   assert('Startup loads incident list from Java', requestLog.some(request => request.path === '/api/incidents'));
+  assert('More incidents control is visible when the API offers another page', !element('more-incidents').hidden);
+  await element('more-incidents').handlers.click();
+  assert('More incidents follow the cursor and keep earlier choices', requestLog.some(request => request.path === '/api/incidents?after=test-next-cursor') && element('incident').children.some(item => item.value === 'INC-2') && element('incident').children.some(item => item.value === 'INC-3') && element('more-incidents').hidden);
 
   await element('sample').handlers.click();
   assert('Sample control calls Java and fills the editor', requestLog.some(request => request.path === '/api/samples/vip-churn') && element('title').value === sample.data.title);
   element('payload').value = JSON.stringify({ data: { title: 'Payload title', symptoms: ['Payload symptom'], initialHypothesis: { title: 'Payload hypothesis' }, evidence: [], sources: [] } });
   element('payload').handlers.input();
   assert('JSON editor and visible title/symptom/hypothesis fields stay synchronized', element('title').value === 'Payload title' && element('symptoms').value === 'Payload symptom' && element('hypothesis').value === 'Payload hypothesis');
+  savedOutsideFirstPage = true;
   await element('save').handlers.click();
+  assert('Saved incident beyond the first page remains selected and available', element('incident').value === 'INC-2' && element('incident').children.some(item => item.value === 'INC-2'));
+  savedOutsideFirstPage = false;
   assert('Save control persists to Java and reports ID/revision', requestLog.some(request => request.path === '/api/incidents' && request.options.method === 'POST') && element('notice').textContent.includes('INC-2') && element('notice').textContent.includes('revision 1'));
   await element('analyze').handlers.click();
   assert('Analyze runs both Java operations using incidentId envelope', requestLog.some(request => request.path === '/api/statistics' && JSON.parse(request.options.body).data.incidentId === 'INC-2') && requestLog.some(request => request.path === '/api/predictions' && JSON.parse(request.options.body).data.incidentId === 'INC-2'));

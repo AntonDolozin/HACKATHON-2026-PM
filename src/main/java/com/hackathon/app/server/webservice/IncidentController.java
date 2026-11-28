@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
@@ -32,8 +33,16 @@ public class IncidentController {
                                         List<Source> sources) {}
 
     @GetMapping
-    public List<Incident> list() {
-        return incidents.list();
+    public ResponseEntity<List<Incident>> list(@RequestParam(defaultValue = "50") int limit,
+            @RequestParam(required = false) String after) {
+        var page = incidents.list(limit, after);
+        var response = ResponseEntity.ok().header("X-Page-Limit", String.valueOf(limit));
+        if (page.nextCursor() != null) {
+            var next = ServletUriComponentsBuilder.fromCurrentRequest()
+                    .replaceQueryParam("limit", limit).replaceQueryParam("after", page.nextCursor()).build().toUriString();
+            response.header("X-Next-Cursor", page.nextCursor()).header("Link", "<" + next + ">; rel=\"next\"");
+        }
+        return response.body(page.items());
     }
 
     @PostMapping

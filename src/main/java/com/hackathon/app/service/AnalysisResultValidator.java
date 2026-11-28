@@ -1,6 +1,7 @@
 package com.hackathon.app.service;
 
 import com.hackathon.app.analytics.AnalysisRequest;
+import com.hackathon.app.analytics.AnalyticsContract;
 import com.hackathon.app.analytics.model.DiagnosisResult;
 import com.hackathon.app.analytics.model.Evidence;
 import com.hackathon.app.analytics.model.StatisticsResult;
@@ -26,6 +27,7 @@ public class AnalysisResultValidator {
 
     public StatisticsResult validate(AnalysisRequest request, StatisticsResult result) {
         if (result == null) throw invalid("The analytics service returned no statistics result");
+        validateContractVersion(result.contractVersion());
         requireMatchingIncident(request, result.incidentId());
         Set<String> known = knownEvidenceIds(request);
         if (result.dataQuality() == null) throw invalid("Statistics result is missing dataQuality");
@@ -44,6 +46,7 @@ public class AnalysisResultValidator {
 
     public DiagnosisResult validate(AnalysisRequest request, DiagnosisResult result) {
         if (result == null) throw invalid("The analytics service returned no diagnosis result");
+        validateContractVersion(result.contractVersion());
         requireMatchingIncident(request, result.incidentId());
         if (result.status() == null) throw invalid("Diagnosis result is missing status");
         requireText(result.explanation(), "explanation");
@@ -103,6 +106,13 @@ public class AnalysisResultValidator {
             requireReferences(known, step.evidenceIds(), "evidence step " + step.step());
         }
         return result;
+    }
+
+    /** Missing versions are accepted for existing legacy cache entries; explicit mismatches are rejected. */
+    public void validateContractVersion(String version) {
+        if (version != null && !AnalyticsContract.supports(version)) {
+            throw invalid("Unsupported analytics contract version; expected " + AnalyticsContract.VERSION);
+        }
     }
 
     private static Set<String> knownEvidenceIds(AnalysisRequest request) {
