@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Каркас приложения</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<header th:replace="~{fragments/header :: header}"></header>
+<main>
+    <p class="label">Основа проекта</p>
+    <h1>Каркас приложения</h1>
+    <p>Разделы подготовлены для дальнейшей разработки.</p>
+    <div class="modules">
+        <a class="module" th:href="@{/statistics}"><h2>Статистика</h2><p>Раздел пока не реализован.</p></a>
+        <a class="module" th:href="@{/predictions}"><h2>Прогнозирование</h2><p>Раздел пока не реализован.</p></a>
+    </div>
+</main>
+<footer th:replace="~{fragments/footer :: footer}"></footer>
+</body>
+</html>
