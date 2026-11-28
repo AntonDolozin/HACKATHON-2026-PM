@@ -1,11 +1,15 @@
-"""WSGI transport with validated request and result contracts."""
+"""HTTP transport, normalization and shared error responses; no calculations or persistence."""
 import json
 import logging
 from http import HTTPStatus
-
+from time import perf_counter
 from pydantic import ValidationError
 
+from .adapters import ImportFailure, normalize_import
+from .correlation import HEADER, normalize_request_id, request_id_context
+from .errors import error_payload, validation_details
 from .models import AnalysisRequest, DiagnosisResult, StatisticsResult
+from .models.ingestion import ImportRequest
 from .service import Operation, ScriptService
 from .settings import get_settings
 
@@ -25,57 +29,79 @@ def create_application(script_service=None, settings=None):
     config = settings if settings is not None else get_settings()
 
     def application(environ, start_response):
+        request_id = normalize_request_id(environ.get("HTTP_X_REQUEST_ID"))
+        token = request_id_context.set(request_id)
+        started = perf_counter()
+        path = environ.get("PATH_INFO", "/")
+        method = environ.get("REQUEST_METHOD", "GET")
+
         def reply(status, payload, extra_headers=()):
             body = json.dumps(payload, ensure_ascii=False, allow_nan=False).encode("utf-8")
             start_response(f"{status.value} {status.phrase}", [
                 ("Content-Type", "application/json; charset=utf-8"),
-                ("Content-Length", str(len(body))), *extra_headers,
+                ("Content-Length", str(len(body))), (HEADER, request_id), *extra_headers,
             ])
+            logger.info("method=%s path=%r status=%s durationMs=%.1f", method, path, status.value,
+                        (perf_counter() - started) * 1000)
             return [body]
 
-        path = environ.get("PATH_INFO", "/")
-        method = environ.get("REQUEST_METHOD", "GET")
-        if path == "/health":
-            if method != "GET":
-                return reply(HTTPStatus.METHOD_NOT_ALLOWED, {"code": "METHOD_NOT_ALLOWED"}, [("Allow", "GET")])
-            return reply(HTTPStatus.OK, {"status": "ok", "service": "python-analytics", "mode": "skeleton"})
-        if path not in ROUTES:
-            return reply(HTTPStatus.NOT_FOUND, {"code": "NOT_FOUND"})
-        if method != "POST":
-            return reply(HTTPStatus.METHOD_NOT_ALLOWED, {"code": "METHOD_NOT_ALLOWED"}, [("Allow", "POST")])
-        if environ.get("CONTENT_TYPE", "").split(";", 1)[0].strip().lower() != "application/json":
-            return reply(HTTPStatus.UNSUPPORTED_MEDIA_TYPE, {"code": "JSON_REQUIRED"})
+        def fail(status, code, message, details=None, extra_headers=()):
+            return reply(status, error_payload(code, message, details), extra_headers)
+
+        def handle():
+            if path == "/health":
+                if method != "GET":
+                    return fail(HTTPStatus.METHOD_NOT_ALLOWED, "METHOD_NOT_ALLOWED", "HTTP method is not supported.", extra_headers=[("Allow", "GET")])
+                return reply(HTTPStatus.OK, {"status": "ok", "service": "python-analytics", "mode": "skeleton"})
+            if path not in ROUTES and path != "/v1/imports":
+                return fail(HTTPStatus.NOT_FOUND, "NOT_FOUND", "Endpoint not found.")
+            if method != "POST":
+                return fail(HTTPStatus.METHOD_NOT_ALLOWED, "METHOD_NOT_ALLOWED", "HTTP method is not supported.", extra_headers=[("Allow", "POST")])
+            if environ.get("CONTENT_TYPE", "").split(";", 1)[0].strip().lower() != "application/json":
+                return fail(HTTPStatus.UNSUPPORTED_MEDIA_TYPE, "JSON_REQUIRED", "Content-Type must be application/json.")
+            try:
+                length = int(environ.get("CONTENT_LENGTH") or "0")
+            except ValueError:
+                return fail(HTTPStatus.BAD_REQUEST, "INVALID_LENGTH", "Invalid Content-Length.")
+            if length < 0:
+                return fail(HTTPStatus.BAD_REQUEST, "INVALID_LENGTH", "Invalid Content-Length.")
+            if length > config.max_body_bytes:
+                return fail(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, "PAYLOAD_TOO_LARGE", "Request body exceeds the size limit.")
+            raw = environ["wsgi.input"].read(length)
+            if len(raw) != length:
+                return fail(HTTPStatus.BAD_REQUEST, "INVALID_LENGTH", "Request body length does not match Content-Length.")
+            try:
+                payload = json.loads(raw, parse_constant=_reject_constant)
+            except (ValueError, UnicodeError):
+                return fail(HTTPStatus.BAD_REQUEST, "INVALID_JSON", "Malformed JSON request.")
+            try:
+                model = ImportRequest if path == "/v1/imports" else AnalysisRequest
+                request = model.model_validate(payload)
+            except ValidationError as error:
+                return fail(HTTPStatus.BAD_REQUEST, "INVALID_DATA", "Request does not match the contract.", validation_details(error))
+            if path == "/v1/imports":
+                try:
+                    normalized = normalize_import(request, config.max_import_rows)
+                except ImportFailure as error:
+                    return fail(HTTPStatus.BAD_REQUEST, "INVALID_IMPORT", str(error), error.details)
+                return reply(HTTPStatus.OK, normalized.model_dump(mode="json", by_alias=True, exclude_none=True))
+            operation, result_model = ROUTES[path]
+            try:
+                result = result_model.model_validate(service.run(operation, request.data))
+            except NotImplementedError:
+                return fail(HTTPStatus.NOT_IMPLEMENTED, "NOT_IMPLEMENTED", "Calculations and Python script execution are not implemented yet.")
+            except Exception:
+                logger.exception("Analysis failed: operation=%s incidentId=%s", operation.value, request.data.incident_id)
+                return fail(HTTPStatus.INTERNAL_SERVER_ERROR, "ANALYSIS_FAILED", "Analysis failed.")
+            return reply(HTTPStatus.OK, result.model_dump(mode="json", by_alias=True))
+
         try:
-            length = int(environ.get("CONTENT_LENGTH") or "0")
-        except ValueError:
-            return reply(HTTPStatus.BAD_REQUEST, {"code": "INVALID_LENGTH"})
-        if length < 0:
-            return reply(HTTPStatus.BAD_REQUEST, {"code": "INVALID_LENGTH"})
-        if length > config.max_body_bytes:
-            return reply(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, {"code": "PAYLOAD_TOO_LARGE"})
-        raw = environ["wsgi.input"].read(length)
-        if len(raw) != length:
-            return reply(HTTPStatus.BAD_REQUEST, {"code": "INVALID_LENGTH"})
-        try:
-            payload = json.loads(raw, parse_constant=_reject_constant)
-        except (ValueError, UnicodeError):
-            return reply(HTTPStatus.BAD_REQUEST, {"code": "INVALID_JSON"})
-        try:
-            request = AnalysisRequest.model_validate(payload)
-        except ValidationError:
-            return reply(HTTPStatus.BAD_REQUEST, {"code": "INVALID_DATA", "message": "Request does not match the analysis contract"})
-        operation, result_model = ROUTES[path]
-        try:
-            result = result_model.model_validate(service.run(operation, request.data))
-        except NotImplementedError:
-            return reply(HTTPStatus.NOT_IMPLEMENTED, {
-                "code": "NOT_IMPLEMENTED",
-                "message": "Statistics, prediction and script execution are not implemented.",
-            })
+            return handle()
         except Exception:
-            logger.exception("Analysis failed: operation=%s incidentId=%s", operation.value, request.data.incident_id)
-            return reply(HTTPStatus.INTERNAL_SERVER_ERROR, {"code": "ANALYSIS_FAILED"})
-        return reply(HTTPStatus.OK, result.model_dump(mode="json", by_alias=True))
+            logger.exception("Unhandled request failure")
+            return fail(HTTPStatus.INTERNAL_SERVER_ERROR, "INTERNAL_ERROR", "An internal error occurred.")
+        finally:
+            request_id_context.reset(token)
 
     return application
 

@@ -7,6 +7,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import com.hackathon.app.analytics.AnalysisRequest;
+import com.hackathon.app.analytics.model.ImportRequest;
 import com.hackathon.app.analytics.AnalyticsGateway;
 
 @RestController
@@ -16,6 +17,11 @@ public class AnalyticsController {
 
     public AnalyticsController(AnalyticsGateway analytics) {
         this.analytics = analytics;
+    }
+
+    @PostMapping("/imports")
+    public AnalysisRequest importData(@RequestBody ImportRequest request) {
+        return analytics.importData(request);
     }
 
     @PostMapping("/statistics")

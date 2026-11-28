@@ -22,7 +22,7 @@ Plán používa aktuálnu kostru projektu. K dispozícii sú typované modely Ja
 | Skripty | `statistics.py` a `prediction.py` sú zástupné implementácie | Implementovať `run(data)` a zapojiť ich do služby |
 | Testy | Testy infraštruktúry a API kontraktu | Funkčné testy, Redis a kvalita analýzy |
 
-PostgreSQL, JPA a herná logika v tejto kostre nie sú. Vrstvy `domain/`, `repository/` a `service/` obsahujú zatiaľ iba `package-info.java`.
+PostgreSQL, JPA a herná logika v tejto kostre nie sú. Vrstvy domény a repozitára už obsahujú `AnalysisVersion` a `RedisKeys`; skutočná perzistencia a aplikačné riadenie ešte nie sú implementované.
 
 ## 3. Architektúra a význam existujúcich stránok
 
@@ -70,10 +70,10 @@ Existujúce URL zachováme. Texty rozhrania preložíme do slovenčiny, názov p
 
 - Implementovať vytvorenie a načítanie incidentu a pridávanie dôkazov.
 - Ukladať incidenty a výsledky cez `StringRedisTemplate`; automatické Redis repositories sú vypnuté.
-- Dohodnúť JSON serializáciu, schému kľúčov a prípadné TTL. Návrh: `incident:{id}` a `analysis:{id}:{revision}`.
+- Dohodnúť JSON serializáciu, schému kľúčov a prípadné TTL. Použiť `RedisKeys` a pravidlá verziovania v `docs/REDIS_SK.md`.
 - Pri zmene dôkazov zneplatniť starý výsledok alebo ho označiť ako neaktuálny.
 - Pred analýzou načítať dáta incidentu a odoslať ich cez existujúci gateway.
-- Rozšíriť validáciu a mapovanie chýb. Dnes sa chyby Pythonu okrem 501 mapujú na 502 a nedostupnosť na 503.
+- Rozšíriť validáciu a mapovanie chýb. Chyby vstupu 400/413 z Pythonu sa zachovávajú, 501 zostáva 501, ostatné chyby sa mapujú na 502 a nedostupnosť na 503. Chyby majú spoločný formát s requestId a details.
 
 **Hotovo:** incident sa po obnovení stránky načíta z Redis a analýza používa správne dôkazy.
 
