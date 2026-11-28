@@ -1,0 +1,19 @@
+{
+  "incidentId": "INC-001",
+  "status": "insufficient_data",
+  "rootCause": null,
+  "hypotheses": [
+    {
+      "id": "H1",
+      "title": "Changed retry settings",
+      "supportingEvidenceIds": [
+        "E1"
+      ],
+      "contradictingEvidenceIds": [],
+      "missingInformation": [
+        "Configuration change history"
+      ]
+    }
+  ],
+  "explanation": "A retry increase alone does not establish the original cause."
+}
