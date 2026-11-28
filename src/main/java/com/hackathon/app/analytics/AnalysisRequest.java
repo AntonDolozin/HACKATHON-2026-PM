@@ -1,10 +1,9 @@
 package com.hackathon.app.analytics;
 
-import java.util.Map;
+import com.hackathon.app.analytics.model.AnalysisData;
 import java.util.Objects;
 
-/** Temporary transport envelope; domain-specific schemas will be defined later. */
-public record AnalysisRequest(Map<String, Object> data) {
+public record AnalysisRequest(AnalysisData data) {
     public AnalysisRequest {
         Objects.requireNonNull(data, "data is required");
     }

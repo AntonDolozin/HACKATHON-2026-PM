@@ -164,15 +164,15 @@ Example development scenario: an application slows down and CPU usage rises. The
 
 ## Current Skeleton: Verified from Source
 
-This plan is based on the source files in `HACKATHON-2026-PM.zip`. The application and tests were not run when preparing these documents. All paths below are relative to the repository root unless stated otherwise.
+This plan uses the current project skeleton. Typed Java/Python models, shared examples and schemas in `contracts/`, locked Python dependencies, and a three-service Compose configuration are available. Calculations and Redis persistence are still unimplemented. All paths below are relative to the repository root unless stated otherwise.
 
 | Component | Current state | Work to add |
 | --- | --- | --- |
 | Java 21, Spring Boot 3.2.4, Maven | Project under `com.hackathon.app` | Domain objects and application use cases |
 | Thymeleaf | Pages `/`, `/statistics`, `/predictions` | Input form, evidence overview, and results |
 | Redis | Configuration, `StringRedisTemplate`, Docker Compose | Actual incident reads and writes |
-| Java → Python | `AnalyticsGateway` and HTTP adapter | Agreed input/output schemas and validation |
-| Python | Separate WSGI process with two analytics operations | Calculations and hypothesis comparison |
+| Java → Python | Typed `AnalyticsGateway`, request validation, and shared schemas | Implement analysis orchestration |
+| Python | Separate WSGI process, Pydantic models/settings, and `uv.lock` | Calculations and hypothesis comparison |
 | Scripts | `statistics.py` and `prediction.py` are stubs | Implement `run(data)` and connect the scripts to the service |
 | Tests | Infrastructure and API contract tests | Functional tests, Redis integration, and analysis quality |
 
@@ -198,7 +198,7 @@ Keep the existing URLs. The Slovak plan proposes a Slovak interface, including `
 | `POST /api/statistics` | `POST /v1/statistics` | Currently 501; implement statistics and data quality |
 | `POST /api/predictions` | `POST /v1/predictions` | Currently 501; implement hypothesis comparison |
 
-Keep the existing request envelope: `{"data": {...}}`. The inner schema and successful response are not yet defined in the skeleton.
+Keep the existing request envelope: `{"data": {...}}`. Typed input and result models are defined in `contracts/`; both languages test the same JSON examples. Refine this contract jointly when domain requirements change.
 
 **Proposed new Java routes, still to be implemented:**
 
@@ -251,7 +251,7 @@ Proposed flow: the browser sends `{"data":{"incidentId":"INC-001"}}` to an exist
 }
 ```
 
-These are proposed contracts, not implemented responses. Statistics need a separate agreed result: observations, data quality, and a timeline referencing evidence.
+These examples match the shared models; calculation responses remain unimplemented. See `contracts/` for the statistics result, data-quality fields, timeline, and JSON Schemas.
 
 ## Implementation Order and Dependencies
 
@@ -265,7 +265,7 @@ Dependencies: data and the shared contract unblock Python and frontend work. Mem
 
 ## Startup and Checks
 
-Requirements from the existing README: JDK 21, Maven 3.6.3+, Python 3.10+, and optionally Docker for local Redis. The Python skeleton currently requires no external packages.
+Local development requires JDK 21, Maven 3.6.3+, Python 3.10+, and uv. Python dependencies are declared in `pyproject.toml` and locked in `uv.lock`. Alternatively, run all three services with `docker compose up --build`; see the root README. The following steps start Java and Python locally with Redis in Docker.
 
 Start Redis from the repository root:
 
@@ -277,7 +277,8 @@ In a second terminal, starting from the repository root:
 
 ```bash
 cd services/python-analytics
-python3 -m analytics_service
+uv sync --locked
+uv run --locked python -m analytics_service
 ```
 
 In a third terminal, from the repository root:
@@ -297,10 +298,10 @@ mvn test
 Run Python tests from `services/python-analytics`:
 
 ```bash
-python3 -m unittest discover -s tests -v
+uv run --locked python -m unittest discover -s tests -v
 ```
 
-Processes read environment variables directly; `.env` is not loaded automatically. Python currently limits request bodies to 1 MiB, so reduce large logs to a small sample first. Docker Compose starts only Redis. Record any new Python dependencies and update the startup instructions.
+Compose reads the root `.env`; local Python reads `.env` from its working directory using validated settings. Local Java reads process environment variables directly. Python defaults to a 1 MiB body limit, configurable with `ANALYTICS_MAX_BODY_BYTES`. Compose now starts Java, Python, and Redis. Update `uv.lock` when Python dependencies change.
 
 ## Minimum Deliverable
 
