@@ -1,15 +1,28 @@
 
-"""Schema-agnostic dataset loading, cleaning and statistical noise reduction."""
+"""Statistics entry point: dataset preparation and evidence-based correlations.
+
+``read_dataset`` cleans and denoises arbitrary CSV tables. ``calculate_correlation``
+turns a typed ``AnalysisData`` request into co-movement observations that keep
+citing the evidence they came from, so diagnosis and the UI can trace every
+number back to a source record.
+"""
 from __future__ import annotations
 
-from collections.abc import Mapping
+import logging
+import math
+import re
+from collections.abc import Mapping, Sequence
+from itertools import combinations
 from pathlib import Path
 from typing import Any
 
-"""Statistics entry point with shared contracts; CSV preparation is work in progress."""
-import pandas as pd
 import numpy as np
 import pandas as pd
+
+from analytics_service.models import AnalysisData, StatisticsResult
+from analytics_service.models.results import Observation
+
+logger = logging.getLogger(__name__)
 
 
 
@@ -33,6 +46,14 @@ MIN_ROWS_FOR_ASSOCIATION = 30
 # Winsorising clips tails rather than deleting rows, so strong noise is removed
 # without discarding observations. Binary and categorical columns are skipped.
 WINSOR_LIMITS: tuple[float, float] = (0.005, 0.995)
+
+# Correlations are reported as observations, so they need a minimum amount of
+# shared data before they stop being noise. Perfectly separating columns are
+# skipped because their correlation is an artefact of the encoding, not a
+# measured relationship.
+MIN_PAIRS = 5
+MIN_STRENGTH = 0.3
+MAX_CORRELATIONS = 20
 
 BoundsSpec = Mapping[str, tuple[float | None, float | None]]
 
@@ -513,76 +534,172 @@ def read_dataset(
     return data
 
 
-def calculate_correlation(data:pd.DataFrame):
+class _MetricPoint:
+    """One numeric reading with the evidence needed to cite it later."""
 
-    corr_matrix_pearson = data.corr(numeric_only=True, method ='pearson')
-    corr_matrix_kendall = data.corr(numeric_only=True, method ='kendall')
-    corr_matrix_spearman = data.corr(numeric_only=True,  method="spearman")
+    __slots__ = ("evidence_id", "source", "component")
 
-    
-
-
-
-
+    def __init__(self, evidence_id: str, source: str, component: str | None):
+        self.evidence_id = evidence_id
+        self.source = source
+        self.component = component
 
 
+# "p95 response time rose to 900 ms" -> ("p95 response time", 900.0). Only a
+# label immediately followed by a number is treated as a metric, so prose that
+# merely contains digits does not invent columns.
+_METRIC_MENTION = re.compile(
+    r"(?P<label>[A-Za-z][A-Za-z0-9 ._%/-]*?)\s*"
+    r"(?:=|:|was|is|to|at|of|reached|hit|rose to|increased to|dropped to)\s*"
+    r"(?P<value>-?\d+(?:[.,]\d+)?)\s*(?P<unit>%|ms|s|mb|gb|kb|rps|qps)?",
+    re.IGNORECASE,
+)
 
 
+def _column_label(key: str) -> str:
+    """Readable metric name for a record field such as ``responseTimeMs``."""
+    spaced = re.sub(r"(?<=[a-z0-9])(?=[A-Z])|_", " ", key).strip()
+    return re.sub(r"\s+", " ", spaced).lower() or key
 
 
+def _record_metrics(records: Sequence[Any]) -> dict[str, dict[str, float]]:
+    """Numeric, finite record fields grouped by record id, keyed by label."""
+    metrics: dict[str, dict[str, float]] = {}
+    for record in records:
+        values: dict[str, float] = {}
+        for key, value in (record.model_extra or {}).items():
+            if isinstance(value, bool) or not isinstance(value, (int, float)):
+                continue
+            if isinstance(value, float) and not math.isfinite(value):
+                continue
+            values[_column_label(key)] = float(value)
+        if values:
+            metrics[record.id] = values
+    return metrics
 
 
+def _observation_metrics(observations: Sequence[Any]) -> dict[str, dict[str, float]]:
+    """Numeric mentions parsed from free-text evidence observations.
+
+    Source records carry typed columns; standalone evidence carries prose. The
+    numbers in that prose are extracted so both shapes feed the same matrix.
+    """
+    metrics: dict[str, dict[str, float]] = {}
+    for item in observations:
+        values: dict[str, float] = {}
+        for match in _METRIC_MENTION.finditer(item.observation):
+            label = re.sub(r"\s+", " ", match["label"].strip()).lower()
+            number = float(match["value"].replace(",", "."))
+            unit = (match["unit"] or "").lower()
+            values[f"{label}{(' ' + unit) if unit else ''}"] = number
+        if values:
+            metrics[item.id] = values
+    return metrics
 
 
+def _metric_frame(data: AnalysisData) -> tuple[pd.DataFrame, dict[str, _MetricPoint]]:
+    """Build a metric-per-column frame plus a citation map for every record."""
+    rows: dict[str, dict[str, float]] = {}
+    points: dict[str, _MetricPoint] = {}
+    for item in data.evidence:
+        rows[item.id] = _observation_metrics([item]).get(item.id, {})
+        points[item.id] = _MetricPoint(item.id, item.source, item.component)
+    for source in data.sources:
+        records = source.records
+        by_id = {record.id: record for record in records}
+        for record_id, values in _record_metrics(records).items():
+            rows[record_id] = values
+            component = by_id[record_id].model_extra.get("component")
+            points[record_id] = _MetricPoint(
+                record_id, source.id, component if isinstance(component, str) else None
+            )
+    keep = [key for key, values in rows.items() if values]
+    return pd.DataFrame([rows[key] for key in keep], index=keep), {
+        key: points[key] for key in keep
+    }
 
 
+def _describe(label_x: str, label_y: str, coefficient: float, pairs: int) -> str:
+    direction = "moves with" if coefficient > 0 else "moves opposite to"
+    relation = "strongly" if abs(coefficient) >= 0.7 else "moderately"
+    return (
+        f"{label_x} {relation} {direction} {label_y} "
+        f"across {pairs} records (Pearson r={coefficient:+.2f})."
+    )
 
 
+def calculate_correlation(
+    data: AnalysisData, method: str = "pearson"
+) -> list[Observation]:
+    """Report metric co-movement in ``data`` as evidence-backed observations.
 
+    Every metric becomes a column keyed by metric label (a record field, or a
+    number parsed from an evidence observation), and every row keeps the ID of
+    the evidence that supplied it. Pairwise coefficients above ``MIN_STRENGTH``
+    become ``Observation`` objects, so each citation still points at real
+    evidence rather than an opaque matrix.
 
+    Only Pearson's linear coefficient is reported. Kendall and Spearman
+    require rank ordering that needs far more data than the incident-sized
+    requests this service receives, and would produce confident-looking
+    numbers from a handful of rows.
 
+    Args:
+        data: Typed request holding evidence and source records.
+        method: Correlation method; only ``"pearson"`` is supported.
 
+    Returns:
+        Up to ``MAX_CORRELATIONS`` observations ordered by descending strength.
+        Empty when there is not enough numeric data to measure anything.
+    """
+    if method != "pearson":
+        raise ValueError(f"Unsupported correlation method: {method}")
+    frame, points = _metric_frame(data)
+    if frame.empty or frame.shape[1] < 2:
+        return []
 
+    correlation = frame.corr(method="pearson", min_periods=MIN_PAIRS)
+    candidates: list[tuple[float, str, str, int]] = []
+    for label_x, label_y in combinations(frame.columns, 2):
+        coefficient = correlation.at[label_x, label_y]
+        if coefficient is None or not np.isfinite(coefficient):
+            continue
+        if abs(coefficient) < MIN_STRENGTH:
+            continue
+        pairs = int(frame[[label_x, label_y]].dropna().shape[0])
+        if pairs < MIN_PAIRS:
+            continue
+        candidates.append((abs(coefficient), label_x, label_y, pairs))
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-    return corr_matrix_pearson, corr_matrix_kendall, corr_matrix_spearman
-
-from analytics_service.models import AnalysisData, StatisticsResult
-
-
-<<<<<<< HEAD
-
-
-
-
-
-
-def run(data: dict) -> dict:
-
-=======
-def read_dataset(path: str) -> dict:
-    data = pd.read_csv(path)
-    data = data.dropna(how=all)
-    return data.to_dict()
-
-
-# def calculate_correlation(data:)
->>>>>>> 472bc7f82152d245cd3663c78aa7d3fc9d86e6c2
+    candidates.sort(reverse=True)
+    observations = []
+    for strength, label_x, label_y, pairs in candidates[:MAX_CORRELATIONS]:
+        coefficient = float(correlation.at[label_x, label_y])
+        cited = frame[[label_x, label_y]].dropna().index
+        evidence_ids = list(dict.fromkeys(cited))
+        components = {
+            points[evidence_id].component
+            for evidence_id in evidence_ids
+            if points[evidence_id].component
+        }
+        observations.append(
+            Observation(
+                id=f"C{len(observations) + 1}",
+                description=_describe(label_x, label_y, coefficient, pairs),
+                metric=f"{label_x}~{label_y}",
+                value=round(coefficient, 3),
+                strength=round(abs(coefficient), 3),
+                evidence_ids=evidence_ids,
+            )
+        )
+        if len(components) > 1:
+            logger.info(
+                "Correlation %s~%s spans components %s",
+                label_x,
+                label_y,
+                sorted(components),
+            )
+    return observations
 
 
 def run(data: AnalysisData) -> StatisticsResult:
