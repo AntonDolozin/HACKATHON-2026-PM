@@ -34,6 +34,24 @@ jobs:
       - name: Frozen synthetic benchmark
         run: uv run --locked --project services/python-analytics python scripts/evaluate_diagnosis.py --check
 
+  optional-inference:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      OMP_NUM_THREADS: '1'
+      OPENBLAS_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: '0.13.9'
+          python-version: '3.13'
+      - run: uv sync --locked --all-extras
+        working-directory: services/python-analytics
+      - name: Real ML and Groq SDK checks with offline HTTP responses
+        run: uv run --locked --all-extras python -m unittest discover -s tests_optional -v
+        working-directory: services/python-analytics
+
   frontend:
     runs-on: ubuntu-latest
     steps:

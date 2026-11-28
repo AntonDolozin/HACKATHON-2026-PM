@@ -21,23 +21,20 @@ neural network:
 
 What the model predicts
 -----------------------
-For every hypothesis in a case it predicts ``P(verdict == "confirmed")``: the
-probability that this hypothesis is the root cause the rules would confirm. The
-case-level confidence is the winning hypothesis' probability. ``rejected`` versus
-``open`` is not predicted because the contract only ever scores and cites a
-confirmed winner.
+For every hypothesis in a generated case it predicts whether the hypothesis'
+family matches the cause chosen by the synthetic generator. Runtime confidence
+is the learned score of the winner already selected by the rules. The model
+does not choose a different winner or change a verdict.
 
 What it is *not*
 ----------------
-This is **distillation of the deterministic engine, not a model of the world.**
-The repository has no table of resolved incidents with confirmed causes: the
-three fixtures under ``contracts/examples`` are hand-written UI examples and
-``data/expected`` asserts API behaviour. So the labels are produced by running
-:func:`scripts.prediction.run` over generated incident compositions. The model
-therefore learns an uncalibrated, tie-breaking approximation of those rules. It is
-useful today because it replaces cliff-edge thresholds and ``_tie_key`` ties
-with a graded probability, and it is honest about the upgrade path: swap the
-label source for human-confirmed outcomes, keep everything else.
+This is **an experimental synthetic-data companion, not a validated model of
+real incidents.** The repository has no table of resolved incidents with
+human-confirmed causes. The generator supplies cause labels; the deterministic
+engine supplies candidate hypotheses and features. Cross-validation on these
+generated pairs does not establish independent accuracy or calibration. The
+model can adjust confidence only; rule thresholds and tie resolution stay
+unchanged. Human-confirmed outcomes would be needed for real-world evaluation.
 
 Usage
 -----
@@ -148,6 +145,11 @@ def family_of(title: str) -> str | None:
     lowered = title.lower()
     for key, family in families.items():
         if family.title.lower() in lowered:
+            return key
+    # The engine specializes configuration titles for retries and deployments.
+    # Reuse that naming rule so features and synthetic labels keep the same family.
+    for key in families:
+        if _engine()._title_for(key, title).lower() == lowered:
             return key
     return None
 
@@ -502,7 +504,7 @@ def build_dataset(samples: int = DEFAULT_SAMPLES,
 
 
 def train(samples: int = DEFAULT_SAMPLES, seed: int = DEFAULT_SEED):
-    """Fit the classifier on distilled data and return ``(model, metrics)``."""
+    """Fit the classifier on synthetic data and return ``(model, metrics)``."""
     _require_sklearn()
     from sklearn.metrics import brier_score_loss, roc_auc_score
     from sklearn.model_selection import cross_val_predict

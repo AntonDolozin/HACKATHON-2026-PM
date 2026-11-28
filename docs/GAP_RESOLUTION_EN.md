@@ -1,6 +1,6 @@
 # Gap analysis resolution — 2026-11-28
 
-Based on the supplied GAP_ANALYSIS_2026-11-28_UK.md, reconciled against base commit **69ef3d5**, which already contained newer optional ML/Groq work than the audit's da9abd2 snapshot. Changes below are a reviewable working-tree update; no new commit, push or remote CI success is implied.
+Based on the supplied GAP_ANALYSIS_2026-11-28_UK.md, originally reconciled against base commit **69ef3d5**, which already contained newer optional ML/Groq work than the audit's da9abd2 snapshot. The gap-resolution changes were subsequently published as **516f1c7**: Java, Python, frontend and Docker E2E all passed in [CI run 46193390412](https://github.com/AntonDolozin/HACKATHON-2026-PM/actions/runs/46193390412). The later optional-inference tests/job and ML family-mapping fix are a separate uncommitted follow-up; their remote CI result is not yet available.
 
 | Audit item | Resolution | Evidence / remaining boundary |
 | --- | --- | --- |
@@ -11,7 +11,7 @@ Based on the supplied GAP_ANALYSIS_2026-11-28_UK.md, reconciled against base com
 | P1-5 Python metadata | Added contract 0.1 and immutable artifact version/SHA/sourceState to health; build values passed to both Docker images. | Readiness MATCH in live Docker stack; metadata tests. |
 | P1-6 wrong routing | Recognize supported finance event semantics; generic source tables retain original IDs and reach generic inference, with a routing-scope note. | test_gap_fixes and two non-finance benchmark cases through Java HTTP. |
 | P1-7 half-connected inference | Preserved existing optional integrations; explicit default ML-off, bounded Groq request and fallback; marked ML experimental and corrected calibration claims. | INFERENCE_MODES_EN.md, provider/ML-fallback tests. No independent ML accuracy or external Groq result is claimed. |
-| P1-8 missing frontend CI | Added dedicated frontend job and real desktop/mobile Chromium + axe in Docker E2E. | .github/workflows/ci.yml; pnpm lockfile; browser smoke. Local pass, remote run pending push. |
+| P1-8 missing frontend CI | Added dedicated frontend job and real desktop/mobile Chromium + axe in Docker E2E. | .github/workflows/ci.yml; pnpm lockfile; browser smoke. Local pass and published CI success at 516f1c7. |
 | P1-9 confusing landing page | Added a prominent connected-product entry before the illustrative overview; removed the analysis-only homepage script. | Real first-viewport CTA check at both viewport sizes and screenshots. |
 | P2-10 repository hygiene | Removed tracked .DS_Store files, empty main.py, editor settings, unused placeholder template and unreferenced observations.py; added ignore rules. | Git deletion list and packaging tests. Current statistics remains in statistics.py. |
 | P2-11 old plans | Explicit historical banners, with links to current docs. | docs/tasks/DR_HOUSE*.md and older audit. |

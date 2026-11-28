@@ -1,6 +1,6 @@
 # Verification results — 2026-11-28
 
-Fresh verification of the gap-resolution working tree based on commit `69ef3d5` (not a claimed new committed SHA). Earlier audits and their counts are historical. Tests ran in an isolated source copy; application E2E used a dedicated Compose project `diamond-gap-qa` at ports 28380/28301/28379. The team's main Redis volume was not reset.
+The original gap-resolution checks below tested a working tree based on commit `69ef3d5`. Those changes were later published in `516f1c7`; the optional-inference follow-up is described separately below. Earlier audits and their counts are historical. The original tests ran in an isolated source copy; application E2E used a dedicated Compose project `diamond-gap-qa` at ports 28380/28301/28379. The team's main Redis volume was not reset.
 
 | Check | Fresh result | Evidence and limits |
 | --- | --- | --- |
@@ -32,7 +32,18 @@ BASE_URL=http://localhost:28380 node scripts/browser_smoke.cjs
 
 The Python test command needs the service directory on PYTHONPATH if run from the root. The simplest portable alternative is `cd services/python-analytics` then `uv run --locked python -m unittest discover -s tests -v`. In PowerShell set environment variables with `$env:NAME='value'`; use the Redis/WSL setup in BACKEND_STORAGE_SK.md for real Redis tests.
 
-CI defines Java with real Redis, Python and synthetic benchmark, frontend checks, and Docker E2E with real browser/mobile/axe. Local checks above passed; a new remote CI run is not claimed until the changes are pushed. The Docker regression and browser tests create labelled QA incidents only in the dedicated test stack.
+CI defines Java with real Redis, Python and synthetic benchmark, frontend checks, and Docker E2E with real browser/mobile/axe. All four jobs passed for `516f1c7` in [published run 46193390412](https://github.com/AntonDolozin/HACKATHON-2026-PM/actions/runs/46193390412). The Docker regression and browser tests create labelled QA incidents only in the dedicated test stack.
+
+## Optional inference follow-up
+
+Base source: `516f1c758a8749ff69901e0378e59a9e56d6cf19`, plus the uncommitted family-mapping fix, two standard regression tests and three optional integration tests. The ML companion previously failed to recognize specialized retry/deployment hypothesis titles; it now reuses the rule engine's title mapping so those winners retain the configuration-family feature and training label.
+
+- **93 standard Python tests passed** in the default-dependency Python 3.13.18 environment against an isolated source copy.
+- **3 optional integration tests passed** with both locked extras installed: real scikit-learn training/CV and confidence propagation, real LangChain/Groq SDK response parsing, and SDK timeout fallback without retries. Provider HTTP is intercepted locally and socket/DNS access is blocked.
+- **The same 3 tests passed in the Linux Python Docker image built with `ANALYTICS_EXTRAS=all`**, with container networking disabled (`--network none`). The temporary test container was removed; the team's running services were not changed.
+- The additional `optional-inference` CI job installs both extras and runs these three tests. This follow-up has not been committed or pushed, so the published four-job run above does not verify the new job.
+
+Reproduce the optional tests from `services/python-analytics`: `uv run --locked --all-extras python -m unittest discover -s tests_optional -v` after `uv sync --locked --all-extras --python 3.13`. CI sets `OMP_NUM_THREADS=1` and `OPENBLAS_NUM_THREADS=1` for the small training check. No new real provider evaluation or model calibration is claimed.
 
 ## Interpretation
 
