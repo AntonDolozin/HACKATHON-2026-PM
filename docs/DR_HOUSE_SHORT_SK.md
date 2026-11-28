@@ -8,17 +8,19 @@ Hotová kostra: **Java 21 / Spring Boot 3.2.4 + Thymeleaf + Redis + samostatný 
 
 ## Rozdelenie úloh
 
+Úlohy sú priradené podľa dohody tímu. Yehor rieši diagnostiku, Anton AI.
+
 Cesty sú relatívne ku koreňu repozitára. Java balíky sú v `src/main/java/com/hackathon/app/`.
 
 | # | Meno | Rola | Úlohy a súbory |
 | --- | --- | --- | --- |
-| 1 | doplniť | Integrácia | Spustenie, spoločný kontrakt, gateway a timeouty: `compose.yaml`, `application.properties`, `analytics/`, `config/` |
-| 2 | doplniť | Java + Redis | Incidenty, dôkazy, API a ukladanie: `domain/`, `repository/`, `service/`, `server/webservice/` |
-| 3 | doplniť | Python štatistika | Anomálie, kvalita dát a pozorovania: `services/python-analytics/scripts/statistics.py` |
-| 4 | doplniť | Python diagnostika / AI | Hypotézy, dôkazy za/proti a neistota: `scripts/prediction.py` a `analytics_service/service.py` v Python projekte |
-| 5 | doplniť | Dáta | Verejná vzorka, prevod formátov, prípady a oddelené odpovede; nové `data/samples/` a `data/expected/` |
-| 6 | doplniť | Frontend | Výber incidentu, štatistika a výsledky: `templates/`, `static/`, `PageController.java` |
-| 7 | doplniť | QA + prezentácia | Java/Python testy, živá integrácia, presnosť, demo a pitch |
+| 1 | Vlad | Integrácia | Spustenie, spoločný kontrakt, gateway a timeouty: `compose.yaml`, `application.properties`, `analytics/`, `config/` |
+| 2 | Maksim, Yehor | Java + Redis | Incidenty, dôkazy, API a ukladanie: `domain/`, `repository/`, `service/`, `server/webservice/` |
+| 3 | Anton | Python štatistika | Anomálie, kvalita dát a pozorovania: `services/python-analytics/scripts/statistics.py` |
+| 4 | Yehor (diagnostika), Anton (AI) | Python diagnostika / AI | Hypotézy, dôkazy za/proti a neistota: `scripts/prediction.py` a `analytics_service/service.py` v Python projekte |
+| 5 | Anton, Ester | Dáta | Verejná vzorka, prevod formátov, prípady a oddelené odpovede; nové `data/samples/` a `data/expected/` |
+| 6 | Michaela | Frontend | Výber incidentu, štatistika a výsledky: `templates/`, `static/`, `PageController.java` |
+| 7 | Michaela, Olexi | QA + prezentácia | Java/Python testy, živá integrácia, presnosť, demo a pitch |
 
 ## Použitie existujúcej kostry
 
