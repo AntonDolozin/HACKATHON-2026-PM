@@ -35,3 +35,5 @@ Z `services/python-analytics`:
 ```powershell
 uv run --locked python -m unittest discover -s tests -v
 ```
+
+Scenáre analytických testov sa odovzdávajú priamo Pythonu. Java požiadavku s incidentId a prázdnymi symptómami aj evidence chápe ako analýzu uloženého incidentu; ten musí najprv existovať v Redis. Samotný import incident neukladá.

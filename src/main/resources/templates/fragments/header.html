@@ -1,12 +1,18 @@
 <!DOCTYPE html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
 <body>
-<header th:fragment="header">
-    <nav aria-label="Main navigation">
-        <a th:href="@{/}">Application</a>
-        <a th:href="@{/statistics}">Statistics</a>
-        <a th:href="@{/predictions}">Predictions</a>
-    </nav>
+<header class="topbar" th:fragment="header">
+    <div>Workspace <span>/</span> <strong id="breadcrumb" th:text="${title != null ? title : 'Overview'}">Overview</strong></div>
+    <div class="topbar-right">
+        <nav class="topbar-links" aria-label="Main navigation" th:if="${title != null}">
+            <a th:href="@{/}">Overview</a>
+            <a th:href="@{/statistics}">Statistics</a>
+            <a th:href="@{/predictions}">Predictions</a>
+        </nav>
+        <b class="demo-dot"></b> Demo workspace <i></i>
+        <button id="help" aria-label="About this prototype" th:if="${title == null}">?</button>
+        <span class="avatar small" th:if="${title == null}">AL</span>
+    </div>
 </header>
 </body>
 </html>

@@ -130,6 +130,22 @@ class ApiInfrastructureTest {
                 .andExpect(jsonPath("$.requestId").value("size-limit-001"));
     }
 
+    @Test void incidentStorageFailureKeepsTheCommonErrorEnvelope() throws Exception {
+        var repository = org.mockito.Mockito.mock(com.hackathon.app.repository.IncidentRepository.class);
+        org.mockito.Mockito.when(repository.findAll()).thenThrow(new org.springframework.dao.DataAccessResourceFailureException("private Redis address"));
+        var gateway = org.mockito.Mockito.mock(com.hackathon.app.analytics.AnalyticsGateway.class);
+        var controller = new com.hackathon.app.server.webservice.IncidentController(
+                new com.hackathon.app.service.IncidentService(repository, gateway));
+        MockMvc isolated = MockMvcBuilders.standaloneSetup(controller)
+                .setControllerAdvice(new com.hackathon.app.server.webservice.IncidentExceptionHandler(),
+                        new AnalyticsExceptionHandler(mapper)).addFilters(new RequestIdFilter()).build();
+        isolated.perform(get("/api/incidents").header("X-Request-Id", "storage-error-001"))
+                .andExpect(status().isServiceUnavailable()).andExpect(jsonPath("$.code").value("STORAGE_UNAVAILABLE"))
+                .andExpect(jsonPath("$.requestId").value("storage-error-001"))
+                .andExpect(jsonPath("$.details").isArray())
+                .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("private Redis address"))));
+    }
+
     @Test void sharedImportAndErrorExamplesDeserialize() throws Exception {
         assertEquals("csv", mapper.readValue(example("import-request.json"), ImportRequest.class).format());
         assertEquals("demo-request-001", mapper.readValue(example("api-error.json"), ApiError.class).requestId());

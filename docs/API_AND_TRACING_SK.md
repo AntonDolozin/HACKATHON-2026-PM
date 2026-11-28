@@ -25,15 +25,16 @@ Každá spracovaná HTTP chyba obsahuje tieto polia:
 
 | HTTP | Bežné kódy |
 | --- | --- |
-| 400 | `INVALID_JSON`, `INVALID_DATA`, `INVALID_IMPORT`, `INVALID_LENGTH` |
-| 404 | `NOT_FOUND` |
+| 400 | `INVALID_JSON`, `INVALID_DATA`, `INVALID_IMPORT`, `INVALID_LENGTH`, `INVALID_REQUEST` |
+| 404 | `NOT_FOUND`, `INCIDENT_NOT_FOUND` |
+| 409 | `INCIDENT_CONFLICT` |
 | 405 | `METHOD_NOT_ALLOWED` |
 | 413 | `PAYLOAD_TOO_LARGE` |
 | 415 | `JSON_REQUIRED` |
 | 500 | `INTERNAL_ERROR`, `ANALYSIS_FAILED` |
 | 501 | `NOT_IMPLEMENTED` |
 | 502 | `ANALYTICS_ERROR` |
-| 503 | `ANALYTICS_UNAVAILABLE` |
+| 503 | `ANALYTICS_UNAVAILABLE`, `STORAGE_UNAVAILABLE` |
 
 Java zachováva klientské chyby 400 a 413 z Pythonu, ale vždy použije ID aktuálnej Java požiadavky. Chyba Pythonu 501 zostáva 501. Ostatné chybové odpovede Pythonu sa mapujú na 502 a nedostupné spojenie na 503. Kódy sú určené pre rozhranie; text `message` je stručný anglický opis.
 
@@ -54,3 +55,5 @@ Invoke-WebRequest -Uri http://localhost:8080/api/health -Headers @{"X-Request-Id
 Identifikátor slúži na koreláciu logov, nie na autentifikáciu alebo autorizáciu.
 
 Java kontroluje veľkosť serializovaného vstupu ešte pred odoslaním do Pythonu. `ANALYTICS_MAX_BODY_BYTES` nastavuje limit v oboch procesoch; Compose im odovzdáva rovnakú hodnotu. Pri lokálnom spustení udržujte tieto hodnoty zhodné.
+
+Incident API používa rovnakú obálku a hlavičku requestId. Doménové chyby sa spracujú pred všeobecným handlerom, takže chýbajúci incident zostáva 404 a konflikt revízie alebo ID zostáva 409.

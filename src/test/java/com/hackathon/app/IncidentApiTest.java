@@ -1,0 +1,161 @@
+package com.hackathon.app;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Primary;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.client.MockRestServiceServer;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.web.client.RestTemplate;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+
+import static org.hamcrest.Matchers.nullValue;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+class IncidentApiTest {
+    private static final String EVIDENCE_E1 = """
+            {"id":"E1","source":"application-log","timestamp":"2026-11-28T12:00:00Z",
+             "component":"api","observation":"The number of retries increased"}""";
+    private static final String EVIDENCE_E2 = """
+            {"id":"E2","source":"change-history","timestamp":"2026-11-28T11:55:00Z",
+             "observation":"Retry limit raised from 3 to 10"}""";
+
+    @TestConfiguration
+    static class Config {
+        @Bean @Primary
+        InMemoryIncidentRepository inMemoryIncidentRepository() {
+            return new InMemoryIncidentRepository();
+        }
+    }
+
+    @Autowired MockMvc mvc;
+    @Autowired RestTemplate analyticsRestTemplate;
+    @Autowired InMemoryIncidentRepository repository;
+    MockRestServiceServer python;
+
+    @BeforeEach
+    void setUp() {
+        repository.clear();
+        python = MockRestServiceServer.bindTo(analyticsRestTemplate).build();
+    }
+
+    @AfterEach
+    void verifyPythonCalls() {
+        python.verify();
+    }
+
+    @Test
+    void createListAndGetIncident() throws Exception {
+        createIncident("""
+                {"title":"Slow API","symptoms":["High response time"],"evidence":[%s]}""".formatted(EVIDENCE_E1))
+                .andExpect(status().isCreated())
+                .andExpect(header().string("Location", "http://localhost/api/incidents/INC-001"))
+                .andExpect(jsonPath("$.id").value("INC-001"))
+                .andExpect(jsonPath("$.revision").value(1))
+                .andExpect(jsonPath("$.evidence[0].timestamp").value("2026-11-28T12:00:00Z"));
+
+        mvc.perform(get("/api/incidents")).andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value("INC-001"));
+        mvc.perform(get("/api/incidents/INC-001")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.symptoms[0]").value("High response time"));
+    }
+
+    @Test
+    void explicitIdIsKeptAndDuplicatesAreRejected() throws Exception {
+        createIncident("{\"id\":\"OPS-7\",\"title\":\"Disk full\"}").andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").value("OPS-7"));
+        createIncident("{\"id\":\"OPS-7\",\"title\":\"Again\"}").andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("INCIDENT_CONFLICT"));
+    }
+
+    @Test
+    void invalidInputIsRejected() throws Exception {
+        for (String body : new String[]{"{}", "{\"title\":\" \"}", "{\"id\":\"bad id\",\"title\":\"x\"}",
+                "{\"title\":\"x\",\"unknown\":1}",
+                "{\"title\":\"x\",\"evidence\":[%s,%s]}".formatted(EVIDENCE_E1, EVIDENCE_E1)}) {
+            createIncident(body).andExpect(status().isBadRequest());
+        }
+        mvc.perform(get("/api/incidents/bad%20id")).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void unknownIncidentReturns404() throws Exception {
+        mvc.perform(get("/api/incidents/INC-404").header("X-Request-Id", "incident-missing-001")).andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("INCIDENT_NOT_FOUND"))
+                .andExpect(jsonPath("$.details").isArray())
+                .andExpect(jsonPath("$.requestId").value("incident-missing-001"))
+                .andExpect(header().string("X-Request-Id", "incident-missing-001"));
+        mvc.perform(post("/api/incidents/INC-404/evidence").contentType(MediaType.APPLICATION_JSON).content(EVIDENCE_E1))
+                .andExpect(status().isNotFound());
+        mvc.perform(post("/api/statistics").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"data\":{\"incidentId\":\"INC-404\"}}"))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void addingEvidenceBumpsRevisionAndRejectsDuplicates() throws Exception {
+        createIncident("{\"title\":\"Slow API\",\"evidence\":[%s]}".formatted(EVIDENCE_E1));
+        addEvidence(EVIDENCE_E2).andExpect(status().isOk())
+                .andExpect(jsonPath("$.revision").value(2))
+                .andExpect(jsonPath("$.evidence.length()").value(2));
+        addEvidence(EVIDENCE_E2).andExpect(status().isConflict());
+    }
+
+    @Test
+    void analysisByIdUsesStoredEvidenceAndIsOutdatedAfterNewEvidence() throws Exception {
+        createIncident("""
+                {"title":"Slow API","symptoms":["High response time"],"evidence":[%s]}""".formatted(EVIDENCE_E1));
+
+        python.expect(requestTo("http://127.0.0.1:8001/v1/statistics"))
+                .andExpect(method(HttpMethod.POST))
+                .andExpect(org.springframework.test.web.client.match.MockRestRequestMatchers.content()
+                        .json(example("analysis-request.json")))
+                .andRespond(withSuccess(example("statistics-result.json"), MediaType.APPLICATION_JSON));
+        mvc.perform(post("/api/statistics").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"data\":{\"incidentId\":\"INC-001\"}}"))
+                .andExpect(status().isOk());
+
+        mvc.perform(get("/api/incidents/INC-001/analysis")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.revision").value(1))
+                .andExpect(jsonPath("$.statistics.dataQuality.inputCount").value(1))
+                .andExpect(jsonPath("$.diagnosis").value(nullValue()));
+
+        addEvidence(EVIDENCE_E2).andExpect(status().isOk());
+        mvc.perform(get("/api/incidents/INC-001/analysis")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.revision").value(2))
+                .andExpect(jsonPath("$.statistics").value(nullValue()));
+    }
+
+    private org.springframework.test.web.servlet.ResultActions createIncident(String body) throws Exception {
+        return mvc.perform(post("/api/incidents").contentType(MediaType.APPLICATION_JSON).content(body));
+    }
+
+    private org.springframework.test.web.servlet.ResultActions addEvidence(String body) throws Exception {
+        return mvc.perform(post("/api/incidents/INC-001/evidence").contentType(MediaType.APPLICATION_JSON).content(body));
+    }
+
+    private String example(String name) throws IOException {
+        try (var stream = getClass().getResourceAsStream("/contracts/" + name)) {
+            if (stream == null) throw new IOException("Missing shared contract example: " + name);
+            return new String(stream.readAllBytes(), StandardCharsets.UTF_8);
+        }
+    }
+}
