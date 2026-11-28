@@ -13,13 +13,17 @@ services:
       retries: 5
 
   python-analytics:
-    build: ./services/python-analytics
+    build:
+      context: .
+      dockerfile: services/python-analytics/Dockerfile
     environment:
       ANALYTICS_HOST: 0.0.0.0
       ANALYTICS_PORT: "8001"
       ANALYTICS_MAX_BODY_BYTES: ${ANALYTICS_MAX_BODY_BYTES:-1048576}
       ANALYTICS_MAX_IMPORT_ROWS: ${ANALYTICS_MAX_IMPORT_ROWS:-1000}
       ANALYTICS_LOG_LEVEL: ${ANALYTICS_LOG_LEVEL:-INFO}
+      ANALYTICS_MODE: ${ANALYTICS_MODE:-mock}
+      LLM_PROVIDER: ${LLM_PROVIDER:-stub}
     ports:
       - "127.0.0.1:${ANALYTICS_PORT:-8001}:8001"
     healthcheck:
@@ -32,7 +36,7 @@ services:
   app:
     build: .
     ports:
-      - "127.0.0.1:${APP_PORT:-8080}:8080"
+      - "127.0.0.1:${APP_PORT:-18080}:8080"
     environment:
       APP_PORT: "8080"
       INCIDENTS_ANALYSIS_TTL: ${INCIDENTS_ANALYSIS_TTL:-24h}
@@ -40,6 +44,8 @@ services:
       REDIS_PORT: "6379"
       ANALYTICS_BASE_URL: http://python-analytics:8001
       ANALYTICS_MAX_BODY_BYTES: ${ANALYTICS_MAX_BODY_BYTES:-1048576}
+      ANALYTICS_CONNECT_TIMEOUT: ${ANALYTICS_CONNECT_TIMEOUT:-2s}
+      ANALYTICS_READ_TIMEOUT: ${ANALYTICS_READ_TIMEOUT:-60s}
     depends_on:
       redis:
         condition: service_healthy

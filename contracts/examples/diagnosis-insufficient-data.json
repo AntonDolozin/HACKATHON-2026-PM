@@ -1,0 +1,39 @@
+{
+  "contractVersion": "0.1",
+  "incidentId": "INC-001",
+  "status": "insufficient_data",
+  "rootCauseHypothesisId": null,
+  "confidence": null,
+  "hypotheses": [
+    {
+      "id": "H1",
+      "title": "A competitor raised its savings rates",
+      "obvious": true,
+      "verdict": "open",
+      "score": 0.35,
+      "rationale": "Plausible, but competitor rate history is missing.",
+      "rejectionReason": null,
+      "supportingEvidenceIds": ["CT-002"],
+      "contradictingEvidenceIds": [],
+      "missingInformation": ["Competitor rate history", "Reasons given by the other closing clients"]
+    },
+    {
+      "id": "H2",
+      "title": "Service disruption before the closures",
+      "obvious": false,
+      "verdict": "open",
+      "score": 0.30,
+      "rationale": "Some timing overlap, but there is no log that links the disruption to the clients.",
+      "rejectionReason": null,
+      "supportingEvidenceIds": ["TX-001"],
+      "contradictingEvidenceIds": [],
+      "missingInformation": ["Payment gateway and notification logs"]
+    }
+  ],
+  "evidenceChain": [
+    { "step": 1, "statement": "Closures are above baseline, but no source explains them.", "evidenceIds": ["TX-004"] }
+  ],
+  "explanation": "The available data cannot separate the hypotheses, so no cause is claimed. (Mock fixture for UI states; content is illustrative.)",
+  "uncertainty": ["Key sources are missing."],
+  "meta": { "mode": "mock", "llm": "stub", "generatedAt": "2026-11-28T12:00:00Z" }
+}

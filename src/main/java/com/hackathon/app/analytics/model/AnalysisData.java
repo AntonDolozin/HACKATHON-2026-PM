@@ -15,6 +15,10 @@ public record AnalysisData(String incidentId,
                            InitialHypothesis initialHypothesis,
                            List<Source> sources,
                            String mockCase) {
+    public AnalysisData(String incidentId, List<String> symptoms, List<Evidence> evidence) {
+        this(incidentId, symptoms, evidence, null, null, List.of(), null);
+    }
+
     public AnalysisData {
         if (incidentId != null) Evidence.requireText(incidentId, "incidentId");
         symptoms = symptoms == null ? List.of() : List.copyOf(symptoms);

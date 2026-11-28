@@ -1,0 +1,31 @@
+{
+  "contractVersion": "0.1",
+  "incidentId": "INC-001",
+  "sources": [
+    { "id": "transactions", "recordCount": 8, "timeRange": { "from": "2026-11-10T22:41:07Z", "to": "2026-11-12T10:00:00Z" }, "duplicateCount": 0, "missingRate": 0.0 },
+    { "id": "push_log", "recordCount": 3, "timeRange": { "from": "2026-11-10T22:41:30Z", "to": "2026-11-10T22:47:40Z" }, "duplicateCount": 0, "missingRate": 0.0 },
+    { "id": "crm_tickets", "recordCount": 2, "timeRange": { "from": "2026-11-11T08:55:00Z", "to": "2026-11-11T18:20:00Z" }, "duplicateCount": 0, "missingRate": 0.0 },
+    { "id": "gateway_maintenance", "recordCount": 1, "timeRange": { "from": "2026-11-10T22:30:00Z", "to": "2026-11-10T22:30:00Z" }, "duplicateCount": 0, "missingRate": 0.0 },
+    { "id": "competitor_rates", "recordCount": 1, "timeRange": { "from": "2026-11-14T00:00:00Z", "to": "2026-11-14T00:00:00Z" }, "duplicateCount": 0, "missingRate": 0.0 }
+  ],
+  "observations": [
+    { "id": "O1", "kind": "anomaly", "statement": "Account closures reach 2.0 per day against a baseline of 0.3 per day.", "metric": "closures_per_day", "value": 2.0, "baseline": 0.3, "strength": 0.9, "evidenceIds": ["TX-004", "TX-005", "TX-006", "TX-008"] },
+    { "id": "O2", "kind": "lag", "statement": "3 of 4 closures follow a declined payment by less than 24 hours.", "metric": "closure_lag_hours_max", "value": 21.3, "strength": 0.85, "evidenceIds": ["TX-001", "TX-002", "TX-003", "TX-004", "TX-005", "TX-006"] },
+    { "id": "O3", "kind": "temporal_order", "statement": "The competitor rate change happens after 3 of 4 closures.", "strength": 0.8, "evidenceIds": ["CR-001", "TX-004", "TX-005", "TX-006"] },
+    { "id": "O4", "kind": "data_quality", "statement": "crm_tickets contains only 2 records, so topic statistics are weak.", "strength": 0.4, "evidenceIds": ["CT-001", "CT-002"] }
+  ],
+  "timeline": [
+    { "timestamp": "2026-11-10T22:30:00Z", "sourceId": "gateway_maintenance", "label": "Unannounced gateway maintenance starts", "evidenceIds": ["GM-001"] },
+    { "timestamp": "2026-11-10T22:41:07Z", "sourceId": "transactions", "label": "Card payment declined (C-1001)", "evidenceIds": ["TX-001"] },
+    { "timestamp": "2026-11-10T22:41:30Z", "sourceId": "push_log", "label": "'payment_declined' push sent (C-1001)", "evidenceIds": ["PN-001"] },
+    { "timestamp": "2026-11-11T09:12:00Z", "sourceId": "transactions", "label": "Account closed (C-1001)", "evidenceIds": ["TX-004"] },
+    { "timestamp": "2026-11-14T00:00:00Z", "sourceId": "competitor_rates", "label": "Bank B raises its rate to 3.9%", "evidenceIds": ["CR-001"] }
+  ],
+  "dataQuality": {
+    "issues": [
+      { "sourceId": "crm_tickets", "severity": "medium", "description": "Very few records; text topics are not statistically reliable." },
+      { "sourceId": "competitor_rates", "severity": "medium", "description": "No rate history before 2026-11-14." }
+    ]
+  },
+  "meta": { "mode": "mock", "generatedAt": "2026-11-28T12:00:00Z" }
+}

@@ -5,6 +5,7 @@
       "additionalProperties": false,
       "properties": {
         "inputCount": {
+          "default": 0,
           "minimum": 0,
           "title": "Inputcount",
           "type": "integer"
@@ -26,11 +27,15 @@
           },
           "title": "Duplicateids",
           "type": "array"
+        },
+        "issues": {
+          "items": {
+            "$ref": "#/$defs/QualityIssue"
+          },
+          "title": "Issues",
+          "type": "array"
         }
       },
-      "required": [
-        "inputCount"
-      ],
       "title": "DataQuality",
       "type": "object"
     },
@@ -44,10 +49,103 @@
           "type": "string"
         },
         "description": {
-          "minLength": 1,
-          "pattern": "\\S",
-          "title": "Description",
-          "type": "string"
+          "anyOf": [
+            {
+              "minLength": 1,
+              "pattern": "\\S",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Description"
+        },
+        "kind": {
+          "anyOf": [
+            {
+              "enum": [
+                "anomaly",
+                "lag",
+                "group_difference",
+                "temporal_order",
+                "data_quality"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Kind"
+        },
+        "statement": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "pattern": "\\S",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Statement"
+        },
+        "metric": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "pattern": "\\S",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Metric"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Value"
+        },
+        "baseline": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Baseline"
+        },
+        "strength": {
+          "anyOf": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Strength"
         },
         "evidenceIds": {
           "items": {
@@ -60,10 +158,152 @@
         }
       },
       "required": [
-        "id",
-        "description"
+        "id"
       ],
       "title": "Observation",
+      "type": "object"
+    },
+    "QualityIssue": {
+      "additionalProperties": false,
+      "properties": {
+        "sourceId": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Sourceid",
+          "type": "string"
+        },
+        "severity": {
+          "enum": [
+            "low",
+            "medium",
+            "high"
+          ],
+          "title": "Severity",
+          "type": "string"
+        },
+        "description": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Description",
+          "type": "string"
+        }
+      },
+      "required": [
+        "sourceId",
+        "severity",
+        "description"
+      ],
+      "title": "QualityIssue",
+      "type": "object"
+    },
+    "ResultMeta": {
+      "additionalProperties": false,
+      "properties": {
+        "mode": {
+          "enum": [
+            "mock",
+            "live"
+          ],
+          "title": "Mode",
+          "type": "string"
+        },
+        "llm": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "pattern": "\\S",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Llm"
+        },
+        "generatedAt": {
+          "format": "date-time",
+          "title": "Generatedat",
+          "type": "string"
+        }
+      },
+      "required": [
+        "mode",
+        "generatedAt"
+      ],
+      "title": "ResultMeta",
+      "type": "object"
+    },
+    "SourceSummary": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Id",
+          "type": "string"
+        },
+        "recordCount": {
+          "minimum": 0,
+          "title": "Recordcount",
+          "type": "integer"
+        },
+        "timeRange": {
+          "$ref": "#/$defs/TimeRange"
+        },
+        "duplicateCount": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Duplicatecount",
+          "type": "integer"
+        },
+        "missingRate": {
+          "default": 0,
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Missingrate",
+          "type": "number"
+        }
+      },
+      "required": [
+        "id",
+        "recordCount",
+        "timeRange"
+      ],
+      "title": "SourceSummary",
+      "type": "object"
+    },
+    "TimeRange": {
+      "additionalProperties": false,
+      "properties": {
+        "from": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "From"
+        },
+        "to": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "To"
+        }
+      },
+      "title": "TimeRange",
       "type": "object"
     },
     "TimelineEntry": {
@@ -75,10 +315,46 @@
           "type": "string"
         },
         "description": {
-          "minLength": 1,
-          "pattern": "\\S",
-          "title": "Description",
-          "type": "string"
+          "anyOf": [
+            {
+              "minLength": 1,
+              "pattern": "\\S",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Description"
+        },
+        "sourceId": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "pattern": "\\S",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sourceid"
+        },
+        "label": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "pattern": "\\S",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Label"
         },
         "evidenceIds": {
           "items": {
@@ -91,8 +367,7 @@
         }
       },
       "required": [
-        "timestamp",
-        "description"
+        "timestamp"
       ],
       "title": "TimelineEntry",
       "type": "object"
@@ -100,6 +375,12 @@
   },
   "additionalProperties": false,
   "properties": {
+    "contractVersion": {
+      "const": "0.1",
+      "default": "0.1",
+      "title": "Contractversion",
+      "type": "string"
+    },
     "incidentId": {
       "anyOf": [
         {
@@ -130,6 +411,24 @@
       },
       "title": "Timeline",
       "type": "array"
+    },
+    "sources": {
+      "items": {
+        "$ref": "#/$defs/SourceSummary"
+      },
+      "title": "Sources",
+      "type": "array"
+    },
+    "meta": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ResultMeta"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
     }
   },
   "required": [

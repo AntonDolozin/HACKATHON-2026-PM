@@ -26,8 +26,10 @@ class SettingsAndContractsTest(unittest.TestCase):
 
     def test_finance_examples_follow_the_same_models(self):
         for path in (CONTRACTS / "examples").glob("*.json"):
-            model = AnalysisRequest if path.name.startswith(("request-", "analysis-request")) else (
-                StatisticsResult if path.name.startswith("statistics-") else DiagnosisResult)
+            model = MODELS.get(path.stem)
+            if model is None:
+                model = AnalysisRequest if path.name.startswith("request-") else (
+                    StatisticsResult if path.name.startswith("statistics-") else DiagnosisResult)
             with self.subTest(example=path.name):
                 model.model_validate_json(path.read_text(encoding="utf-8"))
 

@@ -25,8 +25,8 @@ def _reject_constant(value):
 
 
 def create_application(script_service=None, settings=None):
-    service = script_service if script_service is not None else ScriptService()
     config = settings if settings is not None else get_settings()
+    service = script_service if script_service is not None else ScriptService(config)
 
     def application(environ, start_response):
         request_id = normalize_request_id(environ.get("HTTP_X_REQUEST_ID"))
@@ -52,7 +52,7 @@ def create_application(script_service=None, settings=None):
             if path == "/health":
                 if method != "GET":
                     return fail(HTTPStatus.METHOD_NOT_ALLOWED, "METHOD_NOT_ALLOWED", "HTTP method is not supported.", extra_headers=[("Allow", "GET")])
-                return reply(HTTPStatus.OK, {"status": "ok", "service": "python-analytics", "mode": "skeleton"})
+                return reply(HTTPStatus.OK, {"status": "ok", "service": "python-analytics", "mode": config.mode, "llm": config.llm_provider})
             if path not in ROUTES and path != "/v1/imports":
                 return fail(HTTPStatus.NOT_FOUND, "NOT_FOUND", "Endpoint not found.")
             if method != "POST":

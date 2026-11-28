@@ -17,8 +17,15 @@ public class AnalyticsConfiguration {
             @Value("${analytics.connect-timeout}") Duration connectTimeout,
             @Value("${analytics.read-timeout}") Duration readTimeout) {
         return builder.rootUri(baseUrl)
-                .setConnectTimeout(connectTimeout)
-                .setReadTimeout(readTimeout)
+                .connectTimeout(connectTimeout)
+                .readTimeout(readTimeout)
                 .build();
+    }
+
+    @Bean
+    RestTemplate analyticsHealthRestTemplate(RestTemplateBuilder builder,
+            @Value("${analytics.base-url}") String baseUrl) {
+        return builder.rootUri(baseUrl).connectTimeout(Duration.ofSeconds(2))
+                .readTimeout(Duration.ofSeconds(2)).build();
     }
 }

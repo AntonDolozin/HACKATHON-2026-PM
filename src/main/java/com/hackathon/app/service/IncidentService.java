@@ -84,7 +84,8 @@ public class IncidentService {
      */
     private <T> T analyse(AnalysisRequest request, AnalysisKind kind, Function<AnalysisRequest, T> operation) {
         AnalysisData data = request.data();
-        boolean storedIncident = data.incidentId() != null && data.symptoms().isEmpty() && data.evidence().isEmpty();
+        boolean storedIncident = data.incidentId() != null && data.symptoms().isEmpty() && data.evidence().isEmpty()
+                && data.sources().isEmpty() && data.title() == null && data.initialHypothesis() == null && data.mockCase() == null;
         if (!storedIncident) return operation.apply(request);
 
         Incident incident = get(data.incidentId());
