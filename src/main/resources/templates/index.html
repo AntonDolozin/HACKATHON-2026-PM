@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
 
 <head>
     <meta charset="UTF-8">
@@ -35,7 +35,7 @@
         </defs>
     </svg>
     <aside class="sidebar">
-        <a class="brand" href="index.html"><span class="brand-mark">s<span>↗</span></span><span>signal<span
+        <a class="brand" href="/" th:href="@{/}"><span class="brand-mark">s<span>↗</span></span><span>signal<span
                     class="amp">&</span>sense<small>CONNECTED INTELLIGENCE</small></span></a>
         <div class="workspace"><span class="workspace-avatar">O</span>
             <div>Orbit Capital<small>Research workspace</small></div><span>⌄</span>
@@ -52,7 +52,9 @@
                 </svg><span>Data sources</span><b class="source-dot"></b></button><button class="nav-item"
                 data-nav="watchlist" aria-label="Watchlist"><svg>
                     <use href="#star" />
-                </svg><span>Watchlist</span><b id="watch-count" class="nav-count">0</b></button></nav>
+                </svg><span>Watchlist</span><b id="watch-count" class="nav-count">0</b></button>
+                <a class="nav-item" href="/statistics" th:href="@{/statistics}" aria-label="Statistics"><svg><use href="#grid" /></svg><span>Statistics</span></a>
+                <a class="nav-item" href="/predictions" th:href="@{/predictions}" aria-label="Predictions"><svg><use href="#network" /></svg><span>Predictions</span></a>            </nav>
         <div class="sidebar-bottom">
             <div class="research-note"><span>✳</span><strong>See beyond the headline.</strong>
                 <p>Better decisions begin with better questions.</p><button id="method-button">Our methodology
