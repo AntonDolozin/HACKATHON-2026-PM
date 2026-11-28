@@ -72,6 +72,8 @@ class FinanceTest(unittest.TestCase):
         result = self.run_operation(Operation.PREDICTION)
         self.assertEqual("completed", result.status)
         self.assertEqual(self.payload["data"]["initialHypothesis"]["title"], result.root_cause)
+        self.assertEqual(2, len(result.evidence_chain))
+        self.assertTrue(all("rate increase" in step.statement for step in result.evidence_chain))
 
     def test_unknown_initial_hypothesis_is_retained_without_fabricated_support(self):
         self.payload["data"]["initialHypothesis"]["title"] = "A new account closure fee"
