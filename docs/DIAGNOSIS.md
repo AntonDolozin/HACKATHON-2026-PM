@@ -6,9 +6,14 @@ Owner: Yehor (diagnosis). AI integration: Anton.
 
 This document describes the implemented behaviour of
 `services/python-analytics/scripts/prediction.py`. The shared result contract is
-version 0.1: this engine still emits the same core fields (`status`, `rootCause`,
-`hypotheses`, `explanation`) and leaves the new optional fields at their
-defaults, so the Java models, JSON Schemas and frontend examples remain valid.
+version 0.1. The evidence-only engine emits the core fields (`status`,
+`rootCause`, `hypotheses`, `explanation`) together with hypothesis `score`,
+`verdict`, rationale and rejection details, an evidence chain and uncertainty.
+A completed evidence-only diagnosis also sets `rootCauseHypothesisId` and
+heuristic `confidence`; an insufficient-data result leaves those two fields
+and `rootCause` null. These fields already exist in the Java models and JSON
+Schemas. Requests with `sources` use the separate finance rules in
+`scripts/finance.py`, which do not populate the new scores or confidence.
 
 `POST /api/predictions` on Java forwards to `POST /v1/predictions` on Python.
 In `ANALYTICS_MODE=live` both the deterministic diagnosis engine and the
@@ -109,9 +114,10 @@ citable in `supportingEvidenceIds`. No observation ever makes a single-source
 hypothesis sufficient. If statistics is temporarily unavailable or fails,
 diagnosis still runs without observations.
 
-`analytics_service/service.py` imports this module behind a guard. If the module
-is missing or temporarily fails to import, only `/v1/statistics` returns
-`NOT_IMPLEMENTED`; diagnosis keeps working.
+`analytics_service/service.py` imports the statistics and prediction modules
+directly. When statistical enrichment raises a runtime error, diagnosis logs
+the failure and continues without observations. A direct statistics request
+still reports its own error; it is not treated as a successful empty analysis.
 
 ### AI review (Anton)
 

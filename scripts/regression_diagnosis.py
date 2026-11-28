@@ -17,7 +17,10 @@ What it checks:
   5. every evidence ID referenced by the diagnosis exists in the input;
   6. results are stored under the incident's current revision;
   7. an incomplete incident returns insufficient_data;
-  8. adding evidence increments the revision and invalidates old results.
+  8. adding evidence increments the revision and invalidates old results;
+  9. evidence-only diagnosis exposes scores, verdicts and a winning confidence,
+     preserves those fields in Redis, and invalidates them after evidence changes;
+ 10. evidence from only one source cannot produce a confident diagnosis.
 
 Exit code 0 means all checks passed; 1 means at least one failed.
 """
@@ -65,6 +68,114 @@ def find_hypothesis(hypotheses, needle: str):
         (item for item in hypotheses if needle in (item.get("title") or "").lower()),
         {},
     )
+
+
+def check_evidence_workflow(get, post, check):
+    """Exercise the general engine, which is bypassed by finance source tables."""
+    evidence = [
+        {"id": "E1", "source": "metrics", "timestamp": "2026-11-28T11:50:00Z",
+         "observation": "cpu was 20 % before the change"},
+        {"id": "E2", "source": "application-log", "timestamp": "2026-11-28T11:58:00Z",
+         "observation": "cpu reached 140 % after the change"},
+        {"id": "E3", "source": "metrics", "timestamp": "2026-11-28T11:59:00Z",
+         "observation": "cpu reached 140 % after the change"},
+        {"id": "E4", "source": "metrics", "timestamp": "2026-11-28T12:05:00Z",
+         "observation": "p95 response time rose to 3.2 seconds"},
+    ]
+    status, incident = post("/api/incidents", {
+        "title": "Regression: evidence-only resource saturation",
+        "symptoms": ["High response time"], "evidence": evidence,
+    })
+    incident = as_dict(incident)
+    check("evidence-only incident created", status == 201 and bool(incident.get("id")), status)
+    if not incident.get("id"):
+        return []
+    incident_id = incident["id"]
+    check("evidence-only incident has no finance sources", not incident.get("sources"))
+    request = {"data": {"incidentId": incident_id}}
+    status, stats = post("/api/statistics", request)
+    stats = as_dict(stats)
+    check("evidence-only statistics HTTP 200", status == 200, status)
+    check("evidence-only statistics count the four records",
+          as_dict(stats.get("dataQuality")).get("inputCount") == 4)
+    check("evidence-only statistics report the CPU rise",
+          any(item.get("kind") == "temporal_order" and item.get("value") == 140
+              and item.get("baseline") == 20 for item in stats.get("observations") or []))
+
+    status, diagnosis = post("/api/predictions", request)
+    diagnosis = as_dict(diagnosis)
+    check("evidence-only diagnosis HTTP 200", status == 200, status)
+    check("evidence-only diagnosis completed", diagnosis.get("status") == "completed")
+    check("evidence-only root cause is resource saturation",
+          "resource saturation" in (diagnosis.get("rootCause") or "").lower())
+    hypotheses = diagnosis.get("hypotheses") or []
+    winner = next((item for item in hypotheses if item.get("id") == diagnosis.get("rootCauseHypothesisId")), {})
+    check("evidence-only winner is confirmed and matches the root cause",
+          bool(winner) and winner.get("verdict") == "confirmed"
+          and winner.get("title") == diagnosis.get("rootCause"))
+    check("evidence-only hypotheses have bounded scores and verdicts",
+          bool(hypotheses) and all(
+              isinstance(item.get("score"), (int, float)) and not isinstance(item.get("score"), bool)
+              and 0 <= item["score"] <= 1 and item.get("verdict") in {"confirmed", "rejected", "open"}
+              for item in hypotheses))
+    confidence = diagnosis.get("confidence")
+    check("evidence-only confidence is bounded by the heuristic cap",
+          isinstance(confidence, (int, float)) and not isinstance(confidence, bool) and 0 < confidence <= 0.85,
+          confidence)
+    chain = diagnosis.get("evidenceChain") or []
+    changes = {item.get("id") for item in stats.get("observations") or []
+               if item.get("kind") == "temporal_order"}
+    check("evidence-only diagnosis uses the computed statistical observations",
+          any(observation_id and observation_id in item.get("statement", "")
+              for observation_id in changes for item in chain))
+    check("evidence-only chain is nonempty and numbered consecutively",
+          bool(chain) and [item.get("step") for item in chain] == list(range(1, len(chain) + 1)))
+    known_ids = {item["id"] for item in evidence}
+    referenced = {ref for item in hypotheses
+                  for field in ("supportingEvidenceIds", "contradictingEvidenceIds")
+                  for ref in item.get(field) or []}
+    referenced.update(ref for item in chain for ref in item.get("evidenceIds") or [])
+    check("evidence-only citations resolve to supplied evidence",
+          bool(referenced) and referenced <= known_ids, sorted(referenced - known_ids))
+
+    status, snapshot = get(f"/api/incidents/{incident_id}/analysis")
+    snapshot = as_dict(snapshot)
+    check("evidence-only stored snapshot uses the current revision",
+          status == 200 and snapshot.get("revision") == incident.get("revision"))
+    check("evidence-only statistics were stored", snapshot.get("statistics") is not None)
+    stored = as_dict(snapshot.get("diagnosis"))
+    check("evidence-only new diagnosis fields survive Redis storage",
+          bool(stored) and all(stored.get(field) == diagnosis.get(field) for field in (
+              "status", "rootCause", "rootCauseHypothesisId", "confidence", "hypotheses", "evidenceChain")))
+
+    status, updated = post(f"/api/incidents/{incident_id}/evidence", {
+        "id": "E5", "source": "manual", "timestamp": "2026-11-28T12:06:00Z",
+        "observation": "Regression check: new context after evidence-only diagnosis",
+    })
+    updated = as_dict(updated)
+    before = incident.get("revision")
+    check("evidence-only evidence update increments the revision",
+          status == 200 and isinstance(before, int) and updated.get("revision") == before + 1)
+    status, invalidated = get(f"/api/incidents/{incident_id}/analysis")
+    invalidated = as_dict(invalidated)
+    check("evidence-only new revision invalidates both saved results",
+          status == 200 and invalidated.get("revision") == updated.get("revision")
+          and invalidated.get("statistics") is None and invalidated.get("diagnosis") is None)
+
+    status, limited = post("/api/incidents", {
+        "title": "Regression: evidence from a single source",
+        "symptoms": ["High response time"],
+        "evidence": [{**item, "source": "metrics"} for item in evidence],
+    })
+    limited = as_dict(limited)
+    check("single-source evidence incident created", status == 201 and bool(limited.get("id")), status)
+    if limited.get("id"):
+        status, result = post("/api/predictions", {"data": {"incidentId": limited["id"]}})
+        result = as_dict(result)
+        check("single-source evidence cannot claim a confident diagnosis",
+              status == 200 and result.get("status") == "insufficient_data"
+              and all(result.get(field) is None for field in ("rootCause", "rootCauseHypothesisId", "confidence")))
+    return [incident_id, *([limited["id"]] if limited.get("id") else [])]
 
 
 def main() -> int:
@@ -245,13 +356,16 @@ def main() -> int:
           old_snapshot.get("revision") == updated.get("revision"),
           old_snapshot.get("revision"))
 
+    evidence_incidents = check_evidence_workflow(get, post, check)
+
     print()
     if failures:
         print(f"RESULT: {len(failures)} FAILED out of {checks} checks: {failures}")
     else:
         print(f"RESULT: ALL {checks} CHECKS PASSED")
     print("Created incidents:", incident_id,
-          (incomplete or {}).get("id") if (incomplete or {}).get("id") else "(none)")
+          (incomplete or {}).get("id") if (incomplete or {}).get("id") else "(none)",
+          *evidence_incidents)
     return 1 if failures else 0
 
 

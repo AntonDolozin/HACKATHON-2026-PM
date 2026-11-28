@@ -1,6 +1,6 @@
 # Integration decisions and handover
 
-> Current integration state, checked against source commit `f868f8e` on 2026-11-28. Finance workflow: [FINANCE_WORKFLOW.md](FINANCE_WORKFLOW.md).
+> Current integration state, checked against source commit `b83fda2` on 2026-11-28. Finance workflow: [FINANCE_WORKFLOW.md](FINANCE_WORKFLOW.md).
 
 The attached patch was prepared against an older skeleton. Its runnable demo, finance fixtures, LLM boundary and readiness check have been adapted to the current repository rather than replacing its typed models and dependency setup.
 
@@ -24,5 +24,7 @@ Redis stores incidents, evidence, sources and revision-specific analysis results
 ## Verification and remaining team work
 
 `scripts/smoke.ps1` checks Java-to-Python communication in the selected mode: computed finance results in `live`, or the three labelled canned states in `mock`. The `docker-e2e` CI job starts Compose in `live`, waits for readiness and runs `scripts/regression_diagnosis.py` to check the stored-incident workflow and result invalidation. These checks preserve the existing connected pages and landing-page link.
+
+The expanded regression script also creates an evidence-only incident to exercise the general diagnosis engine. It checks statistical observation use, hypothesis scores/verdicts, heuristic confidence, evidence references, Redis round-tripping and revision invalidation, plus an insufficient-data case with only one source. See [TEST_RESULTS_EN.md](TEST_RESULTS_EN.md) for the tested snapshot and commands.
 
 The statistics and diagnosis owners can continue evolving their typed entry points. The AI owner can replace the LLM stub once the provider and model approach are agreed. The older team plans retain their role assignments; this document and the root README describe current integration behavior.
