@@ -6,14 +6,11 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
-=======
 """Statistics entry point with shared contracts; CSV preparation is work in progress."""
 import pandas as pd
->>>>>>> 472bc7f82152d245cd3663c78aa7d3fc9d86e6c2
 import numpy as np
 import pandas as pd
 
-logger = logging.getLogger(__name__)
 
 
 NUMERIC_PARSE_RATIO = 0.95  
