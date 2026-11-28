@@ -314,6 +314,11 @@ svg {
     font-size: 10px
 }
 
+.topbar-links {
+    display: flex;
+    gap: 12px
+}
+
 .demo-dot {
     background: #88a778;
     width: 6px;

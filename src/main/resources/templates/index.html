@@ -1,12 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
 
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Signal & Sense — Research workspace</title>
-    <link rel="stylesheet" href="../static/css/template.css" th:href="@{/css/template.css}">
-</head>
+<header th:replace="~{fragments/header :: header}"></header>
 
 <body>
     <svg class="icon-library" aria-hidden="true">
@@ -66,11 +61,7 @@
         </div>
     </aside>
     <div class="shell">
-        <header class="topbar">
-            <div>Workspace <span>/</span> <strong id="breadcrumb">Overview</strong></div>
-            <div class="topbar-right"><b class="demo-dot"></b> Demo workspace <i></i><button id="help"
-                    aria-label="About this prototype">?</button><span class="avatar small">AL</span></div>
-        </header>
+        <header th:replace="~{fragments/header :: header}"></header>
         <main>
             <section class="page-heading">
                 <div class="eyebrow">THE BIGGER PICTURE</div>
@@ -220,8 +211,7 @@
                 </div>
                 <div id="watchlist-cards" class="investigation-cards"></div>
             </section>
-            <footer><span><b>✳</b> Signal & Sense <i>/</i> Less noise. More understanding.</span><span>Synthetic demo
-                    data · *Known records only · Research prototype</span></footer>
+            <footer th:replace="~{fragments/footer :: footer}"></footer>
         </main>
     </div>
     <dialog id="dialog" aria-labelledby="dialog-title"><button class="close-dialog" aria-label="Close dialog">×</button>
