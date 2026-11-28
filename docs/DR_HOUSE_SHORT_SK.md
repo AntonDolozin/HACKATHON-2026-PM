@@ -1,0 +1,47 @@
+# Dr. House – stručný plán pre 7 ľudí
+
+## Cieľ a základ
+
+Odhaľovať skrytú príčinu problému z viacerých zdrojov, porovnávať hypotézy a ukázať dôkazy. Pri nedostatku údajov priznať neistotu. Navrhovaná doména: **IT Ops**.
+
+Hotová kostra: **Java 21 / Spring Boot 3.2.4 + Thymeleaf + Redis + samostatný Python servis**. Java beží na 8080, Python na 8001, Redis na 6379. Analytika a ukladanie ešte nie sú implementované; analytické API vracia 501. Stav vychádza z kontroly kódu, nie zo spustenia.
+
+## Rozdelenie úloh
+
+Cesty sú relatívne ku koreňu repozitára. Java balíky sú v `src/main/java/com/hackathon/app/`.
+
+| # | Meno | Rola | Úlohy a súbory |
+| --- | --- | --- | --- |
+| 1 | doplniť | Integrácia | Spustenie, spoločný kontrakt, gateway a timeouty: `compose.yaml`, `application.properties`, `analytics/`, `config/` |
+| 2 | doplniť | Java + Redis | Incidenty, dôkazy, API a ukladanie: `domain/`, `repository/`, `service/`, `server/webservice/` |
+| 3 | doplniť | Python štatistika | Anomálie, kvalita dát a pozorovania: `services/python-analytics/scripts/statistics.py` |
+| 4 | doplniť | Python diagnostika / AI | Hypotézy, dôkazy za/proti a neistota: `scripts/prediction.py` a `analytics_service/service.py` v Python projekte |
+| 5 | doplniť | Dáta | Verejná vzorka, prevod formátov, prípady a oddelené odpovede; nové `data/samples/` a `data/expected/` |
+| 6 | doplniť | Frontend | Výber incidentu, štatistika a výsledky: `templates/`, `static/`, `PageController.java` |
+| 7 | doplniť | QA + prezentácia | Java/Python testy, živá integrácia, presnosť, demo a pitch |
+
+## Použitie existujúcej kostry
+
+| Stránka | Obsah | Existujúca komunikácia Java → Python |
+| --- | --- | --- |
+| `/` | Výber incidentu a vstup údajov | Doplniť Java API incidentov a Redis |
+| `/statistics` | Anomálie, kvalita dát, časová os | `POST /api/statistics` → `/v1/statistics` |
+| `/predictions` | Diagnostika a porovnanie hypotéz | `POST /api/predictions` → `/v1/predictions` |
+
+Zachováme obal `{"data": {...}}`. Java načíta dôkazy z Redis a pošle ich Pythonu. Výsledok má obsahovať príčinu alebo `insufficient_data`, alternatívy a ID dôkazov. Toto správanie treba implementovať.
+
+## Postup
+
+1. Rozdeliť roly, potvrdiť doménu a dohodnúť JSON kontrakt.
+2. Pripraviť dáta a ukážkové odpovede; frontend a Python vyvíjať súbežne.
+3. Implementovať Redis, oba skripty a ich zapojenie v `ScriptService.run`.
+4. Spojiť celý tok a otestovať šum, chýbajúce údaje aj správnu prvú hypotézu.
+5. Posledných 20 % času venovať opravám a prezentácii.
+
+**Dáta:** kandidát [OpenRCA](https://github.com/microsoft/OpenRCA); overiť podmienky a vybrať malú vzorku. Syntetické prípady označiť a ich použitie pri hodnotení potvrdiť s mentormi. Správne odpovede neposielať analyzátoru.
+
+**Pozor pri integrácii:** Java čaká na Python 5 sekúnd, Python prijíma najviac 1 MiB a `.env` sa automaticky nenačítava. Health endpointy nepotvrdzujú funkčnú analýzu ani Redis.
+
+**Hotovo:** celý tok funguje, výsledok má dôkazy a alternatívy, neistota je viditeľná, testy majú zaznamenané výsledky a demo sa dá zopakovať. Priority hodnotenia: príčina 35 %, hypotézy 25 %, vysvetlenie 20 %, prototyp 20 %.
+
+Podrobnosti: [úplný plán](DR_HOUSE_FULL_SK.md).
