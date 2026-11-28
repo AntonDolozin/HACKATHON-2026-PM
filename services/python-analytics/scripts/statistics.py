@@ -702,5 +702,40 @@ def calculate_correlation(
     return observations
 
 
+def calculate_descriptive_statistics(data: AnalysisData) -> list[Observation]:
+    """Summarize each numeric metric as an evidence-backed observation.
+
+    Metrics with fewer than two readings are omitted because they do not have
+    enough data for a useful spread summary.
+    """
+    frame, _ = _metric_frame(data)
+    observations: list[Observation] = []
+    for label in sorted(frame.columns):
+        values = frame[label].dropna().astype(float)
+        if len(values) < 2:
+            continue
+
+        mean = float(values.mean())
+        median = float(values.median())
+        standard_deviation = float(values.std(ddof=0))
+        minimum = float(values.min())
+        maximum = float(values.max())
+        evidence_ids = list(values.index)
+        observations.append(
+            Observation(
+                id=f"S{len(observations) + 1}",
+                description=(
+                    f"{label} across {len(values)} records: mean={mean:.3f}, "
+                    f"median={median:.3f}, population standard deviation="
+                    f"{standard_deviation:.3f}, min={minimum:.3f}, max={maximum:.3f}."
+                ),
+                metric=label,
+                value=round(mean, 3),
+                evidence_ids=evidence_ids,
+            )
+        )
+    return observations
+
+
 def run(data: AnalysisData) -> StatisticsResult:
     raise NotImplementedError("Statistics calculation is not implemented.")
