@@ -4,10 +4,18 @@ import numpy as np
 
 
 
-def read_dataset(path):
+def read_dataset(path: str) -> dict:
     data = pd.read_csv(path)
-    
+    data = data.dropna(how = all)
+
+
+
+    return data.to_dict()
+
+
+
 
 def run(data: dict) -> dict:
+    
     raise NotImplementedError("Statistics calculation is not implemented.")
 

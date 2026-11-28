@@ -1,64 +1,67 @@
 # Dr. House – Responsibilities for Seven People
 
-Choose one role each and fill in your name. Each person owns the tasks and deliverable listed below.
+Responsibilities are assigned below. Some people contribute to multiple areas. Each assigned person owns their tasks and deliverables.
 
-## 1. Integration Lead
+## 1. Vlad – Integration Lead
 
-**Name:** ____________________
+**Assigned to:** Vlad
 
 - Run Java, Python, and Redis; maintain configuration and setup instructions.
 - Agree the shared API contract and merge completed components.
 - **Files:** `compose.yaml`, `README.md`, `application.properties`, Java `analytics/` and `config/`.
 - **Deliverable:** the complete application runs according to the README.
 
-## 2. Java Backend and Redis Developer
+## 2. Maksim, Yehor – Java Backend and Redis Developer
 
-**Name:** ____________________
+**Assigned to:** Maksim, Yehor
 
 - Implement incident/evidence API, validation, Redis reads/writes, and analysis orchestration.
 - Mark saved analysis as outdated when evidence changes.
 - **Files:** Java `domain/`, `repository/`, `service/`, `server/webservice/`.
 - **Deliverable:** incidents persist and the Java API calls Python with the correct evidence.
 
-## 3. Python Statistics Developer
+## 3. Anton – Python Statistics Developer
 
-**Name:** ____________________
+**Assigned to:** Anton
 
 - Calculate anomalies, missing data, duplicates, and timeline observations.
 - Preserve evidence IDs and provide observations to member 4.
 - **File:** `services/python-analytics/scripts/statistics.py`.
 - **Deliverable:** working statistics output used by diagnosis and the interface.
 
-## 4. Python Diagnosis / AI Developer
+## 4. Yehor, Anton – Python Diagnosis / AI Developer
 
-**Name:** ____________________
+**Assigned to:** Yehor (diagnosis), Anton (AI)
+
+- **Yehor:** diagnosis logic, hypothesis comparison, and evidence assessment.
+- **Anton:** AI integration, structured model output, and model error handling.
 
 - Compare hypotheses using supporting/contradicting evidence; report missing information.
 - Implement diagnosis and connect both fixed operations in `ScriptService.run`.
 - **Files:** `scripts/prediction.py`, `analytics_service/service.py` in the Python project.
 - **Deliverable:** diagnosis with evidence IDs, alternatives, or `insufficient_data`.
 
-## 5. Data and Scenarios Owner
+## 5. Anton, Ester – Data and Scenarios Owner
 
-**Name:** ____________________
+**Assigned to:** Anton, Ester
 
 - Select public data, check usage terms, and normalize incident samples.
 - Prepare hidden-cause, obvious-cause, and insufficient-data cases. Keep expected answers outside analyzer inputs.
 - **New locations:** `data/samples/`, `data/expected/`, `data/README.md`.
 - **Deliverable:** loadable samples for developers and separate expected answers for QA.
 
-## 6. Frontend Developer
+## 6. Michaela – Frontend Developer
 
-**Name:** ____________________
+**Assigned to:** Michaela
 
 - Build incident input, statistics, and diagnosis pages with loading/error states.
 - Display hypotheses, evidence, sources, and uncertainty; call the Java API.
 - **Files:** `templates/`, `static/`, `PageController.java`.
 - **Deliverable:** a user can complete the workflow without developer help.
 
-## 7. QA and Presentation Owner
+## 7. Michaela, Olexi – QA and Presentation Owner
 
-**Name:** ____________________
+**Assigned to:** Michaela, Olexi
 
 - Test features continuously, Redis persistence, Java/Python integration, noise, and missing evidence.
 - Record actual accuracy, prepare the pitch, demo script, and backup recording.

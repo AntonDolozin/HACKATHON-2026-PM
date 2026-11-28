@@ -38,19 +38,19 @@ Existujúce URL zachováme. Texty rozhrania preložíme do slovenčiny, názov p
 
 ## 4. Úlohy pre 7 ľudí
 
-Každý si vyberie jednu rolu a doplní meno. Roly 3 a 4 rozdeľujú Python vývoj na samostatné súbory.
+Úlohy sú priradené podľa dohody tímu. Jeden človek môže pôsobiť vo viacerých oblastiach. Yehor zodpovedá za diagnostiku a Anton za AI v rámci roly 4.
 
 | # | Meno | Rola | Hlavná zodpovednosť |
 | --- | --- | --- | --- |
-| 1 | doplniť | Integrácia a prevádzka | Spustenie všetkých procesov, konfigurácia, spoločný kontrakt a integrácia |
-| 2 | doplniť | Java backend a Redis | Incidenty, dôkazy, API a ukladanie |
-| 3 | doplniť | Python – štatistika | Normalizované pozorovania, anomálie a kvalita údajov |
-| 4 | doplniť | Python – diagnostika / AI | Hypotézy, ich hodnotenie a vysvetlenie výsledku |
-| 5 | doplniť | Dáta a scenáre | Verejné dáta, prevod formátov a očakávané výsledky |
-| 6 | doplniť | Frontend a UX | Všetky tri stránky a prepojenie s Java API |
-| 7 | doplniť | QA a prezentácia | Testovanie, meranie výsledkov, demo a pitch |
+| 1 | Vlad | Integrácia a prevádzka | Spustenie všetkých procesov, konfigurácia, spoločný kontrakt a integrácia |
+| 2 | Maksim, Yehor | Java backend a Redis | Incidenty, dôkazy, API a ukladanie |
+| 3 | Anton | Python – štatistika | Normalizované pozorovania, anomálie a kvalita údajov |
+| 4 | Yehor (diagnostika), Anton (AI) | Python – diagnostika / AI | Hypotézy, ich hodnotenie a vysvetlenie výsledku |
+| 5 | Anton, Ester | Dáta a scenáre | Verejné dáta, prevod formátov a očakávané výsledky |
+| 6 | Michaela | Frontend a UX | Všetky tri stránky a prepojenie s Java API |
+| 7 | Michaela, Olexi | QA a prezentácia | Testovanie, meranie výsledkov, demo a pitch |
 
-### Člen 1 – integrácia a prevádzka
+### 1. Vlad – integrácia a prevádzka
 
 **Existujúce súbory:** `compose.yaml`, `pom.xml`, `README.md`, `src/main/resources/application.properties`, `src/main/java/com/hackathon/app/config/AnalyticsConfiguration.java` a balík `analytics/`.
 
@@ -62,7 +62,7 @@ Každý si vyberie jednu rolu a doplní meno. Roly 3 a 4 rozdeľujú Python výv
 
 **Hotovo:** celý tok funguje a ďalší člen ho spustí podľa README.
 
-### Člen 2 – Java backend a Redis
+### 2. Maksim, Yehor – Java backend a Redis
 
 **Existujúce miesta:** `src/main/java/com/hackathon/app/domain/`, `repository/`, `service/`, `server/webservice/AnalyticsController.java` a `AnalyticsExceptionHandler.java`.
 
@@ -77,7 +77,7 @@ Každý si vyberie jednu rolu a doplní meno. Roly 3 a 4 rozdeľujú Python výv
 
 **Hotovo:** incident sa po obnovení stránky načíta z Redis a analýza používa správne dôkazy.
 
-### Člen 3 – Python štatistika
+### 3. Anton – Python štatistika
 
 **Existujúce súbory:** `services/python-analytics/scripts/statistics.py` a testy v `services/python-analytics/tests/`.
 
@@ -89,7 +89,9 @@ Každý si vyberie jednu rolu a doplní meno. Roly 3 a 4 rozdeľujú Python výv
 
 **Hotovo:** štatistika poskytne overiteľné pozorovania použiteľné na stránke aj v diagnostike.
 
-### Člen 4 – Python diagnostika / AI
+### 4. Yehor, Anton – Python diagnostika / AI
+
+**Rozdelenie:** Yehor – diagnostická logika, porovnanie hypotéz a dôkazy. Anton – AI integrácia, štruktúrované odpovede a ošetrenie chýb modelu.
 
 **Existujúce súbory:** `services/python-analytics/scripts/prediction.py`, `analytics_service/service.py` a podľa potreby `analytics_service/api.py` v rovnakom Python projekte.
 
@@ -103,7 +105,7 @@ Každý si vyberie jednu rolu a doplní meno. Roly 3 a 4 rozdeľujú Python výv
 
 **Hotovo:** `/v1/predictions` vracia výsledok s dôkazmi namiesto 501. Zapojenie štatistiky koordinuje s členom 3.
 
-### Člen 5 – dáta a scenáre
+### 5. Anton, Ester – dáta a scenáre
 
 **Navrhované nové priečinky:** `data/samples/`, `data/expected/` a `data/README.md`.
 
@@ -116,7 +118,7 @@ Každý si vyberie jednu rolu a doplní meno. Roly 3 a 4 rozdeľujú Python výv
 
 **Hotovo:** tím má načítateľné incidenty a QA má samostatné očakávané výsledky.
 
-### Člen 6 – frontend a UX
+### 6. Michaela – frontend a UX
 
 **Existujúce súbory:** `src/main/resources/templates/index.html`, `placeholder.html`, `fragments/header.html`, `fragments/footer.html`, `static/css/app.css` a `src/main/java/com/hackathon/app/server/controller/PageController.java`.
 
@@ -131,7 +133,7 @@ Každý si vyberie jednu rolu a doplní meno. Roly 3 a 4 rozdeľujú Python výv
 
 **Hotovo:** používateľ prejde od výberu incidentu k vysvetlenému výsledku bez pomoci vývojára.
 
-### Člen 7 – QA a prezentácia
+### 7. Michaela, Olexi – QA a prezentácia
 
 **Existujúce súbory:** `src/test/java/com/hackathon/app/ApplicationSkeletonTest.java` a `services/python-analytics/tests/test_api.py`.
 
