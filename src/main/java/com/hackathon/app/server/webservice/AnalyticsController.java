@@ -1,6 +1,7 @@
 package com.hackathon.app.server.webservice;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import com.hackathon.app.analytics.model.StatisticsResult;
+import com.hackathon.app.analytics.model.DiagnosisResult;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -18,12 +19,12 @@ public class AnalyticsController {
     }
 
     @PostMapping("/statistics")
-    public JsonNode statistics(@RequestBody AnalysisRequest request) {
+    public StatisticsResult statistics(@RequestBody AnalysisRequest request) {
         return analytics.statistics(request);
     }
 
     @PostMapping("/predictions")
-    public JsonNode predict(@RequestBody AnalysisRequest request) {
+    public DiagnosisResult predict(@RequestBody AnalysisRequest request) {
         return analytics.predict(request);
     }
 }

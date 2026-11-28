@@ -2,7 +2,7 @@ services:
   redis:
     image: redis:7-alpine
     ports:
-      - "127.0.0.1:6379:6379"
+      - "127.0.0.1:${REDIS_PORT:-6379}:6379"
     command: ["redis-server", "--appendonly", "yes"]
     volumes:
       - redis-data:/data
@@ -11,5 +11,37 @@ services:
       interval: 5s
       timeout: 3s
       retries: 5
+
+  python-analytics:
+    build: ./services/python-analytics
+    environment:
+      ANALYTICS_HOST: 0.0.0.0
+      ANALYTICS_PORT: "8001"
+      ANALYTICS_MAX_BODY_BYTES: ${ANALYTICS_MAX_BODY_BYTES:-1048576}
+      ANALYTICS_LOG_LEVEL: ${ANALYTICS_LOG_LEVEL:-INFO}
+    ports:
+      - "127.0.0.1:${ANALYTICS_PORT:-8001}:8001"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health', timeout=2).close()"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
+
+  app:
+    build: .
+    ports:
+      - "127.0.0.1:${APP_PORT:-8080}:8080"
+    environment:
+      APP_PORT: "8080"
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      ANALYTICS_BASE_URL: http://python-analytics:8001
+    depends_on:
+      redis:
+        condition: service_healthy
+      python-analytics:
+        condition: service_healthy
+
 volumes:
   redis-data:

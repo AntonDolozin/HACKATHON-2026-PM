@@ -1,55 +1,50 @@
 # Hackathon App
 
-Technológie aplikácie: Java 21, Maven, Spring Boot 3.2.4 a Thymeleaf. Databáza je **Redis**. Python beží v samostatnom procese. Verzia Spring Boot bola zachovaná z pôvodného projektu.
-
-Pripravená je iba infraštruktúra: stránky, smerovanie požiadaviek, HTTP klient služby Python, nastavenia Redis a body na ďalšie rozšírenie. Aplikačná logika, štatistické výpočty, predikčný model, spúšťanie skriptov a operácie ukladania údajov **zatiaľ nie sú implementované**. Herná logika, bot, komentáre, hodnotenia, používatelia, pôvodné testy ani herné zdroje neboli prenesené. PostgreSQL, JPA a pôvodné prihlasovacie údaje boli z kostry odstránené. Pôvodný archív zostal nezmenený.
+Základ aplikácie Dr. House: Java 21, Spring Boot 3.2.4, Thymeleaf, Redis a samostatná analytická služba Python. Pripravené sú typované kontrakty, validácia, konfigurácia a spoločné spustenie služieb. Výpočty, predikčný model, načítanie incidentov z Redis a spúšťanie skriptov **zatiaľ nie sú implementované**. Platné analytické požiadavky stále vracajú `501 NOT_IMPLEMENTED`.
 
 ## Architektúra
 
 ```text
 Prehliadač → Java / Spring Boot :8080
              ├── Thymeleaf: úvodná stránka, štatistika, predikcie
-             ├── Redis :6379 (pripojenie je nastavené, operácie s údajmi zatiaľ chýbajú)
+             ├── Redis :6379 (konfigurácia; operácie s údajmi ešte chýbajú)
              └── AnalyticsGateway → HTTP → Python :8001
+                                            ├── validácia typovaných vstupov a výsledkov
                                             └── ScriptService.run(...) [zástupná implementácia]
                                                   ├── scripts/statistics.py
                                                   └── scripts/prediction.py
 ```
 
-Služba Python zatiaľ nepristupuje k Redis: údaje na budúce výpočty jej odovzdáva aplikácia Java. Priame pripojenie Pythonu k databáze možno pridať po definovaní požiadaviek na údaje.
+Java prijíma údaje a odovzdáva ich Pythonu. Python nemá priamy prístup k Redis. Samotné `incidentId` zatiaľ nespúšťa vyhľadanie incidentu v databáze.
 
-## Štruktúra
+## Spustenie celého projektu cez Docker
 
-```text
-pom.xml                           Aplikácia Java
-compose.yaml                      Lokálny Redis s trvalým zväzkom
-src/main/java/com/hackathon/app/
-  Application.java                Hlavný vstupný bod
-  config/                         Nastavenia HTTP klienta
-  server/controller/              Stránky Thymeleaf
-  server/webservice/              API a spracovanie chýb služby Python
-  analytics/                      Kontrakt a HTTP adaptér služby Python
-  domain/                         Priestor pre budúce doménové entity
-  repository/                     Priestor na prácu s Redis
-  service/                        Priestor pre aplikačné scenáre
-src/main/resources/
-  application.properties          Porty, Redis, adresa Pythonu a časové limity
-  templates/                      Základ používateľského rozhrania a spoločné fragmenty
-  static/css/                     Základné štýly
-services/python-analytics/
-  analytics_service/api.py         HTTP smerovanie
-  analytics_service/service.py     Rozhranie budúceho spúšťania skriptov
-  scripts/                        Zástupné implementácie štatistiky a modelu
-  tests/                          Testy smerovania a kontraktu
+Potrebujete Docker s podporou Compose. Z koreňového adresára projektu:
+
+```powershell
+Copy-Item .env.example .env
+docker compose up --build
 ```
 
-Hlavný Java balík je `com.hackathon.app`, Maven súradnice sú `com.hackathon:hackathon-app`. Prázdne vrstvy sú označené súbormi `package-info.java`.
+Kopírovanie `.env` je voliteľné; predvolené hodnoty fungujú aj bez neho. Existujúci `.env` zachovajte a upravte iba potrebné hodnoty. Compose spustí Redis, Python a Java aplikáciu. Java čaká na úspešnú kontrolu dostupnosti Redis a Pythonu. Prvé zostavenie obrazov vyžaduje internet na stiahnutie základných obrazov a závislostí.
 
-## Spustenie
+- Aplikácia: <http://localhost:8080>
+- Kontrola Java procesu: <http://localhost:8080/api/health>
+- Kontrola Python procesu: <http://localhost:8001/health>
 
-Potrebné sú JDK 21, Maven 3.6.3+ a Python 3.10+. Docker slúži iba na pohodlné spustenie lokálneho Redis. Služba Python zatiaľ nevyžaduje žiadne externé balíky.
+Zastavenie služieb pri spustení na pozadí:
 
-Z koreňového adresára projektu:
+```powershell
+docker compose down
+```
+
+Údaje Redis zostávajú vo zväzku `redis-data`. Hostiteľské porty sa dajú meniť v koreňovom `.env`; porty vo vnútri kontajnerov zostávajú 8080, 8001 a 6379. Java sa v kontajneri pripája cez názvy služieb `python-analytics` a `redis`.
+
+## Lokálny vývoj
+
+Potrebujete JDK 21, Maven 3.6.3+, Python 3.10+ a uv. Kontajner Pythonu používa uv 0.13.9 a Python 3.13. Python závislosti sú uvedené v `pyproject.toml` a ich konkrétne verzie sú uložené v `uv.lock`.
+
+Z koreňa projektu spustite iba Redis:
 
 ```powershell
 docker compose up -d redis
@@ -59,81 +54,103 @@ V samostatnom termináli z koreňového adresára projektu:
 
 ```powershell
 cd services/python-analytics
-python -m analytics_service
+uv sync --locked
+uv run --locked python -m analytics_service
 ```
 
-V ďalšom termináli z koreňového adresára projektu:
+V ďalšom termináli z koreňa projektu:
 
 ```powershell
 mvn spring-boot:run
 ```
 
-Otvorte <http://localhost:8080>. Kontroly dostupnosti: `GET http://localhost:8080/api/health` a `GET http://127.0.0.1:8001/health`.
+Použite buď celý Docker stack, alebo lokálne Java/Python procesy s Redis; pri súbežnom spustení na rovnakých portoch vznikne konflikt. Vstavaný WSGI server Pythonu slúži na lokálny vývoj a prototyp.
 
-Kontroly dostupnosti potvrdzujú beh procesov, nie pripojenie k Redis ani pripravenosť modelu. Základ aplikácie Java sa spustí aj bez bežiaceho Redis alebo Pythonu: pripojenia budú potrebné pri budúcich operáciách. Vstavaný WSGI server Pythonu je určený na lokálny vývoj.
+## Štruktúra
 
-## Nastavenia
+```text
+compose.yaml                      Spoločné spustenie Java, Python a Redis
+Dockerfile                        Viacfázové zostavenie aplikácie Java
+.env.example                      Príklad premenných pre Compose
+contracts/
+  README.md                       Pravidlá spoločného kontraktu
+  examples/                       Vstup a ukážkové výsledky pre oba jazyky
+  schemas/                        Exportované JSON Schema
+src/main/java/com/hackathon/app/
+  analytics/model/                Java záznamy pre evidence, vstup a výsledky
+  analytics/                      Typovaný HTTP klient služby Python
+  config/                         Konfigurácia HTTP klienta
+  server/controller/              Stránky Thymeleaf
+  server/webservice/              API a spracovanie chýb
+  domain/, repository/, service/  Miesto pre budúcu aplikačnú logiku a Redis
+src/main/resources/               Nastavenia, šablóny a štýly
+services/python-analytics/
+  analytics_service/models/       Pydantic modely vstupu a výsledkov
+  analytics_service/settings.py   Jednotné nastavenia služby
+  analytics_service/api.py        HTTP vrstva a validácia
+  analytics_service/service.py    Rozhranie budúceho spúšťania výpočtov
+  scripts/                        Typované zástupné implementácie
+  tools/export_schemas.py         Export JSON Schema z modelov
+  tests/                          Testy API, kontraktov a nastavení
+  pyproject.toml, uv.lock          Závislosti a uzamknuté verzie
+```
 
-Procesy čítajú premenné prostredia priamo; súbor `.env` sa automaticky nenačítava.
+Hlavný balík je `com.hackathon.app`, Maven súradnice sú `com.hackathon:hackathon-app`.
+
+## Konfigurácia
+
+Koreňový `.env` číta Docker Compose. Služba Python pri lokálnom spustení číta vlastný `.env` z aktuálneho pracovného adresára `services/python-analytics`; príklad je v rovnakom adresári. Skutočné premenné prostredia majú prednosť. Java pri lokálnom spustení číta premenné prostredia priamo a `.env` automaticky nenačítava.
 
 | Premenná | Predvolená hodnota | Účel |
 | --- | --- | --- |
-| `APP_PORT` | `8080` | Port aplikácie Java |
-| `ANALYTICS_BASE_URL` | `http://127.0.0.1:8001` | Adresa služby Python pre aplikáciu Java |
-| `ANALYTICS_HOST` | `127.0.0.1` | Adresa, na ktorej služba Python prijíma spojenia |
-| `ANALYTICS_PORT` | `8001` | Port služby Python |
-| `REDIS_HOST` | `127.0.0.1` | Adresa Redis |
-| `REDIS_PORT` | `6379` | Port Redis |
-| `REDIS_DATABASE` | `0` | Číslo databázy |
-| `REDIS_USERNAME` | prázdne | Používateľské meno Redis, ak sa vyžaduje |
-| `REDIS_PASSWORD` | prázdne | Heslo Redis, ak sa vyžaduje |
+| `APP_PORT` | `8080` | Hostiteľský port v Compose alebo port lokálnej Java aplikácie |
+| `ANALYTICS_BASE_URL` | `http://127.0.0.1:8001` | Adresa Pythonu pre lokálnu Java aplikáciu |
+| `ANALYTICS_HOST` | `127.0.0.1` | Lokálna adresa Pythonu; v kontajneri `0.0.0.0` |
+| `ANALYTICS_PORT` | `8001` | Hostiteľský port v Compose alebo port lokálneho Pythonu |
+| `ANALYTICS_MAX_BODY_BYTES` | `1048576` | Maximálna veľkosť HTTP požiadavky na Python v bajtoch |
+| `ANALYTICS_LOG_LEVEL` | `INFO` | Úroveň logovania služby Python |
+| `REDIS_HOST` | `127.0.0.1` | Adresa Redis pre lokálnu Java aplikáciu |
+| `REDIS_PORT` | `6379` | Hostiteľský port v Compose alebo port Redis pre lokálnu Java aplikáciu |
+| `REDIS_DATABASE` | `0` | Číslo databázy Redis pri lokálnom spustení |
+| `REDIS_USERNAME`, `REDIS_PASSWORD` | prázdne | Voliteľné prihlasovacie údaje lokálnej Java aplikácie |
 
-Redis v `compose.yaml` je sprístupnený iba cez adresu loopback a ukladá údaje do zväzku `redis-data`. Spring Boot vytvára `StringRedisTemplate`; vlastné repozitáre zatiaľ nie sú implementované a ich automatické vyhľadávanie je vypnuté. Schémy kľúčov, TTL a formát hodnôt sa určia pri implementácii doménovej logiky.
+Dodané Compose prostredie používa lokálny Redis bez autentifikácie a porty publikuje iba na loopback adrese. Premenné pre databázu a prihlasovacie údaje sa do kontajnera Java týmto Compose súborom neprenášajú. Automatické vyhľadávanie Redis repozitárov zostáva vypnuté; operácie s údajmi doplní aplikačná vrstva.
 
-## Kontrakt analytiky
+Nastavenia Pythonu sa kontrolujú pri spustení. Port musí byť 1–65535 a limit požiadavky kladný. Povolené úrovne logovania sú `DEBUG`, `INFO`, `WARNING`, `ERROR` a `CRITICAL`.
 
-| Java API | Python API | Aktuálny výsledok |
+## API a spoločné kontrakty
+
+| Java API | Python API | Aktuálny výsledok pre platný vstup |
 | --- | --- | --- |
 | `POST /api/statistics` | `POST /v1/statistics` | `501 NOT_IMPLEMENTED` |
 | `POST /api/predictions` | `POST /v1/predictions` | `501 NOT_IMPLEMENTED` |
 
-Dočasný formát JSON požiadavky je rovnaký pre obe operácie:
+Obálka zostáva `{"data": {...}}`; prázdny objekt `{"data":{}}` je zatiaľ platný. Polia `incidentId`, `symptoms` a `evidence` sú definované v [kontraktoch](contracts/README.md). Neznáme polia a neplatné hodnoty sa odmietajú. Príklady odpovedí sú syntetické testovacie údaje; server ich nevracia ako vypočítané výsledky.
 
-```json
-{"data": {}}
-```
-
-Pole `data` je povinné a musí byť objektom. Konkrétne polia ani formát úspešného výsledku zatiaľ nie sú definované. Java vracia `503 ANALYTICS_UNAVAILABLE`, ak služba Python nie je dostupná, a `502 ANALYTICS_ERROR` pri inej chybovej odpovedi služby Python. Časový limit pripojenia je 2 sekundy a časový limit odpovede 5 sekúnd.
-
-Overenie zástupnej implementácie v PowerShelli:
+Overenie z koreňového adresára projektu:
 
 ```powershell
-Invoke-WebRequest -Method Post -Uri http://localhost:8080/api/statistics -ContentType application/json -Body '{"data":{}}'
+Invoke-WebRequest -Method Post -Uri http://localhost:8080/api/statistics -ContentType application/json -InFile contracts/examples/analysis-request.json
 ```
 
-Očakávaná odpoveď je HTTP 501; PowerShell ju môže zobraziť ako chybu požiadavky. Ide o zámerné správanie zástupnej implementácie. Skripty sa zatiaľ neimportujú ani nespúšťajú. API neobsahuje parametre na odovzdanie ľubovoľného názvu skriptu alebo príkazu.
+HTTP 501 je očakávaná odpoveď zástupnej implementácie. PowerShell ju môže zobraziť ako chybu. Neplatný vstup vracia 400. Java vracia 503 pri nedostupnom Pythone a 502 pri inej chybovej odpovedi služby Python; časové limity pripojenia a odpovede zostávajú 2 a 5 sekúnd.
 
-## Overenie
+Kontroly `/api/health` a `/health` potvrdzujú iba beh procesov, nie pripravenosť modelu alebo skutočné čítanie a zápis v Redis. Python API ani `ScriptService` nepovoľujú výber ľubovoľného skriptu alebo príkazu.
 
-Z koreňového adresára projektu:
+## Overenie a aktualizácia závislostí
+
+Z koreňa projektu:
 
 ```powershell
 mvn test
 ```
 
-Z adresára `services/python-analytics`:
+Z `services/python-analytics`:
 
 ```powershell
-python -m unittest discover -s tests -v
+uv run --locked python -m unittest discover -s tests -v
 ```
 
-Java testy overujú spustenie kontextu s konfiguráciou Redis, stránky, odovzdanie požiadavky HTTP klientom a spracovanie nedostupnosti Pythonu; externá HTTP služba je v nich nahradená testovacou náhradou. Python testy overujú HTTP kontrakt a zástupné implementácie. Skutočné čítanie a zápis do Redis ani kvalita modelu sa neoverujú: táto funkcionalita zatiaľ nie je implementovaná.
+Testy oboch jazykov používajú tie isté JSON príklady. Overujú validáciu, typované odpovede, nedostupnosť Pythonu, zachovanie HTTP 501 a nastavenia. Funkčné výpočty a perzistencia sa zatiaľ neoverujú, pretože ešte nie sú implementované.
 
-## Ďalšie kroky implementácie
-
-1. Definovať doménový model a polia požiadaviek a odpovedí.
-2. Určiť kľúče a dátové štruktúry Redis a pridať repozitáre.
-3. Implementovať štatistické výpočty v `scripts/statistics.py`.
-4. Pripojiť model v `scripts/prediction.py`.
-5. Nahradiť zástupnú implementáciu `ScriptService.run` pevným výberom skriptu, časovým limitom vykonávania a spracovaním chýb.
-6. Prepojiť zadávanie údajov a zobrazovanie výsledkov s pripravenými stránkami.
+Po úprave závislostí v `pyproject.toml` spustite `uv lock` a `uv sync --locked` v adresári služby Python a odovzdajte aktualizovaný `uv.lock`. Docker používa uzamknuté verzie. Po zmene modelov postupujte podľa `contracts/README.md` a znovu exportujte schémy.

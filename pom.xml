@@ -38,6 +38,10 @@
         </dependency>
     </dependencies>
     <build>
+        <testResources>
+            <testResource><directory>src/test/resources</directory></testResource>
+            <testResource><directory>contracts/examples</directory><targetPath>contracts</targetPath></testResource>
+        </testResources>
         <plugins>
             <plugin>
                 <groupId>org.springframework.boot</groupId>
