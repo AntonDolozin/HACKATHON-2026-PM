@@ -740,5 +740,6 @@ def calculate_descriptive_statistics(data: AnalysisData) -> list[Observation]:
 def run(data: AnalysisData) -> StatisticsResult:
     from .observations import run as describe
     result = describe(data)
+    result.observations.extend(calculate_descriptive_statistics(data))
     result.observations.extend(calculate_correlation(data))
     return result
