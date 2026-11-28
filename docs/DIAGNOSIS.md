@@ -118,17 +118,25 @@ as a test substitute; no LLM/provider is called by the current code.
 ## Java integration (Maksim / Vlad)
 
 `IncidentService` loads an incident with only `{"data":{"incidentId":"..."}}`,
-sends the stored symptoms and evidence through `AnalyticsGateway`, validates the
-result with `AnalysisResultValidator`, then stores it per revision
-(`analysis:{id}:{revision}:diagnosis`). Adding evidence increments `revision`,
-so earlier results are no longer returned by `GET /api/incidents/{id}/analysis`.
+sends the stored title, initial hypothesis, symptoms, evidence and sources
+through `AnalyticsGateway`, validates the result with
+`AnalysisResultValidator`, then stores it per revision
+(`analysis:{id}:{revision}:diagnosis`). Adding evidence or a source increments
+`revision`, so earlier results are no longer returned by
+`GET /api/incidents/{id}/analysis`.
+
+A stored-incident request may also carry `mockCase` (`hidden_cause`,
+`initial_confirmed`, `insufficient_data`). Java forwards the stored incident with
+that case to Python; the labelled demo result is returned but is not saved, so a
+demo never replaces a calculated result.
 
 `AnalysisResultValidator` rejects an upstream result with
 `502 ANALYTICS_INVALID_RESULT` when it:
 
 - references unknown evidence IDs;
-- reports a completed diagnosis without a matching hypothesis title;
-- reports a root cause for `insufficient_data`;
+- reports a completed diagnosis without a matching hypothesis title or
+  `rootCauseHypothesisId`;
+- names a root cause for `insufficient_data`;
 - repeats hypothesis IDs or lists evidence as both support and contradiction;
 - echoes a different `incidentId`.
 

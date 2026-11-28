@@ -7,7 +7,7 @@
     <link rel="stylesheet" th:href="@{/css/analysis.css}">
     <script defer th:src="@{/js/analysis.js}"></script>
 </head>
-<body>
+<body th:attr="data-page=${activeView}">
 <header class="bar"><a th:href="@{/}" class="brand">signal<span>&amp;</span>sense</a>
     <nav aria-label="Main navigation"><a th:href="@{/}">Overview</a><a th:href="@{/statistics}">Statistics</a><a th:href="@{/predictions}">Diagnosis</a></nav>
     <span id="service-state" class="badge">Checking services…</span>

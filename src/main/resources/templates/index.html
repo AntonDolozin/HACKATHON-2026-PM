@@ -6,7 +6,7 @@
     <title>Signal &amp; Sense — Research workspace</title>
     <link rel="stylesheet" href="../static/css/template.css" th:href="@{/css/template.css}">
 </head>
-<body>
+<body th:attr="data-page=${activeView != null ? activeView : 'overview'}">
     <svg class="icon-library" aria-hidden="true">
         <defs>
             <symbol id="grid" viewBox="0 0 24 24">
@@ -33,7 +33,7 @@
         </defs>
     </svg>
     <aside class="sidebar">
-        <a class="brand" href="/" th:href="@{/}"><span class="brand-mark">s<span>↗</span></span><span>signal<span
+        <a class="brand" href="index.html" th:href="@{/}"><span class="brand-mark">s<span>↗</span></span><span>signal<span
                     class="amp">&</span>sense<small>CONNECTED INTELLIGENCE</small></span></a>
         <div class="workspace"><span class="workspace-avatar">O</span>
             <div>Orbit Capital<small>Research workspace</small></div><span>⌄</span>
@@ -55,7 +55,7 @@
                 <a class="nav-item" href="/predictions" th:href="@{/predictions}" aria-label="Predictions"><svg><use href="#network" /></svg><span>Predictions</span></a>            </nav>
         <div class="sidebar-bottom">
             <div class="research-note"><span>✳</span><strong>See beyond the headline.</strong>
-                <p>Better decisions begin with better questions.</p><button id="method-button">Our methodology
+                <p>Better decisions begin with better questions.</p><button id="sidebar-method">Our methodology
                     <span>↗</span></button>
             </div>
             <div class="user"><span class="avatar">AL</span>
@@ -64,7 +64,11 @@
         </div>
     </aside>
     <div class="shell">
-        <header th:replace="~{fragments/header :: header}"></header>
+        <header class="topbar" th:replace="~{fragments/header :: header}">
+            <div>Workspace <span>/</span> <strong id="breadcrumb">Overview</strong></div>
+            <div class="topbar-right"><b class="demo-dot"></b> Demo workspace <i></i><button id="help"
+                    aria-label="About this prototype">?</button><span class="avatar small">AL</span></div>
+        </header>
         <main>
             <section class="page-heading">
                 <div class="eyebrow">THE BIGGER PICTURE</div>
@@ -214,7 +218,10 @@
                 </div>
                 <div id="watchlist-cards" class="investigation-cards"></div>
             </section>
-            <footer th:replace="~{fragments/footer :: footer}"></footer>
+            <footer th:replace="~{fragments/footer :: footer}">
+                <span><b>✳</b> Signal &amp; Sense <i>/</i> Less noise. More understanding.</span>
+                <span>Synthetic demo data · *Known records only · Research prototype</span>
+            </footer>
         </main>
     </div>
     <dialog id="dialog" aria-labelledby="dialog-title"><button class="close-dialog" aria-label="Close dialog">×</button>
@@ -245,13 +252,13 @@
         function modal(html) { $('#dialog-content').innerHTML = html; $('#dialog').showModal(); }
         function methodology() { modal('<div class="eyebrow">TRANSPARENT BY DESIGN</div><h2 id="dialog-title">How evidence becomes a view</h2><p>This prototype uses invented baskets, metrics and source records, dated November 2026. No live feeds are connected.</p><ol class="method-list"><li><strong>Check the record.</strong> Missing values are excluded. The default reliability threshold removes weak sources.</li><li><strong>Group related evidence.</strong> Records from the same source family are averaged to reduce double counting. Families are assumed independent for this demo.</li><li><strong>Weigh both sides.</strong> Each family contributes its mean reliability. Its supporting share is weighted by record reliability. Support is the sum of these supporting contributions divided by total family weight, rounded to a whole number.</li><li><strong>Check coverage.</strong> Fewer than three families triggers a coverage warning. Support below 60 flags sensitivity; below 50 favors counter-evidence.</li><li><strong>Keep the uncertainty.</strong> Scores are heuristic support, not probabilities or forecasts. Reliability ratings are illustrative inputs. No causal or investment conclusion is established.</li></ol><p class="dialog-note">The evidence quality tile is the rounded mean of the 15 records with known reliability. Sparklines are illustrative trends, not recorded price series.</p>'); }
         $('#search').addEventListener('input', renderCards); $('#sector').addEventListener('change', renderCards); $('#noise-filter').addEventListener('change', update); $('#reliability').addEventListener('input', update);
-        document.addEventListener('click', e => { const c = e.target.closest('[data-case]'); if (c) { selectCase(c.dataset.case); if (!$('#watchlist-view').hidden) navigate('overview'); } const m = e.target.closest('[data-mode]'); if (m) { viewMode = m.dataset.mode; $$('[data-mode]').forEach(b => { b.classList.toggle('selected', b === m); b.setAttribute('aria-pressed', b === m) }); renderGraph(); } const f = e.target.closest('[data-filter]'); if (f) { evidenceFilter = f.dataset.filter; $$('[data-filter]').forEach(b => { b.classList.toggle('selected', b === f); b.setAttribute('aria-pressed', b === f) }); renderEvidence(); } const n = e.target.closest('[data-nav]'); if (n) navigate(n.dataset.nav); });
+        document.addEventListener('click', e => { const c = e.target.closest('[data-case]'); if (c) { selectCase(c.dataset.case); if (!$('#watchlist-view').hidden) navigate('overview'); } const m = e.target.closest('[data-mode]'); if (m && m.dataset.mode === 'api') { window.location.assign('/predictions'); return; } if (m && m.dataset.mode === 'demo') { toast('Synthetic demo mode. Choose Analyze incident for saved data.'); return; } if (m) { viewMode = m.dataset.mode; $$('[data-mode]').forEach(b => { b.classList.toggle('selected', b === m); b.setAttribute('aria-pressed', b === m) }); renderGraph(); } const f = e.target.closest('[data-filter]'); if (f) { evidenceFilter = f.dataset.filter; $$('[data-filter]').forEach(b => { b.classList.toggle('selected', b === f); b.setAttribute('aria-pressed', b === f) }); renderEvidence(); } const n = e.target.closest('[data-nav]'); if (n) navigate(n.dataset.nav); });
         $('#evidence-list').addEventListener('change', e => { if (e.target.matches('[data-record]')) { const key = current.id + e.target.dataset.record; e.target.checked ? excluded.delete(key) : excluded.add(key); update(); } });
         $('#save-case').addEventListener('click', () => { saved.has(current.id) ? saved.delete(current.id) : saved.add(current.id); renderCards(); update(); toast(saved.has(current.id) ? 'Investigation added to your watchlist' : 'Investigation removed from your watchlist'); });
         function navigate(view) { $$('[data-nav]').forEach(b => { b.classList.toggle('active', b.dataset.nav === view); if (b.dataset.nav === view) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }); $('#overview-view').hidden = !['overview', 'investigations'].includes(view); $('#sources-view').hidden = view !== 'sources'; $('#watchlist-view').hidden = view !== 'watchlist'; $('#breadcrumb').textContent = { overview: 'Overview', investigations: 'Investigations', sources: 'Data sources', watchlist: 'Watchlist' }[view]; $('#page-title').textContent = { overview: 'Connect the dots. Find the signal.', investigations: 'Follow a question. Find a better answer.', sources: 'A clearer view starts at the source.', watchlist: 'Keep your next question close.' }[view]; $('#page-subtitle').textContent = { overview: 'Go beyond market noise with evidence you can follow.', investigations: 'Explore three cross-signal research questions.', sources: 'Inspect the coverage behind each connection.', watchlist: 'Your saved investigations, ready for a second look.' }[view]; renderCards(); }
         $('#source-list').innerHTML = [['Company filings', 'Reported sales, hiring and capital expenditure', 'Financial statements'], ['Card-spend panel', 'Consumer and business spending proxies', 'Transaction panels'], ['Transport & utilities', 'Shipping capacity, port queues and energy use', 'Operational data'], ['Footfall panel', 'Store visits across a sample of locations', 'Location data'], ['Credit indicators', 'Borrower stress and delinquency trends', 'Credit data'], ['Social sample', 'Unverified narrative signals; low reliability', 'Sentiment data']].map((s, i) => `<article class="source-row"><span class="sector-icon ${i % 2 ? 'blue' : 'mint'}">${i + 1}</span><div><h3>${s[0]}</h3><p>${s[1]}</p></div><span class="pill ${i === 5 ? 'amber' : 'green'}">${s[2]}</span><span class="subtle">Synthetic</span></article>`).join('');
         $('#new-investigation').addEventListener('click', () => modal('<div class="eyebrow">START WITH A QUESTION</div><h2 id="dialog-title">Choose an investigation</h2><p>Explore a ready-to-run scenario with a complete evidence trail.</p><div class="scenario-options">' + cases.map(c => `<button class="scenario-option" data-start="${c.id}"><span class="sector-icon ${c.color}">${c.icon}</span><span><strong>${c.name}</strong><small>${c.sector} · 6 evidence records</small></span><span>→</span></button>`).join('') + '</div><p class="dialog-note">This local prototype includes three curated scenarios. Live imports are not connected.</p>'));
-        $('#dialog').addEventListener('click', e => { const start = e.target.closest('[data-start]'); if (start) { selectCase(start.dataset.start); navigate('investigations'); $('#dialog').close(); toast('Investigation opened'); } if (e.target === $('#dialog')) $('#dialog').close(); }); $('.close-dialog').onclick = () => $('#dialog').close(); $('#method-button').onclick = methodology; $('#help').onclick = methodology; $('#score-info').onclick = methodology;
+        $('#dialog').addEventListener('click', e => { const start = e.target.closest('[data-start]'); if (start) { selectCase(start.dataset.start); navigate('investigations'); $('#dialog').close(); toast('Investigation opened'); } if (e.target === $('#dialog')) $('#dialog').close(); }); $('.close-dialog').onclick = () => $('#dialog').close(); $('#sidebar-method').onclick = methodology; $('#help').onclick = methodology; $('#score-info').onclick = methodology;
         $('#export').addEventListener('click', () => { const a = analyze(); const text = ['SIGNAL & SENSE | DEMO RESEARCH BRIEF', current.title, 'Synthetic scenario, November 2026 — no live data', '', `Evidence support: ${a.eligible.length ? a.score + '/100' : 'unavailable'} (heuristic, not a probability)`, `${a.eligible.length} included records across ${a.groups} source families`, '', $('#conclusion-title').textContent, $('#conclusion-text').textContent, '', 'ALTERNATIVE', current.alternative, '', 'EVIDENCE TRAIL', ...current.steps.map((s, i) => `${i + 1}. ${s[0]} | ${s[1]} | ${s[3] === null ? 'missing' : s[3] + '% reliability'} | ${a.eligible.includes(s) ? 'included' : 'excluded'}\n${s[4]}`), '', 'METHOD: Missing values excluded; threshold ' + a.threshold + '%. Related records averaged by source family. Family supporting shares are weighted by reliability. Fewer than three families indicates insufficient coverage. Associations do not establish causation.'].join('\n'); const url = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' })); const link = document.createElement('a'); link.href = url; link.download = 'signal-and-sense-' + current.id + '-brief.txt'; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); toast('Research brief exported'); });
         const known = cases.flatMap(c => c.steps).map(s => s[3]).filter(v => v !== null); document.querySelector('.stats article:nth-child(3)>div').innerHTML = Math.round(known.reduce((a, b) => a + b, 0) / known.length) + '<em>%</em> <small>Mean reliability*</small>';
         renderCards(); update();
