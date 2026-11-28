@@ -14,8 +14,11 @@ version 0.1. The evidence-only engine emits the core fields (`status`,
 A completed evidence-only diagnosis also sets `rootCauseHypothesisId` and
 heuristic `confidence`; an insufficient-data result leaves those two fields
 and `rootCause` null. These fields already exist in the Java models and JSON
-Schemas. Requests with `sources` use the separate finance rules in
-`scripts/finance.py`, which do not populate the new scores or confidence.
+Schemas. Requests whose source records carry recognised finance event semantics
+use the separate rules in `scripts/finance.py`; those rules populate status,
+root cause, hypotheses and the evidence chain, but not per-hypothesis scores or
+verdicts. Optional ML can replace only the winning `confidence` when the `ml`
+extra is installed; the default dependency set keeps the rule confidence.
 
 `POST /api/predictions` on Java forwards to `POST /v1/predictions` on Python.
 In `ANALYTICS_MODE=live` both the deterministic diagnosis engine and the
@@ -24,6 +27,20 @@ summaries and a timeline. `ANALYTICS_MODE=mock` is an optional demo mode that
 returns labelled fixtures instead of running the engine. Docker Compose and
 `.env.example` default to `live`; an existing local `.env` can override the
 mode, so check `/api/health/ready` before a demo.
+
+## Domain routing
+
+`prediction.run` does not send every request with `sources` to the finance
+matcher. `is_finance_input` looks for supported finance event semantics
+(`type=account_closed`, `type=card_payment`, `template=payment_declined`,
+`component=payment-gateway`, or `topic=better_rate_elsewhere`). When they are
+present, `scripts.finance.run` answers with its event-matching rules. Otherwise
+the source records are converted to evidence with their original IDs and passed
+to the generic IT-operations engine, and the result adds an explicit
+routing-scope caveat to `uncertainty`. Records whose semantics match neither
+engine still require a domain adapter; they are not silently treated as finance
+data. See [FINANCE_WORKFLOW.md](FINANCE_WORKFLOW.md) for the finance schema and
+its limits.
 
 ## What the engine does
 
@@ -42,7 +59,11 @@ mode, so check `/api/health/ready` before a demo.
    order anchor. A cause hypothesis is only strong when at least one supporting
    observation is recorded at or before that anchor. A cause recorded only after
    the impact is described as correlation, not causation.
-4. **Scores evidence balances.** A hypothesis is `sufficient` only when all of
+4. **Scores evidence balances.** Exact ingest duplicates — the same source,
+   timestamp and observation text — are collapsed to one record before scoring,
+   so a copied row cannot create a support lead or a false contradiction. The
+   same observation from a different source is still independent corroboration.
+   A hypothesis is `sufficient` only when all of
    the following hold:
    - at least 2 supporting evidence items;
    - at least 2 independent sources;
@@ -72,7 +93,7 @@ mode, so check `/api/health/ready` before a demo.
 - Every ID in `supportingEvidenceIds` and `contradictingEvidenceIds` exists in
   the request; `validate_result` rejects the whole result otherwise.
 - The same evidence ID cannot appear as both support and contradiction in one
-  hypothesis.
+  hypothesis; exact duplicates are cited at most once.
 - Hypothesis IDs are unique (`H1…Hn`).
 - A `completed` result always has a `rootCause` equal to one of its hypothesis
   titles. An `insufficient_data` result never has a `rootCause`.
@@ -150,7 +171,7 @@ Rules for the integration:
 `tests/test_prediction.py::AiReviewHookTest` contains a fake reviewer used only
 as a test substitute; the default demo does not call a provider; optional Groq explanations are opt-in with timeout/fallback.
 
-## Java integration (Maksim / Vlad)
+## Java integration (Maksim / Yehor; integration lead: Vlad)
 
 `IncidentService` loads an incident with only `{"data":{"incidentId":"..."}}`,
 sends the stored title, initial hypothesis, symptoms, evidence and sources
@@ -191,10 +212,23 @@ uv run --locked python -m unittest discover -s tests -v
 
 The diagnosis scenarios cover a hidden cause confirmed by multiple sources, a
 correct obvious hypothesis, insufficient evidence, contradictory evidence, noise,
-non-existent evidence IDs, event order, statistical observation linking and the
-optional AI hook. `StatisticalFactTest` pins the statistical contract: a falling
-metric contradicts its failure mode, a correlation alone never completes a
-diagnosis, and a data-quality note becomes a caveat instead of support.
+duplicate records, non-existent evidence IDs, event order, statistical
+observation linking and the optional AI hook. `DuplicateEvidenceTest` pins the
+deduplication rules: an exact copy cannot create a support lead, while the same
+text from a second source still counts as independent corroboration.
+`StatisticalFactTest` pins the statistical contract: a falling metric contradicts
+its failure mode, a correlation alone never completes a diagnosis, and a
+data-quality note becomes a caveat instead of support.
+
+The frozen synthetic benchmark can be checked without starting the stack:
+
+```bash
+uv run --locked --project services/python-analytics python scripts/evaluate_diagnosis.py --check
+```
+
+It currently reports 24/24 exact root-cause matches with full inputs and 8/24
+with symptoms only; see [BENCHMARK_EN.md](BENCHMARK_EN.md). This is synthetic
+regression accuracy, not independent held-out or public-data accuracy.
 
 ## Limitations
 
@@ -205,3 +239,5 @@ diagnosis, and a data-quality note becomes a caveat instead of support.
   confidence.
 - Free-text explanations are deterministic and can only reference evidence that
   was actually supplied.
+- Duplicate detection is exact: the same source, timestamp and observation text.
+  Paraphrased or near-duplicate rows are not merged and may still over-count.

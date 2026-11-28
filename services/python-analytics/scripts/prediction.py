@@ -574,6 +574,26 @@ def _build_drafts(data: AnalysisData, observations: Sequence[Observation]) -> tu
     return drafts, onset, onset_id, assessments, by_id, quality_notes
 
 
+def _evidence_signature(evidence: Evidence) -> tuple[str, str, str]:
+    """Identify records that repeat the same fact from the same source and time."""
+    text = " ".join((evidence.observation or "").lower().split())
+    timestamp = evidence.timestamp.isoformat() if evidence.timestamp else ""
+    return evidence.source, timestamp, text
+
+
+def _unique_evidence_ids(ids: Sequence[str], by_id: Mapping[str, Evidence]) -> list[str]:
+    """Collapse exact ingest duplicates so copied records cannot add weight."""
+    seen: set[tuple[str, str, str]] = set()
+    unique: list[str] = []
+    for evidence_id in sorted(ids, key=lambda item: (by_id[item].timestamp, item)):
+        signature = _evidence_signature(by_id[evidence_id])
+        if signature in seen:
+            continue
+        seen.add(signature)
+        unique.append(evidence_id)
+    return unique
+
+
 def _base_missing(key: str, supporting_evidence: Sequence[Evidence]) -> list[str]:
     """Drop generic requests that the supporting evidence already answers."""
     family = _FAMILY_BY_KEY[key]
@@ -600,6 +620,8 @@ def _base_missing(key: str, supporting_evidence: Sequence[Evidence]) -> list[str
 
 def _finalize(draft: _Draft, onset: datetime | None, by_id: Mapping[str, Evidence]) -> None:
     family = _FAMILY_BY_KEY[draft.key]
+    draft.supporting = _unique_evidence_ids(draft.supporting, by_id)
+    draft.contradicting = _unique_evidence_ids(draft.contradicting, by_id)
     chronological = lambda evidence_id: (by_id[evidence_id].timestamp, evidence_id)
     draft.supporting.sort(key=chronological)
     draft.contradicting.sort(key=chronological)
