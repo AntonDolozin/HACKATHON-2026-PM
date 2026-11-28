@@ -321,5 +321,89 @@ class AiReviewHookTest(unittest.TestCase):
         self.assertIsNone(result.root_cause)
 
 
+class StatisticalFactTest(unittest.TestCase):
+    """Statistical observations must change the recorded fact, not only the wording."""
+
+    def setUp(self):
+        self.data = incident(
+            ["High response time"],
+            [
+                evidence("E1", "metrics", "2026-11-28T11:50:00Z", "cpu was 20 % before the change"),
+                evidence("E2", "application-log", "2026-11-28T11:58:00Z", "cpu reached 140 % after the change"),
+                evidence("E3", "metrics", "2026-11-28T12:05:00Z", "p95 response time rose to 3.2 seconds"),
+            ],
+        )
+
+    def test_completed_diagnosis_reports_verdict_score_and_confidence(self):
+        result = prediction.run(self.data)
+
+        self.assertEqual("completed", result.status)
+        self.assertEqual("H1", result.root_cause_hypothesis_id)
+        self.assertIsNotNone(result.confidence)
+        self.assertGreater(result.confidence, 0.0)
+        winner = result.hypotheses[0]
+        self.assertEqual("confirmed", winner.verdict)
+        self.assertIsNotNone(winner.score)
+        self.assertTrue(winner.rationale)
+        self.assertTrue(result.evidence_chain)
+        self.assertEqual(
+            [step.step for step in result.evidence_chain],
+            list(range(1, len(result.evidence_chain) + 1)),
+        )
+
+    def test_falling_metric_contradicts_its_failure_mode(self):
+        observations = [Observation(id="O1", kind="temporal_order", metric="cpu",
+                                    statement="cpu core decreased from 90.000 to 20.000",
+                                    value=20.0, baseline=90.0, evidence_ids=["E1", "E2"])]
+
+        result = prediction.run(self.data, observations=observations)
+
+        resource = hypothesis(result, "Resource saturation")
+        self.assertEqual("rejected", resource.verdict)
+        self.assertTrue(resource.rejection_reason)
+        self.assertEqual([], resource.supporting_evidence_ids)
+        self.assertIn("E1", resource.contradicting_evidence_ids)
+        self.assertIn("fall", resource.rationale)
+
+    def test_correlation_alone_never_completes_the_diagnosis(self):
+        # One source only, so the evidence alone cannot meet the independence rule.
+        single_source = incident(
+            ["High response time"],
+            [
+                evidence("E1", "metrics", "2026-11-28T11:50:00Z", "cpu was 20 % before the change"),
+                evidence("E2", "metrics", "2026-11-28T11:58:00Z", "cpu reached 140 % after the change"),
+                evidence("E3", "metrics", "2026-11-28T12:05:00Z", "p95 response time rose to 3.2 seconds"),
+            ],
+        )
+        observations = [Observation(
+            id="O1", metric="cpu~latency ms", strength=1.0,
+            description="cpu strongly moves with latency ms across 5 records (Pearson r=+1.00); "
+                        "this is correlation, not causation.",
+            evidence_ids=["E1", "E2", "E3"])]
+
+        result = prediction.run(single_source, observations=observations)
+
+        self.assertEqual("insufficient_data", result.status)
+        self.assertIsNone(result.confidence)
+        self.assertIn("O1", result.explanation)
+        self.assertTrue(any("co-movement" in item for item in result.uncertainty))
+        self.assertTrue(any("O1" in step.statement for step in result.evidence_chain))
+
+    def test_data_quality_observation_is_a_caveat_never_support(self):
+        observations = [Observation(id="Q1", kind="data_quality",
+                                    statement="Missing optional values in cpu and memory metrics",
+                                    evidence_ids=["E1", "E2"])]
+
+        baseline = prediction.run(self.data)
+        result = prediction.run(self.data, observations=observations)
+
+        self.assertEqual(
+            [item.supporting_evidence_ids for item in baseline.hypotheses],
+            [item.supporting_evidence_ids for item in result.hypotheses],
+        )
+        self.assertNotIn("Q1", used_ids(result))
+        self.assertTrue(any("Missing optional values" in item for item in result.uncertainty))
+
+
 if __name__ == "__main__":
     unittest.main()

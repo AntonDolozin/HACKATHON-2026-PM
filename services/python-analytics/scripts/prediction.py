@@ -17,9 +17,27 @@ Integration points
 ``run(data, observations=None, ai_review=None)``
 
 * ``observations`` are the structured observations produced by
-  ``scripts.statistics.run`` (Anton's component). When available they may link
-  additional existing evidence IDs to a hypothesis, but they never make a
-  single-source hypothesis sufficient.
+  ``scripts.statistics.run`` (Anton's component). Each one is reduced to a
+  measurable fact and used at the stage it can honestly support:
+
+  - ``temporal_order``, ``anomaly``, ``lag`` and ``group_difference`` all
+    compare a measured ``value`` against a ``baseline``. The direction comes
+    from those numbers, not from the prose: a rise in a usage metric supports
+    the failure mode that owns it, a fall contradicts it. ``anomaly`` counts as
+    a rise because a reading outside its range is anomalous in either direction.
+  - correlation (``metric`` containing ``~``) is *co-movement only*. It is
+    cited in the rationale, the evidence chain and ``uncertainty``, it lowers
+    the confidence, and it never counts towards the support threshold.
+  - descriptive summaries and ``data_quality`` notes are reference material;
+    they never count as support either.
+
+  Statistics cites the records it actually read, so an observation may point at
+  evidence IDs or at source-record IDs. A hypothesis can only cite evidence, so
+  a record-backed measurement still moves the score, the rationale and the
+  chain, but it cannot make a single-source hypothesis sufficient.
+
+Every observation is a citation, never a probability: the score, verdict and
+confidence below are deterministic heuristics over the supplied evidence.
 * ``ai_review`` is an optional callback owned by Anton's AI integration. It
   receives ``(AnalysisData, tuple_of_hypothesis_keys)`` and may return a
   mapping ``{hypothesis_key: {"supportingEvidenceIds": [...],
@@ -36,13 +54,28 @@ from datetime import datetime
 from typing import Callable, Mapping, Sequence
 
 from analytics_service.models import AnalysisData, DiagnosisResult, Evidence
-from analytics_service.models.results import Hypothesis, Observation
+from analytics_service.models.results import EvidenceStep, Hypothesis, Observation
 
 logger = logging.getLogger(__name__)
 
 MIN_SUPPORTING_EVIDENCE = 2
 MIN_INDEPENDENT_SOURCES = 2
 MIN_EVIDENCE_LEAD = 2
+
+# A hypothesis score is a weighted count of what the evidence shows, never a
+# fitted probability. The weights sum to slightly more than one because the
+# statistical bonus is capped together with the total.
+SCORE_SUPPORT = 0.40
+SCORE_INDEPENDENCE = 0.25
+SCORE_PURITY = 0.20
+SCORE_PRECEDENCE = 0.15
+SCORE_STATISTICAL = 0.05
+MAX_CONFIDENCE = 0.85
+MIN_CONFIDENCE = 0.05
+CORRELATION_PENALTY = 0.10
+CONTESTED_PENALTY = 0.05
+MAX_CHAIN_STEPS = 8
+SNIPPET_CHARS = 200
 
 
 def _terms(*values: str) -> re.Pattern[str]:
@@ -190,21 +223,74 @@ class _Assessment:
 
 
 @dataclass
+class _Statistical:
+    """One statistical observation reduced to the fact it actually states.
+
+    ``ids`` are the records the statistics cited: evidence IDs or source-record
+    IDs. ``evidence`` narrows that to evidence IDs only, because a hypothesis may
+    only cite evidence. Statistics over source records still count through the
+    score, the rationale and the evidence chain.
+    """
+
+    key: str
+    observation: Observation
+    text: str
+    supports: bool
+    causal: bool
+    metric: str | None = None
+    direction: float | None = None
+    evidence: list[str] = field(default_factory=list)
+
+    @property
+    def ids(self) -> list[str]:
+        return list(self.observation.evidence_ids)
+
+    @property
+    def strength(self) -> float:
+        return self.observation.strength if self.observation.strength is not None else 0.0
+
+    def cite(self) -> str:
+        return self.observation.id
+
+
+@dataclass
+class _QualityNote:
+    """A data-quality statement from statistics, with the records it covers."""
+
+    text: str
+    ids: list[str] = field(default_factory=list)
+
+
+@dataclass
 class _Draft:
     key: str
     title: str
     supporting: list[str] = field(default_factory=list)
     contradicting: list[str] = field(default_factory=list)
-    observations: list[str] = field(default_factory=list)
     extra_missing: list[str] = field(default_factory=list)
     missing: list[str] = field(default_factory=list)
     sources: int = 0
     precedence: bool = False
     sufficient: bool = False
+    obvious: bool = False
+    verdict: str = "open"
+    score: float | None = None
+    rationale: str | None = None
+    rejection_reason: str | None = None
+    statistical: list[_Statistical] = field(default_factory=list)
 
     @property
     def balance(self) -> int:
         return len(self.supporting) - len(self.contradicting)
+
+    @property
+    def quantitative_support(self) -> list[_Statistical]:
+        """Statistical observations that count as causal support, not co-movement."""
+        return [item for item in self.statistical if item.causal and item.supports]
+
+    @property
+    def correlations(self) -> list[_Statistical]:
+        return [item for item in self.statistical if not item.causal]
 
 
 def _classify_text(text: str) -> _Assessment:
@@ -268,6 +354,18 @@ def _dedupe(values: Sequence[str]) -> list[str]:
     return result
 
 
+def _dedupe_facts(facts: Sequence[_Statistical]) -> list[_Statistical]:
+    """One fact per observation per hypothesis; keep statistical output order."""
+    seen: set[tuple[str, bool]] = set()
+    result: list[_Statistical] = []
+    for fact in facts:
+        identity = (fact.cite(), fact.supports)
+        if identity not in seen:
+            seen.add(identity)
+            result.append(fact)
+    return result
+
+
 def _candidate_keys(data: AnalysisData, assessments: Mapping[str, _Assessment],
                     observation_keys: set[str]) -> list[str]:
     if not data.symptoms and not data.evidence and not observation_keys:
@@ -291,28 +389,137 @@ def _candidate_keys(data: AnalysisData, assessments: Mapping[str, _Assessment],
     return keys
 
 
-def _observation_effects(observations: Sequence[Observation],
-                         known_ids: set[str]) -> tuple[dict[str, list[str]], dict[str, list[str]],
-                                                       dict[str, list[str]]]:
-    support: dict[str, list[str]] = {}
-    contradict: dict[str, list[str]] = {}
-    used: dict[str, list[str]] = {}
+def _metric_families(metric: str) -> list[str]:
+    """Map a statistical metric label onto the failure modes that own it."""
+    text = metric.replace("~", " ").replace("_", " ")
+    return [family.key for family in _FAMILIES if family.pattern.search(text)]
+
+
+def _direction(observation: Observation) -> float | None:
+    """-1/0/+1 from the numbers the statistics reported, never from prose."""
+    if observation.value is None or observation.baseline is None:
+        return None
+    if observation.value > observation.baseline:
+        return 1.0
+    if observation.value < observation.baseline:
+        return -1.0
+    return 0.0
+
+
+def _supports_from_direction(key: str, direction: float | None) -> bool:
+    """A falling usage metric argues against saturation, not for it."""
+    if direction is None:
+        return True
+    if key in _DIRECTIONAL or key == "configuration":
+        return direction >= 0
+    return True
+
+
+def _metric_phrase(metric: str | None, component: str | None) -> str:
+    label = (metric or "the affected metric").replace("~", " and ")
+    return f"{label} on {component}" if component else label
+
+
+def _direction_phrase(direction: float | None) -> str:
+    if direction is None:
+        return "an unexpected level"
+    if direction > 0:
+        return "a rise"
+    if direction < 0:
+        return "a fall"
+    return "an unchanged level"
+
+
+def _describe_statistical(fact: _Statistical, by_id: Mapping[str, Evidence]) -> str:
+    """State what the statistics actually measured, with its ID and strength."""
+    observation = fact.observation
+    where = observation.evidence_ids[0] if observation.evidence_ids else None
+    component = by_id[where].component if where in by_id else None
+    metric = _metric_phrase(fact.metric, component)
+    if not fact.causal:
+        if "~" in (fact.metric or ""):
+            return (f"{fact.cite()} reports a co-movement of strength {fact.strength:.2f} in "
+                    f"{metric}; correlation does not show that this hypothesis is the cause.")
+        return f"{fact.cite()} summarises {metric} as reference material, not as causal support."
+    if observation.kind == "anomaly":
+        return (f"{fact.cite()} reports {metric} outside its expected range "
+                f"(strength {fact.strength:.2f}), which {fact.key} explains.")
+    if fact.direction is None:
+        return f"{fact.cite()} reports {metric} against a baseline, in line with {fact.key}."
+    verdict = "supports" if fact.supports else "argues against"
+    return (f"{fact.cite()} measures {_direction_phrase(fact.direction)} in {metric}, "
+            f"which {verdict} this hypothesis.")
+
+
+def _statistical_facts(observation: Observation, known_ids: set[str],
+                       evidence_ids: set[str] | None = None) -> list[_Statistical]:
+    """Reduce one statistical observation to the statements it can support.
+
+    Statistics cite whichever records it read: evidence IDs or source-record IDs.
+    Any cited record the request contains makes the measurement usable; only the
+    evidence IDs among them can end up in a hypothesis.
+    """
+    citable = known_ids if evidence_ids is None else evidence_ids
+    ids = [record_id for record_id in observation.evidence_ids if record_id in known_ids]
+    if not ids or observation.kind == "data_quality":
+        return []
+    evidence = [record_id for record_id in observation.evidence_ids if record_id in citable]
+    text = observation.description or observation.statement or ""
+
+    def fact(key: str, supports: bool, causal: bool, metric: str | None = None,
+             direction: float | None = None) -> _Statistical:
+        return _Statistical(key, observation, text, supports, causal, metric, direction, evidence)
+
+    metric = observation.metric or ""
+    keys = _metric_families(metric) if metric else []
+    if "~" in metric:
+        # Co-movement only: cited as context, never counted as causal support.
+        return [fact(key, True, False, metric) for key in keys]
+    direction = _direction(observation)
+    compared = observation.kind in ("temporal_order", "anomaly", "lag", "group_difference")
+    if compared and keys:
+        # A measured comparison decides the direction; the label only names the family.
+        return [fact(key, _supports_from_direction(key, direction), True, metric, direction)
+                for key in keys]
+    if compared:
+        # Either the metric label is unfamiliar or the comparison has no numbers:
+        # fall back to the wording of the statement.
+        assessment = _classify_text(text)
+        return [fact(key, key in assessment.supporting, True, metric, direction)
+                for key in sorted(assessment.supporting | assessment.contradicting)]
+    if metric:
+        # A descriptive summary has no comparison, so it is reference material.
+        return [fact(key, True, False, metric) for key in keys]
+    assessment = _classify_text(text)
+    return [fact(key, key in assessment.supporting, True)
+            for key in sorted(assessment.supporting | assessment.contradicting)]
+
+
+def _observation_effects(observations: Sequence[Observation], known_ids: set[str],
+                         evidence_ids: set[str]) -> tuple[dict[str, list[str]], dict[str, list[str]],
+                                                          dict[str, list[_Statistical]],
+                                                          list[_QualityNote]]:
+    support, contradict = {}, {}
+    facts: dict[str, list[_Statistical]] = {}
+    quality: list[_QualityNote] = []
     for observation in observations:
-        ids = [evidence_id for evidence_id in observation.evidence_ids if evidence_id in known_ids]
-        if not ids:
+        if observation.kind == "data_quality":
+            note = observation.statement or observation.description
+            if note:
+                quality.append(_QualityNote(
+                    note, [item for item in observation.evidence_ids if item in known_ids]))
             continue
-        assessment = _classify_text(observation.description or observation.statement or "")
-        for key in assessment.supporting:
-            support.setdefault(key, []).extend(ids)
-            used.setdefault(key, []).append(observation.id)
-        for key in assessment.contradicting:
-            contradict.setdefault(key, []).extend(ids)
-            used.setdefault(key, []).append(observation.id)
-    return support, contradict, used
+        for fact in _statistical_facts(observation, known_ids, evidence_ids):
+            if fact.causal:
+                target = support if fact.supports else contradict
+                target.setdefault(fact.key, []).extend(fact.evidence)
+            facts.setdefault(fact.key, []).append(fact)
+    return support, contradict, facts, quality
 
 
 def _build_drafts(data: AnalysisData, observations: Sequence[Observation]) -> tuple[
-        list[_Draft], datetime | None, str | None, dict[str, _Assessment], dict[str, Evidence], dict[str, list[str]]]:
+        list[_Draft], datetime | None, str | None, dict[str, _Assessment], dict[str, Evidence],
+        list[_QualityNote]]:
     by_id = {evidence.id: evidence for evidence in data.evidence}
     assessments = {evidence.id: _classify_text(evidence.observation) for evidence in data.evidence}
     impact_ids = sorted(
@@ -322,22 +529,24 @@ def _build_drafts(data: AnalysisData, observations: Sequence[Observation]) -> tu
     onset = by_id[impact_ids[0]].timestamp if impact_ids else None
     onset_id = impact_ids[0] if impact_ids else None
 
-    observation_support, observation_contradict, observations_used = _observation_effects(
-        observations, set(by_id)
+    known_ids = set(by_id) | {record.id for source in data.sources for record in source.records}
+    observation_support, observation_contradict, facts, quality_notes = _observation_effects(
+        observations, known_ids, set(by_id)
     )
 
     keys = _candidate_keys(data, assessments,
                            set(observation_support) | set(observation_contradict))
     if not keys:
-        return [], onset, onset_id, assessments, {}, observations_used
+        return [], onset, onset_id, assessments, {}, quality_notes
 
+    obvious_key = _obvious_family(data.symptoms)
     drafts: list[_Draft] = []
     for key in keys:
         relevant_text = " ".join(
             evidence.observation for evidence in data.evidence
             if key in assessments[evidence.id].supporting or key in assessments[evidence.id].contradicting
         )
-        draft = _Draft(key=key, title=_title_for(key, relevant_text))
+        draft = _Draft(key=key, title=_title_for(key, relevant_text), obvious=key == obvious_key)
 
         supporting: set[str] = set()
         contradicting: set[str] = set()
@@ -355,10 +564,10 @@ def _build_drafts(data: AnalysisData, observations: Sequence[Observation]) -> tu
         order = lambda evidence_id: (by_id[evidence_id].timestamp, evidence_id)
         draft.supporting = sorted(supporting, key=order)
         draft.contradicting = sorted(contradicting, key=order)
-        draft.observations = _dedupe(observations_used.get(key, []))
+        draft.statistical = _dedupe_facts(facts.get(key, ()))
         drafts.append(draft)
 
-    return drafts, onset, onset_id, assessments, by_id, observations_used
+    return drafts, onset, onset_id, assessments, by_id, quality_notes
 
 
 def _base_missing(key: str, supporting_evidence: Sequence[Evidence]) -> list[str]:
@@ -419,6 +628,42 @@ def _finalize(draft: _Draft, onset: datetime | None, by_id: Mapping[str, Evidenc
     draft.missing = _dedupe([*missing, *draft.extra_missing])[:6]
 
 
+def _score(draft: _Draft) -> float:
+    """Weighted count of what the evidence shows; never a fitted probability."""
+    support = min(len(draft.supporting) / MIN_SUPPORTING_EVIDENCE, 1.0)
+    independence = min(draft.sources / MIN_INDEPENDENT_SOURCES, 1.0)
+    total = len(draft.supporting) + len(draft.contradicting)
+    purity = len(draft.supporting) / total if total else 0.0
+    value = (
+        SCORE_SUPPORT * support
+        + SCORE_INDEPENDENCE * independence
+        + SCORE_PURITY * purity
+        + SCORE_PRECEDENCE * float(draft.precedence)
+        + SCORE_STATISTICAL * float(bool(draft.quantitative_support))
+    )
+    return round(min(value, 1.0), 2)
+
+
+def _assign_verdicts(drafts: list[_Draft]) -> None:
+    """A verdict needs the sufficiency rules, not only a favourable count."""
+    for draft in drafts:
+        draft.score = _score(draft)
+        contradicted = (
+            len(draft.contradicting) > len(draft.supporting)
+            or (not draft.sufficient and len(draft.contradicting) > MIN_EVIDENCE_LEAD)
+        )
+        if contradicted:
+            draft.verdict = "rejected"
+            draft.rejection_reason = (
+                f"{len(draft.contradicting)} evidence item(s) argue against this hypothesis "
+                f"while only {len(draft.supporting)} support it"
+            )
+        elif draft.sufficient:
+            draft.verdict = "confirmed"
+        else:
+            draft.verdict = "open"
+
+
 def _apply_review(drafts: list[_Draft], data: AnalysisData, ai_review: AiReview | None) -> bool:
     """Merge optional external review; never accept invented evidence IDs."""
     if ai_review is None:
@@ -475,6 +720,99 @@ def _evidence_labels(ids: Sequence[str], by_id: Mapping[str, Evidence]) -> str:
                      f"{_timestamp(by_id[evidence_id].timestamp)})" for evidence_id in ids)
 
 
+def _rationale(draft: _Draft, by_id: Mapping[str, Evidence]) -> str:
+    """Explain the score: human evidence first, then what statistics measured."""
+    if draft.supporting:
+        parts = [f"Supported by {_evidence_labels(draft.supporting, by_id)}"]
+        if draft.sources:
+            parts.append(f"from {draft.sources} independent source(s)")
+    else:
+        parts = ["No evidence item directly supports this hypothesis"]
+    if draft.contradicting:
+        parts.append(f"but contradicted by {_evidence_labels(draft.contradicting, by_id)}")
+    sentences = ["; ".join(parts) + "."]
+    sentences.extend(_describe_statistical(fact, by_id) for fact in draft.statistical)
+    if draft.supporting and not draft.precedence:
+        sentences.append("The supporting evidence does not precede the first recorded impact.")
+    return " ".join(sentences)
+
+
+def _uncertainty(draft: _Draft, quality: Sequence[_QualityNote]) -> list[str]:
+    """Name what still limits the conclusion, including co-movement and data quality."""
+    items: list[str] = []
+    for fact in draft.correlations:
+        if "~" in (fact.metric or ""):
+            items.append(
+                f"{fact.cite()} measures co-movement only (strength {fact.strength:.2f}); "
+                f"it does not establish that this hypothesis caused the impact."
+            )
+        else:
+            items.append(f"{fact.cite()} is descriptive reference material, not causal support.")
+    if draft.contradicting:
+        items.append(f"{len(draft.contradicting)} evidence item(s) contradict this hypothesis.")
+    if draft.supporting:
+        items.append(f"Only {len(draft.supporting)} evidence item(s) support this hypothesis.")
+    if draft.supporting or draft.contradicting:
+        items.extend(f"Data quality: {note.text}" for note in quality)
+    if not items:
+        items.append("No evidence item has been linked to this hypothesis yet.")
+    return _dedupe(items)[:4]
+
+
+def _evidence_chain(ordered: Sequence[_Draft], onset_id: str | None, by_id: Mapping[str, Evidence],
+                    quality: Sequence[_QualityNote]) -> list[EvidenceStep]:
+    """Chronological citation chain: impact, causes, statistics, then contradiction."""
+    steps: list[tuple[datetime, str, list[str]]] = []
+    if onset_id is not None:
+        anchor = by_id[onset_id]
+        steps.append((anchor.timestamp,
+                      f"First recorded impact {onset_id} ({anchor.source}): "
+                      f"{anchor.observation[:SNIPPET_CHARS]}",
+                      [onset_id]))
+    for draft in ordered[:2]:
+        for evidence_id in draft.supporting:
+            evidence = by_id[evidence_id]
+            steps.append((evidence.timestamp,
+                          f"{evidence_id} ({evidence.source}) supports \"{draft.title}\": "
+                          f"{evidence.observation[:SNIPPET_CHARS]}",
+                          [evidence_id]))
+        for fact in draft.statistical:
+            ids = [item for item in fact.ids if item in by_id]
+            if ids:
+                steps.append((by_id[ids[0]].timestamp, _describe_statistical(fact, by_id), ids))
+        for evidence_id in draft.contradicting:
+            evidence = by_id[evidence_id]
+            steps.append((evidence.timestamp,
+                          f"{evidence_id} ({evidence.source}) argues against \"{draft.title}\": "
+                          f"{evidence.observation[:SNIPPET_CHARS]}",
+                          [evidence_id]))
+    for note in quality:
+        ids = [item for item in note.ids if item in by_id]
+        if ids:
+            steps.append((by_id[ids[0]].timestamp, f"Data quality caveat: {note.text[:SNIPPET_CHARS]}", ids))
+
+    result: list[EvidenceStep] = []
+    seen: set[tuple[str, ...]] = set()
+    for _, statement, ids in sorted(steps, key=lambda item: (item[0], item[2])):
+        identity = tuple(ids)
+        if identity in seen:
+            continue
+        seen.add(identity)
+        result.append(EvidenceStep(step=len(result) + 1, statement=statement, evidence_ids=ids))
+        if len(result) >= MAX_CHAIN_STEPS:
+            break
+    return result
+
+
+def _confidence(draft: _Draft) -> float:
+    """Discount the heuristic score for co-movement and unresolved contradiction."""
+    value = draft.score or 0.0
+    value -= CORRELATION_PENALTY * float(bool(draft.correlations))
+    value -= CONTESTED_PENALTY * float(bool(draft.contradicting))
+    return round(min(max(value, MIN_CONFIDENCE), MAX_CONFIDENCE), 2)
+
+
+
 def _order_key(draft: _Draft) -> tuple[bool, int, int, int, bool, int]:
     return (
         not draft.sufficient,
@@ -519,12 +857,13 @@ def _explain_completed(top: _Draft, ordered: Sequence[_Draft], onset_id: str | N
     alternative = _alternative_note(ordered, by_id)
     if alternative:
         parts.append(alternative)
-    if top.observations:
-        parts.append(f"Statistical observation(s) {', '.join(top.observations)} linked evidence to this hypothesis.")
+    if top.statistical:
+        parts.append(" ".join(_describe_statistical(fact, by_id) for fact in top.statistical))
     if ai_used:
         parts.append("An optional external review contributed validated evidence links.")
     parts.append(
-        "This is a deterministic heuristic comparison of the supplied evidence, not a "
+        f"The hypothesis scores {top.score:.2f} out of 1.00 under the support, independence, purity "
+        f"and precedence rules. This is a deterministic heuristic comparison of the supplied evidence, not a "
         "statistically calibrated probability; temporal precedence and correlation do not prove causation."
     )
     if top.missing:
@@ -533,7 +872,7 @@ def _explain_completed(top: _Draft, ordered: Sequence[_Draft], onset_id: str | N
 
 
 def _explain_insufficient(ordered: Sequence[_Draft], onset_id: str | None, ambiguous: bool,
-                          by_id: Mapping[str, Evidence]) -> str:
+                          by_id: Mapping[str, Evidence], quality: Sequence[_QualityNote] = ()) -> str:
     parts = ["There is not enough consistent evidence to select a root cause."]
     if not ordered:
         parts.append("No symptoms or evidence were supplied.")
@@ -551,7 +890,7 @@ def _explain_insufficient(ordered: Sequence[_Draft], onset_id: str | None, ambig
     reasons: list[str] = []
     if ambiguous:
         reasons.append(
-            f"Two hypotheses have an equally strong evidence balance (H1 and H2), so the evidence does not distinguish them."
+            "Two hypotheses have an equally strong evidence balance (H1 and H2), so the evidence does not distinguish them."
         )
     if not top.supporting:
         reasons.append("No evidence item directly supports the leading candidate.")
@@ -579,6 +918,11 @@ def _explain_insufficient(ordered: Sequence[_Draft], onset_id: str | None, ambig
     alternative = _alternative_note(ordered, by_id)
     if alternative:
         parts.append(alternative)
+    statistical = [fact for draft in ordered[:1] for fact in draft.statistical]
+    if statistical:
+        parts.append(" ".join(_describe_statistical(fact, by_id) for fact in statistical))
+    if quality:
+        parts.append("Data quality limits the conclusion: " + "; ".join(note.text for note in quality[:2]) + ".")
     parts.append(
         "This is a deterministic heuristic assessment, not a statistically calibrated probability; "
         "correlation alone does not establish causation. Add independent evidence or resolve the contradiction."
@@ -610,6 +954,14 @@ def validate_result(result: DiagnosisResult, data: AnalysisData) -> DiagnosisRes
             )
     if result.incident_id != data.incident_id:
         raise ValueError("The result incidentId does not match the request")
+    known_records = known_ids | {record.id for source in data.sources for record in source.records}
+    chain_refs = {ref for step in result.evidence_chain for ref in step.evidence_ids}
+    unknown_chain = chain_refs - known_records
+    if unknown_chain:
+        raise ValueError(
+            "The evidence chain cites records that are not in the request: "
+            f"{', '.join(sorted(unknown_chain))}"
+        )
     if result.status == "completed":
         if not result.root_cause:
             raise ValueError("A completed diagnosis requires a rootCause")
@@ -626,10 +978,11 @@ def run(data: AnalysisData, observations: Sequence[Observation] | None = None,
     if data.sources:
         from .finance import run as diagnose_finance
         return diagnose_finance(data)
-    drafts, onset, onset_id, _, by_id, _ = _build_drafts(data, observations or ())
+    drafts, onset, onset_id, _, by_id, quality = _build_drafts(data, observations or ())
     ai_used = _apply_review(drafts, data, ai_review)
     for draft in drafts:
         _finalize(draft, onset, by_id)
+    _assign_verdicts(drafts)
 
     ordered = sorted(drafts, key=_order_key)
     sufficient = [draft for draft in ordered if draft.sufficient]
@@ -641,12 +994,20 @@ def run(data: AnalysisData, observations: Sequence[Observation] | None = None,
         Hypothesis(
             id=f"H{index}",
             title=draft.title,
+            obvious=draft.obvious,
+            verdict=draft.verdict,
+            score=draft.score,
+            rationale=_rationale(draft, by_id),
+            rejection_reason=draft.rejection_reason,
             supporting_evidence_ids=draft.supporting,
             contradicting_evidence_ids=draft.contradicting,
             missing_information=draft.missing,
         )
         for index, draft in enumerate(ordered, start=1)
     ]
+    chain = _evidence_chain(ordered, onset_id, by_id, quality)
+    uncertainty = _uncertainty(top, quality) if top is not None else []
+    uncertainty = _dedupe([*uncertainty, *(f"Data quality: {note.text}" for note in quality)])[:5]
 
     if completed and top is not None:
         explanation = _explain_completed(top, ordered, onset_id, by_id, ai_used)
@@ -656,14 +1017,20 @@ def run(data: AnalysisData, observations: Sequence[Observation] | None = None,
             root_cause=top.title,
             hypotheses=hypotheses,
             explanation=explanation,
+            root_cause_hypothesis_id="H1",
+            confidence=_confidence(top),
+            evidence_chain=chain,
+            uncertainty=uncertainty,
         )
     else:
-        explanation = _explain_insufficient(ordered, onset_id, ambiguous, by_id)
+        explanation = _explain_insufficient(ordered, onset_id, ambiguous, by_id, quality)
         result = DiagnosisResult(
             incident_id=data.incident_id,
             status="insufficient_data",
             root_cause=None,
             hypotheses=hypotheses,
             explanation=explanation,
+            evidence_chain=chain,
+            uncertainty=uncertainty,
         )
     return validate_result(result, data)

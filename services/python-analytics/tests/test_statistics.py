@@ -5,7 +5,7 @@ from pathlib import Path
 import pandas as pd
 
 from analytics_service.models import AnalysisData
-from scripts.statistics import read_dataset, run
+from scripts.statistics import calculate_correlation, read_dataset, run
 
 
 class ReadDatasetTimestampTest(unittest.TestCase):
@@ -107,6 +107,60 @@ class StatisticsRunTest(unittest.TestCase):
         self.assertEqual([], result.observations)
         self.assertEqual(0, result.data_quality.input_count)
         self.assertIsNotNone(result.meta)
+
+
+class CorrelationObservationTest(unittest.TestCase):
+    def test_evidence_mentions_become_cited_correlations(self):
+        data = AnalysisData.model_validate(
+            {
+                "evidence": [
+                    {
+                        "id": f"E{index}",
+                        "source": "monitoring",
+                        "component": "api",
+                        "timestamp": f"2026-11-28T12:0{index}:00Z",
+                        "observation": (
+                            f"latency was {200 + index * 50} ms and "
+                            f"error rate was {1 + index * 0.5}%"
+                        ),
+                    }
+                    for index in range(6)
+                ]
+            }
+        )
+
+        observations = calculate_correlation(data)
+
+        self.assertEqual(1, len(observations))
+        observation = observations[0]
+        self.assertEqual("latency ms~error rate %", observation.metric)
+        self.assertAlmostEqual(1.0, observation.value)
+        self.assertIsNone(observation.kind)
+        self.assertIn("not causation", observation.description)
+        self.assertEqual(
+            [f"E{index}" for index in range(6)], observation.evidence_ids
+        )
+
+    def test_prose_without_numbered_metrics_is_not_correlated(self):
+        data = AnalysisData.model_validate(
+            {
+                "evidence": [
+                    {
+                        "id": f"E{index}",
+                        "source": "crm",
+                        "timestamp": f"2026-11-28T12:0{index}:00Z",
+                        "observation": "Customer complained about a declined payment.",
+                    }
+                    for index in range(6)
+                ]
+            }
+        )
+
+        self.assertEqual([], calculate_correlation(data))
+
+    def test_unsupported_method_is_rejected(self):
+        with self.assertRaises(ValueError):
+            calculate_correlation(AnalysisData(), method="spearman")
 
 
 if __name__ == "__main__":

@@ -56,10 +56,9 @@ MIN_ROWS_FOR_ASSOCIATION = 30
 # without discarding observations. Binary and categorical columns are skipped.
 WINSOR_LIMITS: tuple[float, float] = (0.005, 0.995)
 
-# Correlations are reported as observations, so they need a minimum amount of
-# shared data before they stop being noise. Perfectly separating columns are
-# skipped because their correlation is an artefact of the encoding, not a
-# measured relationship.
+# Correlations are reported as observations, so they need enough shared data to
+# stop being noise. Incident-sized requests carry only a handful of records, and
+# a coefficient below MIN_STRENGTH is indistinguishable from chance there.
 MIN_PAIRS = 5
 MIN_STRENGTH = 0.3
 MAX_CORRELATIONS = 20
@@ -594,9 +593,16 @@ class _MetricPoint:
 # label immediately followed by a number is treated as a metric, so prose that
 # merely contains digits does not invent columns.
 _METRIC_MENTION = re.compile(
-    r"(?P<label>[A-Za-z][A-Za-z0-9 ._%/-]*?)\s*"
+    r"(?P<label>[A-Za-z][A-Za-z0-9 ._/-]*?)\s*"
     r"(?:=|:|was|is|to|at|of|reached|hit|rose to|increased to|dropped to)\s*"
     r"(?P<value>-?\d+(?:[.,]\d+)?)\s*(?P<unit>%|ms|s|mb|gb|kb|rps|qps)?",
+    re.IGNORECASE,
+)
+
+# Sentences join mentions with conjunctions, which would otherwise be absorbed
+# into the following label ("... and error rate").
+_LEADING_CONNECTIVE = re.compile(
+    r"^(?:and|or|but|while|with|then|as|so|plus|also|where|which|that)\s+",
     re.IGNORECASE,
 )
 
@@ -633,7 +639,10 @@ def _observation_metrics(observations: Sequence[Any]) -> dict[str, dict[str, flo
     for item in observations:
         values: dict[str, float] = {}
         for match in _METRIC_MENTION.finditer(item.observation):
-            label = re.sub(r"\s+", " ", match["label"].strip()).lower()
+            label = re.sub(r"\s+", " ", match["label"].strip())
+            label = _LEADING_CONNECTIVE.sub("", label).lower()
+            if not label:
+                continue
             number = float(match["value"].replace(",", "."))
             unit = (match["unit"] or "").lower()
             values[f"{label}{(' ' + unit) if unit else ''}"] = number
@@ -675,7 +684,8 @@ def _describe(label_x: str, label_y: str, coefficient: float, pairs: int) -> str
     relation = "strongly" if abs(coefficient) >= 0.7 else "moderately"
     return (
         f"{label_x} {relation} {direction} {label_y} "
-        f"across {pairs} records (Pearson r={coefficient:+.2f})."
+        f"across {pairs} records (Pearson r={coefficient:+.2f}); "
+        f"this is correlation, not causation."
     )
 
 
