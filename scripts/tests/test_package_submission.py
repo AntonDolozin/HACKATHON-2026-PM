@@ -32,7 +32,7 @@ class PackagingTest(unittest.TestCase):
         path.write_text(content, encoding="utf-8")
 
     def test_excludes_tracked_secrets_and_builds_and_records_local_changes(self):
-        forbidden = [".env", "services/.env.local", ".aws/credentials", "secrets.json",
+        forbidden = ["services/python-analytics/analytics_service/datasets/unused.csv", ".env", "services/.env.local", ".aws/credentials", "secrets.json",
                      "target/app.jar", ".venv/file", "nested/__pycache__/cached.pyc",
                      "node_modules/pkg/index.js", "server.key", "old.zip"]
         for name in forbidden:

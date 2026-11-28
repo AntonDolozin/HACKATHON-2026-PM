@@ -1,0 +1,27 @@
+{
+  "data": {
+    "incidentId": "BENCH-016",
+    "title": "VIP clients are closing the premium savings account",
+    "symptoms": [
+      "Four VIP clients closed the premium savings account within 48 hours",
+      "Closures are 7x above the daily baseline"
+    ],
+    "initialHypothesis": {
+      "title": "A competitor raised its savings rates",
+      "description": "Standard analytics attributes the outflow to better interest rates elsewhere."
+    },
+    "sources": [
+      {
+        "id": "accounts",
+        "records": [
+          {
+            "id": "ONLY",
+            "timestamp": "2026-11-12T10:00:00Z",
+            "entityId": "A",
+            "type": "account_closed"
+          }
+        ]
+      }
+    ]
+  }
+}

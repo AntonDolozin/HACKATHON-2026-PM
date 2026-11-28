@@ -1,0 +1,44 @@
+{
+  "data": {
+    "title": "Slow API",
+    "symptoms": [
+      "High response time"
+    ],
+    "initialHypothesis": {
+      "title": "More traffic"
+    },
+    "sources": [
+      {
+        "id": "metrics",
+        "records": [
+          {
+            "id": "REC-0",
+            "timestamp": "2026-11-28T12:00:00Z",
+            "observation": "Retry limit was raised from 3 to 10"
+          }
+        ]
+      },
+      {
+        "id": "change-history",
+        "records": [
+          {
+            "id": "REC-1",
+            "timestamp": "2026-11-28T12:05:00Z",
+            "observation": "Request retries increased significantly"
+          }
+        ]
+      },
+      {
+        "id": "application-log",
+        "records": [
+          {
+            "id": "REC-2",
+            "timestamp": "2026-11-28T12:10:00Z",
+            "observation": "p95 response time rose to 3.2 seconds"
+          }
+        ]
+      }
+    ],
+    "incidentId": "BENCH-024"
+  }
+}

@@ -53,12 +53,12 @@ from __future__ import annotations
 import logging
 import re
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Callable, Mapping, Sequence
 
 from analytics_service.llm import LlmClient, get_llm_client
 from analytics_service.models import AnalysisData, DiagnosisResult, Evidence
-from analytics_service.models.results import EvidenceStep, Hypothesis, Observation
+from analytics_service.models.results import EvidenceStep, Hypothesis, Observation, ResultMeta
 
 logger = logging.getLogger(__name__)
 
@@ -907,7 +907,8 @@ def _llm_conclusion(result: DiagnosisResult, data: AnalysisData,
         return result
     if not conclusion:
         return result
-    return result.model_copy(update={"explanation": conclusion[:2000]})
+    return result.model_copy(update={"explanation": conclusion[:2000],
+        "meta": ResultMeta(mode="live", llm=client.name, generated_at=datetime.now(timezone.utc))})
 
 
 
@@ -1070,6 +1071,36 @@ def validate_result(result: DiagnosisResult, data: AnalysisData) -> DiagnosisRes
     return result
 
 
+def is_finance_input(data: AnalysisData) -> bool:
+    """Recognize supported finance event semantics rather than the presence of any table."""
+    for source in data.sources:
+        for record in source.records:
+            row = record.model_dump(mode="python", by_alias=True)
+            if (row.get("type") in ("account_closed", "card_payment")
+                    or row.get("template") == "payment_declined"
+                    or row.get("component") == "payment-gateway"
+                    or row.get("topic") == "better_rate_elsewhere"):
+                return True
+    return False
+
+
+def generic_input(data: AnalysisData) -> AnalysisData:
+    """Expose structured non-finance records to the generic engine with their original IDs."""
+    if not data.sources:
+        return data
+    evidence = list(data.evidence)
+    for source in data.sources:
+        for record in source.records:
+            values = record.model_extra or {}
+            text = values.get("observation") or values.get("description") or values.get("message")
+            if not isinstance(text, str) or not text.strip():
+                text = "; ".join(f"{key}: {value}" for key, value in values.items() if value is not None)
+            evidence.append(Evidence(id=record.id, source=source.id, timestamp=record.timestamp,
+                component=str(values["component"]) if values.get("component") else None,
+                observation=text or "No descriptive observation was provided for this record"))
+    return data.model_copy(update={"sources": [], "evidence": evidence})
+
+
 def run(data: AnalysisData, observations: Sequence[Observation] | None = None,
         ai_review: AiReview | None = None, *, use_ml: bool = True,
         use_llm: bool | None = None,
@@ -1077,12 +1108,14 @@ def run(data: AnalysisData, observations: Sequence[Observation] | None = None,
     """Compare candidate hypotheses for the supplied incident data."""
     if use_llm is None:
         use_llm = use_ml
-    if data.sources:
+    if is_finance_input(data):
         from .finance import run as diagnose_finance
         result = diagnose_finance(data)
         if use_ml:
             result = _learned_confidence(result, data, observations)
         return _llm_conclusion(result, data, observations, llm_client) if use_llm else result
+    structured_generic = bool(data.sources)
+    data = generic_input(data)
     drafts, onset, onset_id, _, by_id, quality = _build_drafts(data, observations or ())
     ai_used = _apply_review(drafts, data, ai_review)
     for draft in drafts:
@@ -1138,6 +1171,10 @@ def run(data: AnalysisData, observations: Sequence[Observation] | None = None,
             evidence_chain=chain,
             uncertainty=uncertainty,
         )
+    if structured_generic:
+        result = result.model_copy(update={"uncertainty": [*result.uncertainty,
+            "Non-finance source records were routed to the generic IT-operations engine; unsupported event semantics may require a domain adapter."]})
+    result = result.model_copy(update={"meta": ResultMeta(mode="live", llm="none", generated_at=datetime.now(timezone.utc))})
     result = validate_result(result, data)
     if use_ml:
         result = _learned_confidence(result, data, observations)

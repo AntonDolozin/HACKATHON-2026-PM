@@ -1,0 +1,6 @@
+{
+  "label": "configuration",
+  "rootCause": "Retry configuration change",
+  "initialIsCorrect": false,
+  "scenario": "non-finance structured sources"
+}

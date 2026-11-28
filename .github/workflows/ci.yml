@@ -31,6 +31,21 @@ jobs:
         working-directory: services/python-analytics
       - run: uv run --locked python -m unittest discover -s tests -v
         working-directory: services/python-analytics
+      - name: Frozen synthetic benchmark
+        run: uv run --locked --project services/python-analytics python scripts/evaluate_diagnosis.py --check
+
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: pnpm/action-setup@v4
+        with:
+          version: '11.25.0'
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test:ui
 
   docker-e2e:
     runs-on: ubuntu-latest
@@ -46,10 +61,18 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: pnpm/action-setup@v4
+        with:
+          version: '11.25.0'
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
       - name: Check packaging script
         run: python -m unittest discover -s scripts/tests -v
       - name: Build and start the stack
-        run: docker compose up -d --build
+        run: python scripts/start_demo.py --project hackathon-ci --app-port 18080 --analytics-port 18001 --redis-port 16379
       - name: Wait for Java, Python and Redis readiness
         shell: bash
         run: |
@@ -66,6 +89,15 @@ jobs:
           exit 1
       - name: Check the stored-incident workflow and result invalidation
         run: python scripts/regression_diagnosis.py --base-url http://127.0.0.1:18080
+      - name: Real browser workflow, mobile layout and automated accessibility checks
+        run: pnpm test:browser
+        env:
+          BASE_URL: http://127.0.0.1:18080
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: browser-evidence
+          path: test-results/browser
       - name: Show service logs on failure
         if: failure()
         run: |

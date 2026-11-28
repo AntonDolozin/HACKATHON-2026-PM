@@ -1,39 +1,26 @@
-# Testovacie scenáre
+# Údaje a pôvod
 
-Všetky nové súbory v `samples/` sú malé **syntetické** príklady na overenie kontraktov a integrácie. Neurčujú finálnu doménu projektu. Existujúce datasety tímu v `services/python-analytics/analytics_service/datasets/` zostávajú nezmenené.
+Aktuálny submission je **synthetic-only**. Nepoužíva verejný dataset ani netvrdí presnosť na reálnych uzavretých incidentoch. Nevyužité CSV/parquet súbory z analytics_service/datasets boli odstránené, pretože nemali doložený pôvod/licenciu ani cestu do runtime. Skript balenia tento priečinok vylučuje aj pri náhodnom opätovnom pridaní.
 
-| Scenár | Vstup | Očakávané údaje pre testy |
-| --- | --- | --- |
-| Bežný prípad | `samples/normal.json`, `samples/normal.csv` | `expected/normal.json` |
-| Prázdna evidence | `samples/empty.json` | `expected/empty.json` |
-| Protichodné pozorovania | `samples/contradictory.json` | `expected/contradictory.json` |
+| Súbory | Pôvod a použitie |
+| --- | --- |
+| `../contracts/examples/request-vip-churn.json` | Ručne vytvorená syntetická vzorka v tomto repozitári; žiadne skutočné účty/klienti. Slúži pre demo a kontrakty. |
+| `samples/`, `expected/` | Pôvodné syntetické prípady normalizácie a kontraktu. Odpovede sú oddelené od vstupu. |
+| `benchmark/cases/` | 24 zmrazených syntetických scenárov: variácie VIP vzorky, explicitné rate-chain scenáre, neúplné/protichodné prípady a dve IT tabuľky. |
+| `benchmark/expected/` | Samostatné manuálne očakávané príčiny a labely pre vyhodnocovací skript. Nikdy sa neposielajú analyzátoru. |
 
-`expected/` je určené výhradne pre testy a QA. Tieto súbory sa nesmú posielať analytickej službe ako vstup. Vstupné identifikátory incidentov sú neutrálne a neobsahujú správnu odpoveď.
+Na zdrojový kód a projektové syntetické artefakty sa vzťahuje koreňový LICENSE (MIT). Nepripisujeme túto licenciu žiadnemu cudziemu datasetu. Syntetické labely vznikli po vývoji pravidiel; nie sú nezávislé held-out dáta. Zmena dátového súboru alebo odpovedí zmení SHA-256 benchmarku.
 
-Aktuálne testy overujú normalizáciu, zachovanie ID evidence a HTTP kontrakt. Analytické operácie v live režime vracajú vypočítané výsledky (HTTP 200). Pole `futureEvaluation` obsahuje cieľové kritériá pre budúcu diagnostiku; zatiaľ sa podľa neho netvrdí presnosť neimplementovaného modelu.
+Vyhodnotenie z koreňa projektu:
 
-## Import CSV a JSON
-
-Z koreňového adresára projektu pri spustených službách:
-
-```powershell
-Invoke-RestMethod -Method Post -Uri http://localhost:18080/api/imports -ContentType application/json -InFile contracts/examples/import-request.json -Headers @{"X-Request-Id"="demo-import-001"}
+```bash
+uv run --locked --project services/python-analytics python scripts/evaluate_diagnosis.py --check
 ```
 
-Výsledkom je normalizovaný objekt `{"data": {...}}`, ktorý sa dá následne poslať na `/api/statistics` alebo `/api/predictions`. Import nespúšťa výpočty ani neukladá údaje do Redis.
+Výsledky a definície metrík sú v [BENCHMARK_EN.md](../docs/BENCHMARK_EN.md); JSON obsahuje aj výsledok každého prípadu a menovatele metrík. Výpočty nepoužívajú benchmark/expected. Neznáme domény môžu vyžadovať nový adaptér a overené labely.
 
-CSV adaptér vyžaduje hlavičku `id,source,timestamp,observation`; `component` je voliteľný. Poradie stĺpcov je ľubovoľné. Duplicitné, chýbajúce alebo neznáme stĺpce sa odmietajú. Časy musia obsahovať časové pásmo a ID evidence musia byť jedinečné. Adaptér nevymýšľa chýbajúce ID, zdroje ani časy.
+## Import
 
-JSON adaptér očakáva existujúci kontrakt `AnalysisRequest`. Voliteľné vonkajšie `incidentId` musí súhlasiť s ID v obsahu; ak v obsahu chýba, adaptér ho doplní. Predvolený limit importu je 1000 záznamov a limit celej HTTP požiadavky 1 MiB. Menia sa cez `ANALYTICS_MAX_IMPORT_ROWS` a `ANALYTICS_MAX_BODY_BYTES`.
+CSV vyžaduje `id,source,timestamp,observation`; `component` je voliteľný. JSON používa spoločný AnalysisRequest kontrakt. Pre ľubovoľné finančné CSV treba mapovanie stĺpcov. `POST /api/imports` iba normalizuje obsah, nič neukladá. Predvolene povoľuje 1 000 záznamov a 1 MiB tela. Uloženie incidentu navyše kontroluje celkovú veľkosť a limity v [BACKEND_STORAGE_SK.md](../docs/BACKEND_STORAGE_SK.md).
 
-Pre finančné CSV s inými stĺpcami treba doplniť doménový mapovací adaptér. Rozhranie `SourceAdapter` a pevný register sú v `analytics_service/adapters/`. API neprijíma cestu k súboru, URL ani názov spustiteľného modulu; odovzdáva sa obsah.
-
-## Testy
-
-Z `services/python-analytics`:
-
-```powershell
-uv run --locked python -m unittest discover -s tests -v
-```
-
-Scenáre analytických testov sa odovzdávajú priamo Pythonu. Java požiadavku s incidentId a prázdnymi symptómami aj evidence chápe ako analýzu uloženého incidentu; ten musí najprv existovať v Redis. Samotný import incident neukladá.
+ID, source a timestamp sa nevymýšľajú. Časy musia obsahovať zónu a identifikátory evidence/records musia byť jedinečné. Viac obchodne rovnakých udalostí s rôznymi ID sa môže označiť ako obsahová duplicita. Nesú to isté ako neplatné opakované ID.

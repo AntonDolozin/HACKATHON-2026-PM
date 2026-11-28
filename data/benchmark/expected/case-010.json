@@ -1,0 +1,6 @@
+{
+  "label": "rates",
+  "rootCause": "A competitor raised savings rates",
+  "initialIsCorrect": true,
+  "scenario": "initial cause with noise"
+}

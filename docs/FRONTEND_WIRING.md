@@ -1,3 +1,5 @@
+> **Historical inventory.** Status labels below are from the original frontend audit. Current behavior and verification are in [FRONTEND_WIRING_REPORT.md](FRONTEND_WIRING_REPORT.md).
+
 # Frontend control inventory and wiring assumptions
 
 Audit of the rendered pages and their current JavaScript as of 2026-11-28. `/statistics` and `/predictions` both render `analysis.html`; the overview is the illustrative local dashboard in `index.html`. The homepage also contains a connected incident editor. Selectors below refer to stable IDs/data attributes/classes, not generated CSS positions.

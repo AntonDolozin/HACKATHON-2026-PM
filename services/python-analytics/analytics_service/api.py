@@ -5,6 +5,7 @@ from http import HTTPStatus
 from time import perf_counter
 from pydantic import ValidationError
 
+from .build_info import BUILD, CONTRACT_VERSION
 from .adapters import ImportFailure, normalize_import
 from .correlation import HEADER, normalize_request_id, request_id_context
 from .errors import error_payload, validation_details
@@ -52,7 +53,8 @@ def create_application(script_service=None, settings=None):
             if path == "/health":
                 if method != "GET":
                     return fail(HTTPStatus.METHOD_NOT_ALLOWED, "METHOD_NOT_ALLOWED", "HTTP method is not supported.", extra_headers=[("Allow", "GET")])
-                return reply(HTTPStatus.OK, {"status": "ok", "service": "python-analytics", "mode": config.mode, "llm": config.llm_provider})
+                return reply(HTTPStatus.OK, {"status": "ok", "service": "python-analytics", "mode": config.mode, "llm": config.llm_provider, "contractVersion": CONTRACT_VERSION, "build": BUILD,
+                    "mlEnabled": config.ml_enabled})
             if path not in ROUTES and path != "/v1/imports":
                 return fail(HTTPStatus.NOT_FOUND, "NOT_FOUND", "Endpoint not found.")
             if method != "POST":

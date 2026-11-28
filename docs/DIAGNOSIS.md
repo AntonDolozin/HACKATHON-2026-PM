@@ -1,3 +1,5 @@
+> Current routing, caching and optional inference are described in [FINANCE_WORKFLOW.md](FINANCE_WORKFLOW.md) and [INFERENCE_MODES_EN.md](INFERENCE_MODES_EN.md). The generic-engine details below remain applicable.
+
 # Diagnosis Logic (`/v1/predictions`)
 
 > Current finance workflow and computed statistics: [FINANCE_WORKFLOW.md](FINANCE_WORKFLOW.md).
@@ -146,7 +148,7 @@ Rules for the integration:
   or bypass `validate_result`.
 
 `tests/test_prediction.py::AiReviewHookTest` contains a fake reviewer used only
-as a test substitute; no LLM/provider is called by the current code.
+as a test substitute; the default demo does not call a provider; optional Groq explanations are opt-in with timeout/fallback.
 
 ## Java integration (Maksim / Vlad)
 

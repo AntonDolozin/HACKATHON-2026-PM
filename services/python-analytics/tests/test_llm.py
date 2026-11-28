@@ -26,8 +26,8 @@ class LlmClientTest(unittest.TestCase):
             api_key="test-key",
             temperature=0,
             max_tokens=400,
-            timeout=30,
-            max_retries=1,
+            timeout=10,
+            max_retries=0,
         )
         messages = chat.invoke.call_args.args[0]
         self.assertIn("confidence", messages[1][1])

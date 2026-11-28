@@ -1,0 +1,13 @@
+{
+  "data": {
+    "title": "Unexplained departures",
+    "symptoms": [
+      "Closures increased"
+    ],
+    "sources": [],
+    "initialHypothesis": {
+      "title": "A competitor raised savings rates"
+    },
+    "incidentId": "BENCH-015"
+  }
+}

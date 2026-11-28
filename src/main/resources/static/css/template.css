@@ -2410,3 +2410,4 @@ dialog p {
         overflow-y: auto
     }
 }
+.workflow-entry{display:flex;align-items:center;justify-content:space-between;gap:24px;padding:24px;margin-bottom:28px;border:1px solid #bbd3bf;border-radius:16px;background:#edf4e9}.workflow-entry h1{font-size:clamp(22px,3vw,34px);margin:0 0 10px}.workflow-entry p{max-width:650px;line-height:1.6}.workflow-entry a{display:inline-block;white-space:nowrap;text-decoration:none}@media(max-width:650px){.workflow-entry{align-items:flex-start;flex-direction:column;padding:18px}}

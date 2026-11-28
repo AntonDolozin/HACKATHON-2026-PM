@@ -1,0 +1,59 @@
+{
+  "data": {
+    "title": "VIP account closures",
+    "symptoms": [
+      "VIP account closures increased"
+    ],
+    "initialHypothesis": {
+      "title": "A competitor raised savings rates"
+    },
+    "sources": [
+      {
+        "id": "accounts",
+        "records": [
+          {
+            "id": "C1",
+            "timestamp": "2026-11-12T10:00:00Z",
+            "entityId": "A",
+            "type": "account_closed"
+          },
+          {
+            "id": "C2",
+            "timestamp": "2026-11-12T11:00:00Z",
+            "entityId": "B",
+            "type": "account_closed"
+          }
+        ]
+      },
+      {
+        "id": "market",
+        "records": [
+          {
+            "id": "R1",
+            "timestamp": "2026-11-10T00:00:00Z",
+            "previousRatePct": 2,
+            "ratePct": 4
+          }
+        ]
+      },
+      {
+        "id": "crm",
+        "records": [
+          {
+            "id": "T1",
+            "timestamp": "2026-11-11T10:00:00Z",
+            "entityId": "A",
+            "topic": "better_rate_elsewhere"
+          },
+          {
+            "id": "T2",
+            "timestamp": "2026-11-11T11:00:00Z",
+            "entityId": "B",
+            "topic": "better_rate_elsewhere"
+          }
+        ]
+      }
+    ],
+    "incidentId": "BENCH-009"
+  }
+}

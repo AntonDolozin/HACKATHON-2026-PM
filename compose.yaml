@@ -16,6 +16,10 @@ services:
     build:
       context: .
       dockerfile: services/python-analytics/Dockerfile
+      args:
+        BUILD_COMMIT: ${BUILD_COMMIT:-unknown}
+        BUILD_SOURCE_STATE: ${BUILD_SOURCE_STATE:-unknown}
+        ANALYTICS_EXTRAS: ${ANALYTICS_EXTRAS:-none}
     environment:
       ANALYTICS_HOST: 0.0.0.0
       ANALYTICS_PORT: "8001"
@@ -24,6 +28,9 @@ services:
       ANALYTICS_LOG_LEVEL: ${ANALYTICS_LOG_LEVEL:-INFO}
       ANALYTICS_MODE: ${ANALYTICS_MODE:-live}
       LLM_PROVIDER: ${LLM_PROVIDER:-stub}
+      ANALYTICS_ML_ENABLED: ${ANALYTICS_ML_ENABLED:-false}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      GROQ_MODEL: ${GROQ_MODEL:-qwen/qwen3-32b}
     ports:
       - "127.0.0.1:${ANALYTICS_PORT:-8001}:8001"
     healthcheck:

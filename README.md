@@ -1,6 +1,6 @@
 # Hackathon App
 
-Aplikácia Dr. House: Java 25, Spring Boot 3.5.16, Thymeleaf, Redis a samostatná Python analytika. Docker predvolene používa `ANALYTICS_MODE=live`: počíta štatistiku zo vstupných záznamov a porovnáva finančné hypotézy pomocou transparentných pravidiel. Incidenty a výsledky sa ukladajú v Redis. Skutočný LLM sa nevolá; `mock` zostáva voliteľný režim označených ukážkových odpovedí.
+Aplikácia Dr. House: Java 25, Spring Boot 3.5.16, Thymeleaf, Redis a samostatná Python analytika. Docker predvolene používa `ANALYTICS_MODE=live`: počíta štatistiku zo vstupných záznamov a porovnáva finančné hypotézy pomocou transparentných pravidiel. Incidenty a výsledky sa ukladajú v Redis. Predvolené demo nepoužíva LLM ani experimentálny ML; voliteľný Groq a ML sú opísané v `docs/INFERENCE_MODES_EN.md`; `mock` zostáva voliteľný režim označených ukážkových odpovedí.
 
 ## Architektúra
 
@@ -23,7 +23,7 @@ Potrebujete Docker s podporou Compose. Z koreňového adresára projektu:
 
 ```powershell
 Copy-Item .env.example .env
-docker compose up --build
+python scripts/start_demo.py
 ```
 
 Kopírovanie `.env` je voliteľné; predvolené hodnoty fungujú aj bez neho. Existujúci `.env` zachovajte a upravte iba potrebné hodnoty. Compose spustí Redis, Python a Java aplikáciu. Java čaká na úspešnú kontrolu dostupnosti Redis a Pythonu. Prvé zostavenie obrazov vyžaduje internet na stiahnutie základných obrazov a závislostí.
@@ -56,7 +56,7 @@ Na stránke incidentu sa posledný vybraný uložený incident obnoví po obnove
 Ďalšiu end-to-end regresnú kontrolu uloženého workflow spustíte cez HTTP API:
 
 ```bash
-ANALYTICS_MODE=live docker compose up -d --build
+python scripts/start_demo.py
 python3 scripts/regression_diagnosis.py
 ```
 
@@ -112,7 +112,7 @@ services/python-analytics/
   analytics_service/settings.py   Jednotné nastavenia služby
   analytics_service/api.py        HTTP vrstva a validácia
   analytics_service/service.py    Rozhranie budúceho spúšťania výpočtov
-  scripts/                        Typované zástupné implementácie
+  scripts/                        Typované štatistické a diagnostické výpočty
   tools/export_schemas.py         Export JSON Schema z modelov
   tests/                          Testy API, kontraktov a nastavení
   pyproject.toml, uv.lock          Závislosti a uzamknuté verzie
@@ -226,3 +226,15 @@ Java health endpointy poskytujú build commit, verziu aplikácie a podporovaný 
 
 
 Limity zápisu incidentov, stránkované API a izolované integračné testy Redis: [BACKEND_STORAGE_SK.md](docs/BACKEND_STORAGE_SK.md).
+
+
+## Rozsah submission a overenie
+
+Submission používa výhradne **syntetické scenáre**. Verejné finančné datasety sa v runtime nepoužívajú; nevyužité súbory bez doloženého pôvodu boli odstránené. Pôvod a obmedzenia sú v [data/README.md](data/README.md).
+
+- [Syntetický benchmark: 24 prípadov a porovnanie vstupov](docs/BENCHMARK_EN.md). Nie je to nezávislá held-out ani public-data accuracy.
+- [Aktuálne výsledky testov](docs/TEST_RESULTS_EN.md), [stav opráv gap analýzy](docs/GAP_RESOLUTION_EN.md).
+- [Trojminútový scenár a screenshoty](docs/DEMO_EN.md), [Devpost checklist](docs/DEVPOST_CHECKLIST_EN.md).
+- [Predvolené pravidlá a voliteľný experimentálny ML/Groq](docs/INFERENCE_MODES_EN.md).
+
+`python scripts/start_demo.py` vyberie live režim a automaticky odovzdá skutočný Git SHA aj clean/dirty do oboch Docker obrazov. Pri priamom `docker compose up` treba BUILD_COMMIT a BUILD_SOURCE_STATE nastaviť ručne; bez dôkazu zostávajú unknown. ZIP bez Git histórie používa unknown, prípadne explicitné build argumenty z manifestu.

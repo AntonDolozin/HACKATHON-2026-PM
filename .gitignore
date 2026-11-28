@@ -8,3 +8,10 @@ __pycache__/
 .uv-cache/
 *.egg-info/
 dist/
+
+.DS_Store
+.vscode/
+node_modules/
+test-results/
+playwright-report/
+services/python-analytics/analytics_service/_build.json

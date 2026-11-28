@@ -53,6 +53,8 @@ def excluded(name: str) -> bool:
     parts = PurePosixPath(name).parts
     if not parts or ".." in parts or PurePosixPath(name).is_absolute():
         return True
+    if "datasets" in parts and "analytics_service" in parts:
+        return True  # Unused datasets have no established provenance in this synthetic-only submission.
     lower = [part.lower() for part in parts]
     if any(part in EXCLUDED_DIRS or part.endswith(".egg-info") for part in lower[:-1]):
         return True

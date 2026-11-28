@@ -1,0 +1,176 @@
+{
+  "data": {
+    "incidentId": "BENCH-002",
+    "title": "VIP clients are closing the premium savings account",
+    "symptoms": [
+      "Four VIP clients closed the premium savings account within 48 hours",
+      "Closures are 7x above the daily baseline"
+    ],
+    "initialHypothesis": {
+      "title": "A competitor raised its savings rates",
+      "description": "Standard analytics attributes the outflow to better interest rates elsewhere."
+    },
+    "sources": [
+      {
+        "id": "transactions",
+        "name": "Core banking transactions",
+        "records": [
+          {
+            "id": "TX-001",
+            "timestamp": "2026-11-10T22:41:07Z",
+            "entityId": "C-1001",
+            "type": "card_payment",
+            "amount": 12.4,
+            "currency": "EUR",
+            "status": "declined",
+            "declineReason": "gateway_timeout"
+          },
+          {
+            "id": "TX-002",
+            "timestamp": "2026-11-10T22:43:52Z",
+            "entityId": "C-1002",
+            "type": "card_payment",
+            "amount": 8.9,
+            "currency": "EUR",
+            "status": "declined",
+            "declineReason": "gateway_timeout"
+          },
+          {
+            "id": "TX-003",
+            "timestamp": "2026-11-10T22:47:15Z",
+            "entityId": "C-1003",
+            "type": "card_payment",
+            "amount": 31.0,
+            "currency": "EUR",
+            "status": "declined",
+            "declineReason": "gateway_timeout"
+          },
+          {
+            "id": "TX-004",
+            "timestamp": "2026-11-11T09:12:00Z",
+            "entityId": "C-1001",
+            "type": "account_closed",
+            "balance": 182400.0,
+            "currency": "EUR"
+          },
+          {
+            "id": "TX-005",
+            "timestamp": "2026-11-11T14:30:00Z",
+            "entityId": "C-1002",
+            "type": "account_closed",
+            "balance": 96250.0,
+            "currency": "EUR"
+          },
+          {
+            "id": "TX-006",
+            "timestamp": "2026-11-11T20:05:00Z",
+            "entityId": "C-1003",
+            "type": "account_closed",
+            "balance": 240100.0,
+            "currency": "EUR"
+          },
+          {
+            "id": "TX-007",
+            "timestamp": "2026-11-10T22:50:30Z",
+            "entityId": "C-2001",
+            "type": "card_payment",
+            "amount": 54.2,
+            "currency": "EUR",
+            "status": "ok"
+          },
+          {
+            "id": "TX-008",
+            "timestamp": "2026-11-12T10:00:00Z",
+            "entityId": "C-2002",
+            "type": "account_closed",
+            "balance": 120000.0,
+            "currency": "EUR"
+          }
+        ]
+      },
+      {
+        "id": "push_log",
+        "name": "Push notification log",
+        "records": [
+          {
+            "id": "PN-001",
+            "timestamp": "2026-11-10T22:41:30Z",
+            "entityId": "C-1001",
+            "template": "payment_declined",
+            "delivered": true
+          },
+          {
+            "id": "PN-002",
+            "timestamp": "2026-11-10T22:44:10Z",
+            "entityId": "C-1002",
+            "template": "payment_declined",
+            "delivered": true
+          },
+          {
+            "id": "PN-003",
+            "timestamp": "2026-11-10T22:47:40Z",
+            "entityId": "C-1003",
+            "template": "payment_declined",
+            "delivered": true
+          }
+        ]
+      },
+      {
+        "id": "crm_tickets",
+        "name": "CRM tickets",
+        "records": [
+          {
+            "id": "CT-001",
+            "timestamp": "2026-11-11T08:55:00Z",
+            "entityId": "C-1001",
+            "topic": "declined_payment_complaint",
+            "text": "My card was declined last night, am I being blocked?"
+          },
+          {
+            "id": "CT-002",
+            "timestamp": "2026-11-11T18:20:00Z",
+            "entityId": "C-2002",
+            "topic": "better_rate_elsewhere",
+            "text": "Another bank offers more for savings."
+          }
+        ]
+      },
+      {
+        "id": "gateway_maintenance",
+        "name": "Payment gateway maintenance log",
+        "records": [
+          {
+            "id": "GM-001",
+            "timestamp": "2026-11-10T22:30:00Z",
+            "component": "payment-gateway",
+            "endTimestamp": "2026-11-10T23:15:00Z",
+            "plannedNotice": false
+          }
+        ]
+      },
+      {
+        "id": "competitor_rates",
+        "name": "Competitor savings rates",
+        "records": [
+          {
+            "id": "CR-001",
+            "timestamp": "2026-11-14T00:00:00Z",
+            "competitor": "Bank B",
+            "previousRatePct": 3.2,
+            "ratePct": 3.9
+          }
+        ]
+      },
+      {
+        "id": "noise",
+        "records": [
+          {
+            "id": "N1",
+            "timestamp": "2026-11-20T00:00:00Z",
+            "headline": "Unrelated quarterly report"
+          }
+        ]
+      }
+    ]
+  }
+}

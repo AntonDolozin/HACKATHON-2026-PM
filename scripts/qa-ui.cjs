@@ -139,6 +139,8 @@ async function verifyMichaelaUi(fs, vm, root) {
   assert('Export contains a timestamp and only the active evidence filter', templates[0].includes("'Exported: ' + new Date().toLocaleString()") && templates[0].includes('VISIBLE EVIDENCE TRAIL') && templates[0].includes('evidenceFilter === \'all\''));
   assert('Dialogs close on backdrop and return focus to their opener', templates[0].includes("if (e.target === $('#dialog')) closeDialog()") && templates[0].includes("addEventListener('close'") && templates[0].includes('dialogTrigger.focus()'));
   assert('Overview history navigation restores its active local view', templates[0].includes("window.addEventListener('popstate'") && templates[0].includes('routeView()'));
+  assert('Homepage exposes a prominent link to the connected product', templates[0].includes('id="analyze-incident-cta"') && templates[0].indexOf('id="analyze-incident-cta"') < templates[0].indexOf('id="overview-view"'));
+  assert('Homepage does not execute the analysis-only script', !/<script[^>]+src=["'][^"']*analysis\.js/.test(templates[0]));
   return { passed: results.length, checks: results };
 }
 

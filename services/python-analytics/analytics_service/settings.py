@@ -17,6 +17,7 @@ class Settings(BaseSettings):
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
     mode: Literal["mock", "live"] = "mock"
     llm_provider: Literal["stub", "groq"] = Field(default="stub", validation_alias="LLM_PROVIDER")
+    ml_enabled: bool = False
     groq_api_key: SecretStr | None = Field(default=None, validation_alias="GROQ_API_KEY")
     groq_model: str = Field(default="qwen/qwen3-32b", validation_alias="GROQ_MODEL")
 

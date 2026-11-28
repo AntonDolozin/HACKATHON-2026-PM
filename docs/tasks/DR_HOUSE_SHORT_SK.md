@@ -1,3 +1,5 @@
+> **Historical planning/audit snapshot.** Version numbers, unfinished-work statements and test counts below describe an earlier revision, not the current product. See [current README](../../README.md), [current verification](../TEST_RESULTS_EN.md) and [gap resolution](../GAP_RESOLUTION_EN.md).
+
 # Dr. House – stručný plán pre 7 ľudí
 
 > Aktuálny stav integrácie a dohodnuté rozhodnutia: [INTEGRATION.md](INTEGRATION.md). Nasledujúci plán zahŕňa aj budúcu implementáciu live analytiky a UI.

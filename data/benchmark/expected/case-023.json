@@ -1,0 +1,6 @@
+{
+  "label": "resource",
+  "rootCause": "Resource saturation on the affected component",
+  "initialIsCorrect": false,
+  "scenario": "non-finance structured sources"
+}

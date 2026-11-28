@@ -1,4 +1,6 @@
-"""Learned probability companion for :mod:`scripts.prediction`.
+"""EXPERIMENTAL, OPT-IN. Independent accuracy and calibration are not established.
+
+Learned probability companion for :mod:`scripts.prediction`.
 
 Why a gradient-boosted tree over (hypothesis, case) pairs
 ---------------------------------------------------------
@@ -32,7 +34,7 @@ The repository has no table of resolved incidents with confirmed causes: the
 three fixtures under ``contracts/examples`` are hand-written UI examples and
 ``data/expected`` asserts API behaviour. So the labels are produced by running
 :func:`scripts.prediction.run` over generated incident compositions. The model
-therefore learns a calibrated, tie-breaking approximation of those rules. It is
+therefore learns an uncalibrated, tie-breaking approximation of those rules. It is
 useful today because it replaces cliff-edge thresholds and ``_tie_key`` ties
 with a graded probability, and it is honest about the upgrade path: swap the
 label source for human-confirmed outcomes, keep everything else.

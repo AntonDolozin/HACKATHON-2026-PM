@@ -1,0 +1,34 @@
+{
+  "baseUrl": "http://127.0.0.1:28380",
+  "browser": "Chromium",
+  "viewports": [
+    {
+      "name": "desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "rootCause": "Gateway disruption and declined-payment notifications preceded account closures",
+      "evidenceReferencesValid": true,
+      "revisionInvalidation": true,
+      "insufficientData": true,
+      "horizontalOverflow": false,
+      "automatedAccessibilityViolations": 0
+    },
+    {
+      "name": "mobile",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "rootCause": "Gateway disruption and declined-payment notifications preceded account closures",
+      "evidenceReferencesValid": true,
+      "revisionInvalidation": true,
+      "insufficientData": true,
+      "horizontalOverflow": false,
+      "automatedAccessibilityViolations": 0
+    }
+  ],
+  "errors": [],
+  "passed": true
+}

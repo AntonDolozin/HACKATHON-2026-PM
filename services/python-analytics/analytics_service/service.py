@@ -1,6 +1,10 @@
 """Fixed typed entry points; mock fixtures never masquerade as live inference."""
 import json
 import logging
+import hashlib
+from collections import OrderedDict
+from threading import RLock
+from time import monotonic
 from datetime import datetime, timezone
 from enum import Enum
 from pathlib import Path
@@ -37,20 +41,24 @@ class ScriptService:
     def __init__(self, settings: Settings | None = None):
         self.settings = settings if settings is not None else get_settings()
         self.mode = self.settings.mode
+        self._statistics_cache = OrderedDict()
+        self._cache_lock = RLock()
 
     def run(self, operation: Operation, data: AnalysisData) -> StatisticsResult | DiagnosisResult:
         model = StatisticsResult if operation is Operation.STATISTICS else DiagnosisResult
         if operation is Operation.STATISTICS:
-            raw = statistics.run(data) if self.mode == "live" else self._mock(operation, data)
+            raw = self._statistics(data) if self.mode == "live" else self._mock(operation, data)
         elif operation is Operation.PREDICTION:
             if self.mode != "live":
                 raw = self._mock(operation, data)
             else:
-                observations = self._observations(data)
+                observations = [] if prediction.is_finance_input(data) else self._observations(data)
                 raw = prediction.run(
                     data,
                     observations=observations,
                     llm_client=get_llm_client(self.settings),
+                    use_ml=self.settings.ml_enabled,
+                    use_llm=self.settings.llm_provider != "stub",
                 )
         else:
             raise ValueError(f"Unsupported analysis operation: {operation!r}")
@@ -58,11 +66,24 @@ class ScriptService:
         self._check_references(result, data)
         return result
 
-    @staticmethod
-    def _observations(data: AnalysisData):
+    def _statistics(self, data):
+        key = hashlib.sha256(data.model_dump_json(by_alias=True).encode()).digest()
+        with self._cache_lock:
+            cached = self._statistics_cache.get(key)
+            if cached and monotonic() - cached[0] < 60:
+                self._statistics_cache.move_to_end(key)
+                return cached[1].model_copy(deep=True)
+            result = StatisticsResult.model_validate(statistics.run(data))
+            self._statistics_cache[key] = (monotonic(), result.model_copy(deep=True))
+            self._statistics_cache.move_to_end(key)
+            while len(self._statistics_cache) > 32:
+                self._statistics_cache.popitem(last=False)
+            return result
+
+    def _observations(self, data: AnalysisData):
         """Use Anton's statistics when available; diagnosis still works without it."""
         try:
-            result = statistics.run(data)
+            result = self._statistics(data)
         except NotImplementedError:
             return None
         except Exception:  # Optional enrichment must not hide the deterministic diagnosis.

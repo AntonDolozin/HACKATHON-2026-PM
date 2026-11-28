@@ -1,0 +1,6 @@
+{
+  "label": "gateway",
+  "rootCause": "Gateway disruption and declined-payment notifications preceded account closures",
+  "initialIsCorrect": false,
+  "scenario": "renamed entities"
+}

@@ -1,43 +1,19 @@
 # Computed finance workflow
 
-Docker Compose defaults to `ANALYTICS_MODE=live`. Open `http://localhost:18080/predictions` (or `/statistics`) and:
+Run `python scripts/start_demo.py`, open `/predictions`, load the synthetic VIP churn sample and choose **Save & analyze**. Java stores the incident in Redis, expands the stored inputs, calls Python and saves validated results under the incident revision. Adding evidence/sources increments the revision and hides older results. The root page now offers a prominent **Analyze incident** link; the overview below it remains explicitly illustrative.
 
-1. Click **Load VIP churn sample**, or import JSON/CSV.
-2. Review the title, symptoms and initial explanation.
-3. Click **Save & analyze**. The incident is stored in Redis; Java loads its stored input, calls Python, validates references and stores results for that revision.
-4. Review source counts, observations, timeline, competing hypotheses and uncertainty.
-5. Reload a saved incident to retrieve results. Editing input in this screen creates a new incident, preserving the original. The API also supports appending evidence/sources to an existing incident, which increments its revision and invalidates old results.
+## Actual computations
 
-The homepage retains its local illustrative dashboard; **Analyze incident** opens the connected workflow. The analysis screen accepts shared-contract JSON or the existing evidence CSV format (`id,source,timestamp,observation`, optional `component`). Arbitrary finance CSVs still need column mapping. Files are limited to 900 KB in the screen; server byte/row limits also apply, including source records.
+`scripts/statistics.py::run` computes typed observations, data quality, source summaries and a timeline directly. It does not delegate to the removed observations.py. Descriptive statistics, missing data, content duplicates, imputation notes, anomalies, temporal changes and correlation observations are covered by Python tests. Correlation/anomaly observations do not establish causation or calibrated probability. Duplicate IDs remain invalid contract input.
 
-## What is calculated
+`scripts/prediction.py::is_finance_input` recognizes the supported finance event semantics. Matching inputs use finance.py. Other source tables are converted to generic evidence with original record IDs and source IDs, so they reach the generic IT-operations engine. Unsupported semantics are explained in uncertainty; arbitrary domains are not promised.
 
-`scripts/statistics.py::run` delegates to `scripts/observations.py`. It counts actual supplied records, summarizes each source, sorts the complete evidence timeline and reports small samples. Missing-value rates use only explicitly supplied cells; absent optional columns are not counted as missing. No fixture baseline, anomaly score or confidence percentage is invented. The dataset-preparation helpers in `statistics.py` remain separate from this incident API; API inputs are never silently imputed or winsorised.
+Finance hypotheses compare (1) maintenance → declined card payment → delivered notification → account closure within 24 hours and (2) a prior competitor rate increase → matching CRM reason → account closure. A candidate needs two distinct clients and two independent source IDs. Exactly one sufficient candidate wins; none or two competing sufficient candidates produce insufficient_data. Missing, late and undelivered notifications cannot complete the gateway chain. Initial hypotheses remain visible and late rate record CR-001 is counter-evidence.
 
-Source records are handled by `scripts/finance.py`; evidence-only IT incidents continue to use the existing diagnosis engine.
+Finance prediction skips unused statistics enrichment. Generic prediction reuses a content-keyed statistics cache (32 entries, 60 seconds, copies on return); changed inputs use a different key. Direct statistics errors are still returned; optional enrichment failure cannot hide diagnosis.
 
-The finance rules compare:
+Default live demo uses deterministic rules with ML disabled and LLM_PROVIDER=stub. Optional inference and its experimental limitations are documented in [INFERENCE_MODES_EN.md](INFERENCE_MODES_EN.md). Finance rule scores/confidence may remain null. No percentage is invented for missing fields.
 
-- **Gateway disruption / notification sequence:** a client's declined card payment occurs within a valid gateway-maintenance window; a delivered declined-payment notification occurs after the decline and before the same client's account closure; the closure is within 24 hours of the decline.
-- **Competitor rates:** a rate increase occurs before a client's CRM ticket citing `better_rate_elsewhere`, followed by the same client's closure.
+## Evaluation and evidence
 
-A candidate needs matching chains for at least two distinct clients across at least two source IDs. Exactly one sufficiently supported candidate produces `completed`; no supported candidate or competing supported candidates produce `insufficient_data`. Repeated events for one client cannot satisfy the two-client rule. Late or undelivered notifications, missing client IDs and rate changes after closure cannot form support chains.
-
-`initialHypothesis.title` is retained. Known rate/disruption wording is matched to its candidate; an unsupported explanation remains an open hypothesis with missing information. Finance conclusions cite only supplied record IDs. The synthetic VIP input produces 15 timeline records, three disruption chains and one unexplained closure. Removing notification evidence changes the computed diagnosis to `insufficient_data`.
-
-These are engineering rules, not a causal estimator, trained model or calibrated probability. Without a baseline, representative control group and actual closure reasons, the output is only the best-supported candidate within the supplied sample. Hypothesis confidence and scores remain unset.
-
-## Demo and LLM
-
-`ANALYTICS_MODE=mock` remains available for the existing canned presentation states and contract tests. Both the health indicator and statistics result label demo mode. Changing an existing `.env` or shell environment may override Compose's default, so select `ANALYTICS_MODE=live` and recreate containers to calculate from input records.
-
-No real LLM is called. Computed finance results use `meta.mode=live` and `meta.llm=none`. The optional stub/provider boundary is preserved for later integration.
-
-## Verification
-
-```powershell
-docker compose up -d --build
-powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/smoke.ps1
-```
-
-The smoke check supports both modes. In live mode it checks the computed result, then removes notifications and checks the changed outcome. Java and Python test suites cover compatibility, actual counts, time order, both finance explanations, missing evidence, unknown initial hypotheses, reference validation and Python source compilation.
+The VIP sample contains 15 records and three supported client chains. Removing notifications returns insufficient_data. [BENCHMARK_EN.md](BENCHMARK_EN.md) reports a frozen 24-case synthetic benchmark, including initial-cause-correct, duplicate, ambiguous, noisy, late and incomplete scenarios, plus symptoms-only ablation. It is not real-world or independent held-out accuracy. See [TEST_RESULTS_EN.md](TEST_RESULTS_EN.md) and [DEMO_EN.md](DEMO_EN.md) for reproducible checks and presentation.

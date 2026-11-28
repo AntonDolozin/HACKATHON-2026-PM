@@ -1,0 +1,13 @@
+{
+  "devDependencies": {
+    "playwright": "1.65.1",
+    "@axe-core/playwright": "4.14.1"
+  },
+  "name": "diamond-dogs-qa",
+  "private": true,
+  "packageManager": "pnpm@11.25.0",
+  "scripts": {
+    "test:ui": "node scripts/qa-ui.cjs",
+    "test:browser": "node scripts/browser_smoke.cjs"
+  }
+}

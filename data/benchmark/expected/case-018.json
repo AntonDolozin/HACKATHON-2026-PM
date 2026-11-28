@@ -1,0 +1,6 @@
+{
+  "label": "insufficient_data",
+  "rootCause": null,
+  "initialIsCorrect": false,
+  "scenario": "undelivered notifications"
+}

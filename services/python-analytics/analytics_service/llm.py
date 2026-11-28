@@ -58,8 +58,8 @@ class GroqLlmClient:
             api_key=self.api_key,
             temperature=0,
             max_tokens=400,
-            timeout=30,
-            max_retries=1,
+            timeout=10,
+            max_retries=0,
         )
         response = model.invoke(
             [

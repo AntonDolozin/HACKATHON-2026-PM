@@ -1,0 +1,44 @@
+{
+  "data": {
+    "title": "Slow API",
+    "symptoms": [
+      "High response time"
+    ],
+    "initialHypothesis": {
+      "title": "More traffic"
+    },
+    "sources": [
+      {
+        "id": "metrics",
+        "records": [
+          {
+            "id": "REC-0",
+            "timestamp": "2026-11-28T12:00:00Z",
+            "observation": "CPU usage increased to 95 percent"
+          }
+        ]
+      },
+      {
+        "id": "change-history",
+        "records": [
+          {
+            "id": "REC-1",
+            "timestamp": "2026-11-28T12:05:00Z",
+            "observation": "CPU saturation rose significantly"
+          }
+        ]
+      },
+      {
+        "id": "application-log",
+        "records": [
+          {
+            "id": "REC-2",
+            "timestamp": "2026-11-28T12:10:00Z",
+            "observation": "Response time rose to 3 seconds"
+          }
+        ]
+      }
+    ],
+    "incidentId": "BENCH-023"
+  }
+}

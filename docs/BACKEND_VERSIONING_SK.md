@@ -43,9 +43,9 @@ Staršie odpovede a výsledky bez poľa contractVersion zostávajú dočasne kom
 - `MISMATCH`: explicitne nekompatibilná verzia; readiness vráti 503.
 - `UNKNOWN`: Python verziu ešte neposkytuje alebo neodpovedá. Pôvodná dostupná služba bez nových polí zostáva kompatibilná; nedostupná závislosť naďalej znamená 503.
 
-### Rozhranie pre Python časť (Anton)
+### Implementované metadáta Pythonu
 
-Python algoritmy ani modely výsledkov sa touto zmenou nemenia. Existujúci Python health endpoint funguje ďalej. Pre úplnú identifikáciu Python zostavenia treba do `/health` doplniť tieto voliteľné polia:
+Python `/health` už poskytuje contractVersion a build. Docker zapíše metadáta do súboru artefaktu, ktorý sa načíta pri štarte; zdrojový checkout bez tohto súboru poctivo vracia unknown. Spúšťač `python scripts/start_demo.py` automaticky odovzdá rovnaký skutočný Git SHA a clean/dirty obom obrazom. Odpoveď má tieto polia:
 
 ```json
 {
@@ -61,7 +61,7 @@ Python algoritmy ani modely výsledkov sa touto zmenou nemenia. Existujúci Pyth
 }
 ```
 
-Java ich už vie zobraziť a overiť. Rozdielny commit Java/Pythonu sám osebe neznamená nekompatibilitu; rozhoduje verzia kontraktu. Bez nových Python polí sa zobrazí unknown, nie falošná zhoda.
+Java ich zobrazuje a overuje; aktuálny zabalený Python preto hlási MATCH. Rozdielny commit Java/Pythonu sám osebe neznamená nekompatibilitu; rozhoduje verzia kontraktu. Bez nových Python polí sa zobrazí unknown, nie falošná zhoda.
 
 ## Súbežné zmeny evidence
 
