@@ -157,12 +157,13 @@ HTTP 501 je očakávaná odpoveď pre zástupnú štatistiku v režime `live`; d
 | Java API | Význam |
 | --- | --- |
 | `GET /api/incidents` | Zoznam incidentov |
-| `POST /api/incidents` | Vytvorenie incidentu: `{"title": "...", "symptoms": [...], "evidence": [...]}`; `id` je voliteľné, inak sa vygeneruje `INC-001`, `INC-002`… Vracia 201 |
+| `POST /api/incidents` | Vytvorenie incidentu: `{"title": "...", "symptoms": [...], "initialHypothesis": {"title": "..."}, "evidence": [...], "sources": [...]}` (polia ako v kontrakte, napr. `contracts/examples/request-vip-churn.json`); `id` je voliteľné, inak sa vygeneruje `INC-001`, `INC-002`… Vracia 201 |
 | `GET /api/incidents/{id}` | Detail incidentu vrátane `revision` |
 | `POST /api/incidents/{id}/evidence` | Pridanie jednej evidence (rovnaký formát ako v kontrakte); zvýši `revision` |
+| `POST /api/incidents/{id}/sources` | Pridanie celého zdroja `{"id": "...", "name": "...", "records": [...]}`; zvýši `revision` |
 | `GET /api/incidents/{id}/analysis` | Uložené výsledky štatistiky a diagnostiky pre aktuálnu `revision`; zastarané výsledky sa vracajú ako `null` |
 
-Požiadavka `{"data":{"incidentId":"INC-001"}}` na `/api/statistics` alebo `/api/predictions` načíta symptómy a evidence z Redis, odošle ich do Pythonu a výsledok uloží pod analyzovanú revíziu. Požiadavka so `symptoms` alebo `evidence` priamo v tele sa odovzdá bez zmeny. Chyby: 404 `INCIDENT_NOT_FOUND`, 409 `INCIDENT_CONFLICT` (duplicitné ID incidentu alebo evidence), 400 `INVALID_REQUEST`, 503 `STORAGE_UNAVAILABLE` pri nedostupnom Redis.
+Požiadavka `{"data":{"incidentId":"INC-001"}}` na `/api/statistics` alebo `/api/predictions` načíta z Redis symptómy, `initialHypothesis`, evidence aj `sources`, odošle ich do Pythonu a výsledok uloží pod analyzovanú revíziu. Voliteľný `mockCase` sa pridá k uloženým dátam pre demo; takýto výsledok sa neukladá. ID evidence a ID záznamov v `sources` musia byť v rámci incidentu jedinečné. Požiadavka so `symptoms` alebo `evidence` priamo v tele sa odovzdá bez zmeny. Chyby: 404 `INCIDENT_NOT_FOUND`, 409 `INCIDENT_CONFLICT` (duplicitné ID incidentu, zdroja, evidence alebo záznamu), 400 `INVALID_REQUEST`, 503 `STORAGE_UNAVAILABLE` pri nedostupnom Redis.
 
 Kľúče Redis: `incident:{id}` (JSON), `incidents` (množina ID), `incident:seq` (počítadlo ID) a `analysis:{id}:{revision}:{statistics|diagnosis}` s TTL `INCIDENTS_ANALYSIS_TTL` (predvolene 24 h).
 
