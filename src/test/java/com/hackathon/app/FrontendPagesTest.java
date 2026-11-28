@@ -45,11 +45,13 @@ class FrontendPagesTest {
                 .andExpect(content().string(containsString("prefers-reduced-motion")));
     }
     @Test
-    void overviewLabelsIllustrationsAndOffersOneClickIncidentAnalysis() throws Exception {
+    void overviewKeepsIncidentAnalysisInNavigationWithoutPageCtas() throws Exception {
         mvc.perform(get("/")).andExpect(status().isOk())
                 .andExpect(content().string(containsString("Illustrative overview · synthetic data")))
                 .andExpect(content().string(containsString("not computed from saved incidents")))
-                .andExpect(content().string(containsString("id=\"analyze-incident-cta\" href=\"/predictions\"")))
+                .andExpect(content().string(containsString("data-nav=\"incident-analysis\"")))
+                .andExpect(content().string(not(containsString("id=\"analyze-incident-cta\""))))
+                .andExpect(content().string(not(containsString("Start an incident analysis"))))
                 .andExpect(content().string(containsString("src=\"/js/app.js\"")));
         mvc.perform(get("/predictions")).andExpect(status().isOk())
                 .andExpect(content().string(containsString("id=\"sample\"")))

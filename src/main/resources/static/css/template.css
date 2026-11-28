@@ -2170,11 +2170,10 @@ dialog p {
     }
 }
 /* Dashboard scenarios are illustrative; incident analysis uses the service below Predictions. */
-.overview-disclosure { display:flex; align-items:center; justify-content:space-between; gap:24px; margin:0 0 25px; padding:19px 21px; border:1px solid #cad9b8; border-radius:8px; background:#edf4e2; }
+.overview-disclosure { margin:0 0 25px; padding:19px 21px; border:1px solid #cad9b8; border-radius:8px; background:#edf4e2; }
 .overview-disclosure strong { display:block; font-size:13px; font-weight:600; color:#385d2c; margin-bottom:7px; }
 .overview-disclosure p { max-width:720px; font-size:11px; line-height:1.75; color:#687e57; }
-.overview-cta { flex-shrink:0; display:inline-block; text-decoration:none; line-height:1.5; }
-@media(max-width:760px) { .overview-disclosure { align-items:flex-start; flex-direction:column; gap:14px; padding:17px; } .overview-cta { white-space:normal; } }
+@media(max-width:760px) { .overview-disclosure { padding:17px; } }
 
 .overview-start {
     margin: 20px 0 30px

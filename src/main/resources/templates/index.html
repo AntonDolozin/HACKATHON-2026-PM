@@ -79,7 +79,7 @@
                     <div>
                         <h1 id="page-title">Connect the dots. Find the signal.</h1>
                         <p id="page-subtitle">Illustrative dashboard with synthetic records. Open Analyze incident to calculate from saved or imported data.</p>
-                    </div><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><a class="primary" id="analyze-incident-cta" href="/predictions" th:href="@{/predictions}" style="text-decoration:none">Analyze incident →</a><button class="primary" id="new-investigation"><span>＋</span> Explore illustrative scenarios</button></div>
+                    </div><button class="primary" id="new-investigation"><span>＋</span> Explore illustrative scenarios</button>
                 </div>
             </section>
             <div id="overview-view">
@@ -89,7 +89,6 @@
                         <p>The dashboard below is a local presentation demo. Its figures and heuristic scores are not computed from saved incidents.</p>
                         <p id="overview-service-status" role="status" aria-live="polite">Use Predictions to review the demo analysis or run your own incident.</p>
                     </div>
-                    <button class="primary overview-cta" type="button" data-open-incident-analysis>Analyze incident →</button>
                 </section>
                 <section class="stats" aria-label="Demo dataset summary">
                     <article><span>Active investigations <svg>
@@ -117,12 +116,11 @@
                     <div class="panel-heading">
                         <div>
                             <h3>Choose how to continue</h3>
-                            <p>Explore a curated research question or analyze your own records.</p>
+                            <p>Explore a curated research question and inspect its evidence trail.</p>
                         </div>
                     </div>
                     <div class="overview-actions">
                         <button class="secondary" type="button" data-nav="investigations">Browse investigations</button>
-                        <button class="primary" type="button" data-open-incident-analysis>Start an incident analysis</button>
                     </div>
                 </section>
             </div>
@@ -504,11 +502,6 @@
         function methodology() { modal('<div class="eyebrow">TRANSPARENT BY DESIGN</div><h2 id="dialog-title">How evidence becomes a view</h2><p>This prototype uses invented baskets, metrics and source records, dated November 2026. No live feeds are connected.</p><ol class="method-list"><li><strong>Check the record.</strong> Missing values are excluded. The default reliability threshold removes weak sources.</li><li><strong>Group related evidence.</strong> Records from the same source family are averaged to reduce double counting. Families are assumed independent for this demo.</li><li><strong>Weigh both sides.</strong> Each family contributes its mean reliability. Its supporting share is weighted by record reliability. Support is the sum of these supporting contributions divided by total family weight, rounded to a whole number.</li><li><strong>Check coverage.</strong> Fewer than three families triggers a coverage warning. Support below 60 flags sensitivity; below 50 favors counter-evidence.</li><li><strong>Keep the uncertainty.</strong> Scores are heuristic support, not probabilities or forecasts. Reliability ratings are illustrative inputs. No causal or investment conclusion is established.</li></ol><p class="dialog-note">The evidence quality tile is the rounded mean of the 15 records with known reliability. Sparklines are illustrative trends, not recorded price series.</p>'); }
         $('#search').addEventListener('input', renderCards); $('#sector').addEventListener('change', renderCards); $('#noise-filter').addEventListener('change', update); $('#reliability').addEventListener('input', update);
         document.addEventListener('click', e => {
-            const openAnalysis = e.target.closest('[data-open-incident-analysis]');
-            if (openAnalysis) {
-                navigate('incident-analysis');
-                return;
-            }
             const c = e.target.closest('[data-case]');
             if (c) {
                 selectCase(c.dataset.case);
