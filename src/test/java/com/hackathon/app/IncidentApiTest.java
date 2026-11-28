@@ -163,7 +163,7 @@ class IncidentApiTest {
         String forwarded = objectMapper.createObjectNode().set("data", demo).toString();
         python.expect(requestTo("http://127.0.0.1:8001/v1/statistics"))
                 .andExpect(org.springframework.test.web.client.match.MockRestRequestMatchers.content().json(forwarded))
-                .andRespond(withSuccess(example("statistics-result.json"), MediaType.APPLICATION_JSON));
+                .andRespond(withSuccess(example("statistics-vip-churn.json"), MediaType.APPLICATION_JSON));
         mvc.perform(post("/api/statistics").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"data\":{\"incidentId\":\"INC-001\"}}"))
                 .andExpect(status().isOk());
@@ -180,6 +180,53 @@ class IncidentApiTest {
                         .content("{\"data\":{\"incidentId\":\"INC-001\",\"mockCase\":\"initial_confirmed\"}}"))
                 .andExpect(status().isOk());
         mvc.perform(get("/api/incidents/INC-001/analysis"))
+                .andExpect(jsonPath("$.diagnosis").value(nullValue()));
+    }
+
+    @Test
+    void diagnosisByIdIsStoredAndOutdatedAfterEvidenceChange() throws Exception {
+        createIncident("""
+                {"title":"Slow API","symptoms":["High response time"],"evidence":[%s]}""".formatted(EVIDENCE_E1));
+
+        python.expect(requestTo("http://127.0.0.1:8001/v1/predictions"))
+                .andExpect(method(HttpMethod.POST))
+                .andExpect(org.springframework.test.web.client.match.MockRestRequestMatchers.content()
+                        .json(example("analysis-request.json")))
+                .andRespond(withSuccess(example("diagnosis-result.json"), MediaType.APPLICATION_JSON));
+        mvc.perform(post("/api/predictions").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"data\":{\"incidentId\":\"INC-001\"}}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("insufficient_data"));
+
+        mvc.perform(get("/api/incidents/INC-001/analysis")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.diagnosis.status").value("insufficient_data"))
+                .andExpect(jsonPath("$.diagnosis.hypotheses[0].supportingEvidenceIds[0]").value("E1"));
+
+        addEvidence(EVIDENCE_E2).andExpect(status().isOk());
+        mvc.perform(get("/api/incidents/INC-001/analysis")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.revision").value(2))
+                .andExpect(jsonPath("$.diagnosis").value(nullValue()));
+    }
+
+    @Test
+    void invalidPythonDiagnosisIsRejectedAndNotStored() throws Exception {
+        createIncident("""
+                {"title":"Slow API","symptoms":["High response time"],"evidence":[%s]}""".formatted(EVIDENCE_E1));
+
+        python.expect(requestTo("http://127.0.0.1:8001/v1/predictions"))
+                .andExpect(method(HttpMethod.POST))
+                .andRespond(withSuccess("""
+                        {"incidentId":"INC-001","status":"completed","rootCause":"Retry configuration change",
+                         "hypotheses":[{"id":"H1","title":"Retry configuration change",
+                           "supportingEvidenceIds":["E404"],"contradictingEvidenceIds":[],
+                           "missingInformation":[]}],
+                         "explanation":"Synthetic invalid result."}""", MediaType.APPLICATION_JSON));
+        mvc.perform(post("/api/predictions").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"data\":{\"incidentId\":\"INC-001\"}}"))
+                .andExpect(status().isBadGateway())
+                .andExpect(jsonPath("$.code").value("ANALYTICS_INVALID_RESULT"));
+
+        mvc.perform(get("/api/incidents/INC-001/analysis")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.diagnosis").value(nullValue()));
     }
 

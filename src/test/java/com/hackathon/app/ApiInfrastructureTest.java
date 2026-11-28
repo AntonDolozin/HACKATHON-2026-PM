@@ -135,7 +135,8 @@ class ApiInfrastructureTest {
         org.mockito.Mockito.when(repository.findAll()).thenThrow(new org.springframework.dao.DataAccessResourceFailureException("private Redis address"));
         var gateway = org.mockito.Mockito.mock(com.hackathon.app.analytics.AnalyticsGateway.class);
         var controller = new com.hackathon.app.server.webservice.IncidentController(
-                new com.hackathon.app.service.IncidentService(repository, gateway));
+                new com.hackathon.app.service.IncidentService(repository, gateway,
+                        new com.hackathon.app.service.AnalysisResultValidator()));
         MockMvc isolated = MockMvcBuilders.standaloneSetup(controller)
                 .setControllerAdvice(new com.hackathon.app.server.webservice.IncidentExceptionHandler(),
                         new AnalyticsExceptionHandler(mapper)).addFilters(new RequestIdFilter()).build();

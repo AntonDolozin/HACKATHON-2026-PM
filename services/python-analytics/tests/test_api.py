@@ -33,12 +33,42 @@ class ApiTest(unittest.TestCase):
         self.assertEqual(200, status)
         self.assertEqual("mock", body["mode"])
 
-    def test_both_operations_are_explicit_stubs(self):
-        for path in ("/v1/statistics", "/v1/predictions"):
-            with self.subTest(path=path):
-                status, body = self.request(path, settings=Settings(_env_file=None, mode="live"))
-                self.assertEqual(501, status)
-                self.assertEqual("NOT_IMPLEMENTED", body["code"])
+    def test_statistics_remains_a_stub_and_prediction_is_available(self):
+        status, body = self.request("/v1/statistics", settings=Settings(_env_file=None, mode="live"))
+        self.assertEqual(501, status)
+        self.assertEqual("NOT_IMPLEMENTED", body["code"])
+
+        status, body = self.request("/v1/predictions", settings=Settings(_env_file=None, mode="live"))
+        self.assertEqual(200, status)
+        self.assertEqual("insufficient_data", body["status"])
+        self.assertIsNone(body["rootCause"])
+        self.assertEqual([], body["hypotheses"])
+
+    def test_prediction_returns_an_evidence_based_result_over_http(self):
+        payload = {"data": {
+            "incidentId": "INC-HTTP",
+            "symptoms": ["High response time"],
+            "evidence": [
+                {"id": "E1", "source": "change-history", "timestamp": "2026-11-28T11:55:00Z",
+                 "observation": "Retry limit was raised from 3 to 10"},
+                {"id": "E2", "source": "application-log", "timestamp": "2026-11-28T12:00:00Z",
+                 "component": "api", "observation": "Request retries increased significantly"},
+                {"id": "E3", "source": "metrics", "timestamp": "2026-11-28T12:05:00Z",
+                 "observation": "p95 response time rose to 3.2 seconds"},
+            ],
+        }}
+        status, body = self.request("/v1/predictions", json.dumps(payload).encode(),
+                                    settings=Settings(_env_file=None, mode="live"))
+
+        self.assertEqual(200, status)
+        self.assertEqual("completed", body["status"])
+        self.assertIn("Retry", body["rootCause"])
+        known = {item["id"] for item in payload["data"]["evidence"]}
+        for hypothesis in body["hypotheses"]:
+            self.assertLessEqual(
+                set(hypothesis["supportingEvidenceIds"]) | set(hypothesis["contradictingEvidenceIds"]),
+                known,
+            )
 
     def test_shared_request_reaches_both_fixed_operations(self):
         class CaptureService:
