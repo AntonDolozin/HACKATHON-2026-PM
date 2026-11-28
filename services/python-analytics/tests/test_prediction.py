@@ -182,6 +182,56 @@ class InsufficientAndContradictoryEvidenceTest(unittest.TestCase):
         self.assertIn("No symptoms or evidence", result.explanation)
 
 
+class DuplicateEvidenceTest(unittest.TestCase):
+    def test_duplicate_records_do_not_create_an_evidence_lead(self):
+        data = incident(
+            ["High response time"],
+            [
+                evidence("E1", "change-history", "2026-11-28T11:50:00Z",
+                         "Retry limit was raised from 3 to 10"),
+                evidence("E2", "application-log", "2026-11-28T11:55:00Z",
+                         "Request retries increased significantly"),
+                evidence("E2-COPY", "application-log", "2026-11-28T11:55:00Z",
+                         "Request retries increased significantly"),
+                evidence("E3", "deployment-log", "2026-11-28T11:45:00Z",
+                         "A configuration release was deployed at 11:45"),
+                evidence("C1", "change-history", "2026-11-28T11:30:00Z",
+                         "The configuration change was rolled back at 11:30"),
+                evidence("C2", "application-log", "2026-11-28T11:31:00Z",
+                         "The retry setting was not changed"),
+                evidence("E4", "metrics", "2026-11-28T12:05:00Z",
+                         "p95 response time rose to 3.2 seconds"),
+            ],
+        )
+
+        result = prediction.run(data)
+
+        self.assertEqual("insufficient_data", result.status)
+        configuration = hypothesis(result, "Retry")
+        self.assertEqual(["E3", "E1", "E2"], configuration.supporting_evidence_ids)
+        self.assertNotIn("E2-COPY", used_ids(result))
+
+    def test_identical_text_from_two_sources_is_independent_support(self):
+        data = incident(
+            ["High response time"],
+            [
+                evidence("E1", "metrics", "2026-11-28T11:55:00Z",
+                         "CPU usage increased from 40% to 95%"),
+                evidence("E2", "application-log", "2026-11-28T11:55:00Z",
+                         "CPU usage increased from 40% to 95%"),
+                evidence("E3", "metrics", "2026-11-28T12:05:00Z",
+                         "p95 response time rose to 3 seconds"),
+            ],
+        )
+
+        result = prediction.run(data)
+
+        self.assertEqual("completed", result.status)
+        resource = hypothesis(result, "Resource saturation")
+        self.assertEqual(["E1", "E2"], resource.supporting_evidence_ids)
+        self.assertIn("2 independent source", resource.rationale)
+
+
 class NoiseTest(unittest.TestCase):
     def test_unrelated_evidence_is_not_referenced(self):
         data = incident(
