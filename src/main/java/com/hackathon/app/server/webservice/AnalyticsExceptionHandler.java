@@ -3,6 +3,7 @@ package com.hackathon.app.server.webservice;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.hackathon.app.analytics.PayloadTooLargeException;
 import com.hackathon.app.server.RequestIds;
+import com.hackathon.app.service.InvalidAnalyticsResultException;
 import org.springframework.http.*;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -63,6 +64,11 @@ public class AnalyticsExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(PayloadTooLargeException.class)
     ResponseEntity<ApiError> tooLarge(PayloadTooLargeException error) {
         return response(413, "PAYLOAD_TOO_LARGE", "The request exceeds the configured size limit.");
+    }
+
+    @ExceptionHandler(InvalidAnalyticsResultException.class)
+    ResponseEntity<ApiError> invalidAnalyticsResult(InvalidAnalyticsResultException error) {
+        return response(502, "ANALYTICS_INVALID_RESULT", error.getMessage());
     }
 
     @ExceptionHandler(Exception.class)

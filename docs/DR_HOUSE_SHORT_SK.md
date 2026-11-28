@@ -6,7 +6,7 @@
 
 Odhaľovať skrytú príčinu problému z viacerých zdrojov, porovnávať hypotézy a ukázať dôkazy. Pri nedostatku údajov priznať neistotu. Zvolená doména: **financie (odchod VIP klientov)**.
 
-Hotová kostra: **Java 25 / Spring Boot 3.5.16 + Thymeleaf + Redis + samostatný Python servis**. Java beží na 8080, Python na 8001, Redis na 6379. Analytika a ukladanie ešte nie sú implementované; mock API vracia označené ukážky; live API vracia 501. Typované kontrakty sú v `contracts/`; Compose spúšťa Java, Python a Redis. Python závislosti sú v `pyproject.toml` a `uv.lock`. Postup spustenia je v koreňovom README.
+Hotová kostra: **Java 25 / Spring Boot 3.5.16 + Thymeleaf + Redis + samostatný Python servis**. Java beží na 8080, Python na 8001, Redis na 6379. Diagnostika je implementovaná ako deterministická heuristika; štatistika zostáva `501` a `mock` režim vracia označené ukážky. Typované kontrakty sú v `contracts/`; Compose spúšťa Java, Python a Redis. Python závislosti sú v `pyproject.toml` a `uv.lock`. Postup spustenia je v koreňovom README.
 
 ## Rozdelenie úloh
 
