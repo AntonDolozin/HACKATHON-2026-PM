@@ -52,7 +52,7 @@ def create_application(script_service=None, settings=None):
             if path == "/health":
                 if method != "GET":
                     return fail(HTTPStatus.METHOD_NOT_ALLOWED, "METHOD_NOT_ALLOWED", "HTTP method is not supported.", extra_headers=[("Allow", "GET")])
-                return reply(HTTPStatus.OK, {"status": "ok", "service": "python-analytics", "mode": config.mode})
+                return reply(HTTPStatus.OK, {"status": "ok", "service": "python-analytics", "mode": config.mode, "llm": config.llm_provider})
             if path not in ROUTES and path != "/v1/imports":
                 return fail(HTTPStatus.NOT_FOUND, "NOT_FOUND", "Endpoint not found.")
             if method != "POST":

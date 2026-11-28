@@ -90,7 +90,8 @@ public class IncidentService {
     private <T> T analyse(AnalysisRequest request, AnalysisKind kind, Function<AnalysisRequest, T> operation,
                           BiFunction<AnalysisRequest, T, T> validation) {
         AnalysisData data = request.data();
-        boolean storedIncident = data.incidentId() != null && data.symptoms().isEmpty() && data.evidence().isEmpty();
+        boolean storedIncident = data.incidentId() != null && data.symptoms().isEmpty() && data.evidence().isEmpty()
+                && data.sources().isEmpty() && data.title() == null && data.initialHypothesis() == null && data.mockCase() == null;
         if (!storedIncident) {
             return validation.apply(request, operation.apply(request));
         }

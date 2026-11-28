@@ -31,7 +31,7 @@ class ApiTest(unittest.TestCase):
     def test_health(self):
         status, body = self.request("/health", method="GET")
         self.assertEqual(200, status)
-        self.assertEqual("live", body["mode"])
+        self.assertEqual("mock", body["mode"])
 
     def test_statistics_remains_a_stub_and_prediction_is_available(self):
         status, body = self.request("/v1/statistics", settings=Settings(_env_file=None, mode="live"))

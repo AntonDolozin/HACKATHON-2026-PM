@@ -47,6 +47,39 @@ class AnalysisResultValidatorTest {
     }
 
     @Test
+    void acceptsRootCauseHypothesisIdWithoutRootCauseText() {
+        DiagnosisResult result = new DiagnosisResult(null, "INC-1", DiagnosisResult.Status.ROOT_CAUSE_FOUND,
+                null,
+                List.of(new DiagnosisResult.Hypothesis("H1", "Retry configuration change", false, "confirmed",
+                        null, null, null, List.of("E1"), List.of(), List.of())),
+                "Supported by E1.", "H1", null, List.of(), List.of(), null);
+
+        assertDoesNotThrow(() -> validator.validate(request, result));
+    }
+
+    @Test
+    void rejectsRootCauseTextThatDisagreesWithTheHypothesisId() {
+        DiagnosisResult result = new DiagnosisResult(null, "INC-1", DiagnosisResult.Status.ROOT_CAUSE_FOUND,
+                "Traffic growth",
+                List.of(new DiagnosisResult.Hypothesis("H1", "Retry configuration change", false, "confirmed",
+                        null, null, null, List.of("E1"), List.of(), List.of())),
+                "Supported by E1.", "H1", null, List.of(), List.of(), null);
+
+        assertThrows(InvalidAnalyticsResultException.class, () -> validator.validate(request, result));
+    }
+
+    @Test
+    void rejectsInsufficientDataThatStillNamesARootCauseHypothesis() {
+        DiagnosisResult result = new DiagnosisResult(null, "INC-1", DiagnosisResult.Status.INSUFFICIENT_DATA,
+                null,
+                List.of(new DiagnosisResult.Hypothesis("H1", "Retry configuration change", false, "open",
+                        null, null, null, List.of("E1"), List.of(), List.of())),
+                "Only correlation is available.", "H1", null, List.of(), List.of(), null);
+
+        assertThrows(InvalidAnalyticsResultException.class, () -> validator.validate(request, result));
+    }
+
+    @Test
     void rejectsUnknownEvidenceReferences() {
         DiagnosisResult result = diagnosis("INC-1", DiagnosisResult.Status.COMPLETED,
                 "Retry configuration change", List.of("E404"), List.of(), "Retry configuration change");
@@ -104,10 +137,11 @@ class AnalysisResultValidatorTest {
 
     @Test
     void rejectsStatisticsThatReferenceUnknownEvidence() {
-        StatisticsResult result = new StatisticsResult("INC-1",
-                List.of(new StatisticsResult.Observation("O1", "Retries increased", List.of("E404"))),
-                new StatisticsResult.DataQuality(1, List.of(), List.of()),
-                List.of());
+        StatisticsResult result = new StatisticsResult(null, "INC-1",
+                List.of(new StatisticsResult.Observation("O1", "Retries increased", null, null, null,
+                        null, null, null, List.of("E404"))),
+                new StatisticsResult.DataQuality(1, List.of(), List.of(), List.of()),
+                List.of(), List.of(), null);
 
         assertThrows(InvalidAnalyticsResultException.class, () -> validator.validate(request, result));
     }

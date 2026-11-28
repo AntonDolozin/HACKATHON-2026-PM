@@ -55,7 +55,7 @@ class ScriptServiceTest(unittest.TestCase):
             result = ScriptService(LIVE).run(Operation.PREDICTION, DATA)
 
         self.assertIs(DIAGNOSIS, result)
-        self.assertIsNone(prediction_run.call_args.kwargs["observations"])
+        self.assertIsNone(prediction_run.call_args.kwargs.get("observations"))
 
     def test_statistics_failure_does_not_hide_the_diagnosis(self):
         with patch("analytics_service.service.statistics.run", side_effect=RuntimeError("boom")), \
@@ -64,7 +64,7 @@ class ScriptServiceTest(unittest.TestCase):
             result = ScriptService(LIVE).run(Operation.PREDICTION, DATA)
 
         self.assertIs(DIAGNOSIS, result)
-        self.assertIsNone(prediction_run.call_args.kwargs["observations"])
+        self.assertIsNone(prediction_run.call_args.kwargs.get("observations"))
 
     def test_unknown_operation_cannot_select_an_arbitrary_script(self):
         with self.assertRaises(ValueError):

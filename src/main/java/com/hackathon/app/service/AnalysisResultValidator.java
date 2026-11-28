@@ -6,8 +6,10 @@ import com.hackathon.app.analytics.model.Evidence;
 import com.hackathon.app.analytics.model.StatisticsResult;
 import org.springframework.stereotype.Component;
 
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
@@ -48,6 +50,7 @@ public class AnalysisResultValidator {
         Set<String> known = knownEvidenceIds(request);
         Set<String> ids = new HashSet<>();
         Set<String> titles = new HashSet<>();
+        Map<String, String> titleById = new HashMap<>();
         for (DiagnosisResult.Hypothesis hypothesis : optionalList(result.hypotheses())) {
             if (hypothesis == null) throw invalid("Diagnosis result contains a null hypothesis");
             requireText(hypothesis.id(), "hypothesis id");
@@ -56,6 +59,7 @@ public class AnalysisResultValidator {
                 throw invalid("Diagnosis result contains duplicate hypothesis ID " + hypothesis.id());
             }
             titles.add(hypothesis.title());
+            titleById.put(hypothesis.id(), hypothesis.title());
             Set<String> supporting = requireReferences(
                     known, hypothesis.supportingEvidenceIds(), "hypothesis " + hypothesis.id());
             Set<String> contradicting = requireReferences(
@@ -74,17 +78,25 @@ public class AnalysisResultValidator {
             }
         }
         if (result.status() == DiagnosisResult.Status.INSUFFICIENT_DATA) {
-            if (result.rootCause() != null) {
-                throw invalid("An insufficient_data diagnosis must not report a rootCause");
+            if (result.rootCause() != null || result.rootCauseHypothesisId() != null) {
+                throw invalid("An insufficient_data diagnosis must not report a root cause");
             }
         } else {
-            requireText(result.rootCause(), "rootCause");
-            if (!titles.contains(result.rootCause())) {
+            boolean byTitle = result.rootCause() != null;
+            boolean byId = result.rootCauseHypothesisId() != null;
+            if (!byTitle && !byId) {
+                throw invalid("A " + result.status() + " diagnosis must name one of its hypotheses");
+            }
+            if (byTitle && !titles.contains(result.rootCause())) {
                 throw invalid("rootCause must name one of the reported hypotheses");
             }
-        }
-        if (result.rootCauseHypothesisId() != null && !ids.contains(result.rootCauseHypothesisId())) {
-            throw invalid("rootCauseHypothesisId must name one of the reported hypotheses");
+            if (byId && !ids.contains(result.rootCauseHypothesisId())) {
+                throw invalid("rootCauseHypothesisId must name one of the reported hypotheses");
+            }
+            if (byTitle && byId
+                    && !result.rootCause().equals(titleById.get(result.rootCauseHypothesisId()))) {
+                throw invalid("rootCause and rootCauseHypothesisId must name the same hypothesis");
+            }
         }
         for (DiagnosisResult.EvidenceStep step : optionalList(result.evidenceChain())) {
             if (step == null) throw invalid("Diagnosis result contains a null evidence step");

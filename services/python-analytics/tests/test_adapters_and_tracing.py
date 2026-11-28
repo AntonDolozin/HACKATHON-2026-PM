@@ -31,7 +31,7 @@ def invoke(path, payload=None, request_id=None, method="POST", settings=None, **
     def start_response(status, headers):
         response["status"] = int(status.split()[0])
         response["headers"] = dict(headers)
-    body = b"".join(create_application(settings=settings or Settings(_env_file=None))(environ, start_response))
+    body = b"".join(create_application(settings=settings or Settings(_env_file=None, mode="live"))(environ, start_response))
     return response["status"], json.loads(body), response["headers"]
 
 

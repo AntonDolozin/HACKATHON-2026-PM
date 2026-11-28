@@ -1,0 +1,60 @@
+{
+  "contractVersion": "0.1",
+  "incidentId": "INC-001",
+  "status": "root_cause_found",
+  "rootCauseHypothesisId": "H2",
+  "confidence": 0.86,
+  "hypotheses": [
+    {
+      "id": "H1",
+      "title": "A competitor raised its savings rates",
+      "obvious": true,
+      "verdict": "rejected",
+      "score": 0.18,
+      "rationale": "Only one closure (C-2002) cites better rates elsewhere.",
+      "rejectionReason": "The competitor rate rise (CR-001, 2026-11-14) happened after three of the four closures, so it cannot have caused them.",
+      "supportingEvidenceIds": ["CT-002"],
+      "contradictingEvidenceIds": ["CR-001", "TX-004", "TX-005", "TX-006"],
+      "missingInformation": ["Competitor rate history before 2026-11-05"]
+    },
+    {
+      "id": "H2",
+      "title": "Gateway maintenance and declined-payment notifications preceded VIP account closures",
+      "obvious": false,
+      "verdict": "confirmed",
+      "score": 0.91,
+      "rationale": "All three closures were preceded, within 24 h, by a payment declined only because the gateway was under unannounced maintenance, and by a push notification about it.",
+      "rejectionReason": null,
+      "supportingEvidenceIds": ["GM-001", "TX-001", "TX-002", "TX-003", "PN-001", "PN-002", "PN-003", "CT-001", "TX-004", "TX-005", "TX-006"],
+      "contradictingEvidenceIds": ["TX-008"],
+      "missingInformation": ["Number of non-VIP clients who received the same notification"]
+    },
+    {
+      "id": "H3",
+      "title": "Seasonal year-end outflow",
+      "obvious": false,
+      "verdict": "rejected",
+      "score": 0.07,
+      "rationale": "Seasonal outflow is spread over weeks, not concentrated in 24 hours after a specific event.",
+      "rejectionReason": "Closures are clustered within 24 h of a declined payment, which a seasonal pattern does not explain.",
+      "supportingEvidenceIds": [],
+      "contradictingEvidenceIds": ["TX-004", "TX-005", "TX-006"],
+      "missingInformation": ["Closure rates for the same period in previous years"]
+    }
+  ],
+  "evidenceChain": [
+    { "step": 1, "statement": "Three VIP clients closed their accounts on 2026-11-11.", "evidenceIds": ["TX-004", "TX-005", "TX-006"] },
+    { "step": 2, "statement": "Each of them had a card payment declined between 22:41 and 22:47 on 2026-11-10.", "evidenceIds": ["TX-001", "TX-002", "TX-003"] },
+    { "step": 3, "statement": "The declines fall inside an unannounced gateway maintenance window (22:30-23:15).", "evidenceIds": ["GM-001"] },
+    { "step": 4, "statement": "Each client received a 'payment declined' push within 32 seconds of the decline.", "evidenceIds": ["PN-001", "PN-002", "PN-003"] },
+    { "step": 5, "statement": "One client contacted support about the declined payment before closing.", "evidenceIds": ["CT-001"] },
+    { "step": 6, "statement": "The competitor rate rise came three days after the first closure, so it cannot be the trigger.", "evidenceIds": ["CR-001"] },
+    { "step": 7, "statement": "A successful payment is recorded for a different client; the sample does not establish whether that client later left.", "evidenceIds": ["TX-007"] }
+  ],
+  "explanation": "The obvious explanation (competitor rates) fails on timing. The common factor of the closures is a false decline caused by gateway maintenance, followed by a push notification.",
+  "uncertainty": [
+    "Only three closures support the main hypothesis.",
+    "The closure of C-2002 is not explained by H2 and is consistent with H1."
+  ],
+  "meta": { "mode": "mock", "llm": "stub", "generatedAt": "2026-11-28T12:00:00Z" }
+}

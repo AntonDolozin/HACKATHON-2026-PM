@@ -9,9 +9,10 @@ version 0.1: this engine still emits the same core fields (`status`, `rootCause`
 defaults, so the Java models, JSON Schemas and frontend examples remain valid.
 
 `POST /api/predictions` on Java forwards to `POST /v1/predictions` on Python.
-In `ANALYTICS_MODE=live` (the default) this engine runs; `/v1/statistics` remains
-a `501 NOT_IMPLEMENTED` stub until Anton implements it. `mock` mode returns
-labelled demo fixtures instead of running the engine.
+In `ANALYTICS_MODE=live` this engine runs; `/v1/statistics` remains a
+`501 NOT_IMPLEMENTED` stub until Anton implements it. `ANALYTICS_MODE=mock` is
+the default demo mode and returns labelled fixtures instead of running the
+engine. The Docker demo uses `mock`; enable `live` to evaluate real evidence.
 
 ## What the engine does
 

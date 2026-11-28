@@ -60,8 +60,12 @@ class ScriptService:
         if operation is Operation.STATISTICS:
             raw = statistics.run(data) if self.mode == "live" else self._mock(operation, data)
         elif operation is Operation.PREDICTION:
-            raw = (prediction.run(data, observations=self._observations(data))
-                   if self.mode == "live" else self._mock(operation, data))
+            if self.mode != "live":
+                raw = self._mock(operation, data)
+            else:
+                observations = self._observations(data)
+                raw = (prediction.run(data) if observations is None
+                       else prediction.run(data, observations=observations))
         else:
             raise ValueError(f"Unsupported analysis operation: {operation!r}")
         result = model.model_validate(raw)
