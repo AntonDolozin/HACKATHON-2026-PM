@@ -33,19 +33,12 @@ class ApiTest(unittest.TestCase):
         self.assertEqual(200, status)
         self.assertEqual("mock", body["mode"])
 
-<<<<<<< HEAD
-    def test_statistics_runs_and_prediction_is_available(self):
+    def test_live_statistics_and_prediction_are_available(self):
         status, body = self.request("/v1/statistics", settings=Settings(_env_file=None, mode="live"))
         self.assertEqual(200, status)
         self.assertEqual("0.1", body["contractVersion"])
         self.assertEqual(0, body["dataQuality"]["inputCount"])
-=======
-    def test_live_statistics_and_prediction_are_available(self):
-        status, body = self.request("/v1/statistics", settings=Settings(_env_file=None, mode="live"))
-        self.assertEqual(200, status)
-        self.assertEqual(0, body["dataQuality"]["inputCount"])
         self.assertEqual("live", body["meta"]["mode"])
->>>>>>> cb21c8c5b10d7cc789d6ccaac20891554ca1930d
 
         status, body = self.request("/v1/predictions", settings=Settings(_env_file=None, mode="live"))
         self.assertEqual(200, status)

@@ -30,6 +30,8 @@ from analytics_service.models.results import (
     TimeRange,
     TimelineEntry,
 )
+from .finance import facts
+from .quality import duplicate_ids as content_duplicate_ids
 
 logger = logging.getLogger(__name__)
 
@@ -946,9 +948,27 @@ def run(data: AnalysisData) -> StatisticsResult:
         + calculate_correlation(data)
         + calculate_descriptive_statistics(data)
     )
+    finance = facts(data)
+    if finance["closures"]:
+        observations.append(Observation(
+            id="F1", kind="temporal_order", metric="account_closure_count",
+            statement=f"{len(finance['closures'])} account closures are present in the supplied records; no historical baseline was supplied.",
+            value=len(finance["closures"]),
+            evidence_ids=[record["id"] for _, record in finance["closures"]],
+        ))
+    if finance["matches"]:
+        count = len({match["entity"] for match in finance["matches"]})
+        observations.append(Observation(
+            id="F2", kind="lag", metric="matched_clients", value=count,
+            statement=f"{count} distinct clients have a declined payment during gateway maintenance, a delivered notification, then closure within 24 hours.",
+            evidence_ids=sorted({ref for match in finance["matches"] for ref in match["ids"]}),
+        ))
 
     missing_fields: list[str] = []
     duplicate_ids: set[str] = set()
+    duplicate_ids.update(content_duplicate_ids([
+        item.model_dump(mode="python", by_alias=True) for item in data.evidence
+    ]))
     seen_ids: set[str] = set()
     for item in [*data.evidence, *(record for source in data.sources for record in source.records)]:
         if item.id in seen_ids:
@@ -1015,8 +1035,17 @@ def run(data: AnalysisData) -> StatisticsResult:
                 )
             )
 
-        record_ids = [record.id for record in source.records]
-        source_duplicates = len(record_ids) - len(set(record_ids))
+        source_duplicates = content_duplicate_ids([
+            record.model_dump(mode="python", by_alias=True, exclude_unset=True)
+            for record in source.records
+        ])
+        duplicate_ids.update(source_duplicates)
+        if source_duplicates:
+            issues.append(QualityIssue(
+                source_id=source.id, severity="medium",
+                description="Repeated content under distinct IDs: " + ", ".join(source_duplicates)
+                + ". Records are retained; they are not independent corroboration.",
+            ))
         timestamps = [record.timestamp for record in source.records]
         source_summaries.append(
             SourceSummary(
@@ -1026,7 +1055,7 @@ def run(data: AnalysisData) -> StatisticsResult:
                     from_=min(timestamps) if timestamps else None,
                     to=max(timestamps) if timestamps else None,
                 ),
-                duplicate_count=source_duplicates,
+                duplicate_count=len(source_duplicates),
                 missing_rate=missing_rate,
             )
         )

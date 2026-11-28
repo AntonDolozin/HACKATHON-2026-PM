@@ -133,8 +133,12 @@ def main() -> int:
     check("statistics meta.mode is live", meta.get("mode") == "live", meta)
     check("statistics has five sources", len(stats.get("sources") or []) == 5,
           len(stats.get("sources") or []))
-    check("statistics has observations", len(stats.get("observations") or []) >= 8,
-          len(stats.get("observations") or []))
+    metrics = {item.get("metric"): item for item in stats.get("observations") or []}
+    for metric, expected in (("matched_clients", 3), ("account_closure_count", 4), ("amount", 26.625)):
+        observation = metrics.get(metric, {})
+        check(f"statistics {metric} is computed and cited",
+              observation.get("value") == expected and bool(observation.get("evidenceIds")),
+              observation.get("value"))
     check("statistics timeline has 15 entries", len(stats.get("timeline") or []) == 15,
           len(stats.get("timeline") or []))
 
