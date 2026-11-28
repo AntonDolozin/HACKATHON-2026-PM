@@ -1,10 +1,10 @@
 
-"""Statistics entry point: dataset preparation and evidence-based correlations.
+"""Statistics entry point: dataset preparation and evidence-based observations.
 
 ``read_dataset`` cleans and denoises arbitrary CSV tables. ``calculate_correlation``
-turns a typed ``AnalysisData`` request into co-movement observations that keep
-citing the evidence they came from, so diagnosis and the UI can trace every
-number back to a source record.
+and ``calculate_descriptive_statistics`` turn a typed ``AnalysisData`` request
+into observations that cite the evidence they came from, so diagnosis and the
+UI can trace every number back to a source record.
 """
 from __future__ import annotations
 
@@ -12,6 +12,7 @@ import logging
 import math
 import re
 from collections.abc import Mapping, Sequence
+from datetime import datetime, timezone
 from itertools import combinations
 from pathlib import Path
 from typing import Any
@@ -20,7 +21,15 @@ import numpy as np
 import pandas as pd
 
 from analytics_service.models import AnalysisData, StatisticsResult
-from analytics_service.models.results import Observation
+from analytics_service.models.results import (
+    DataQuality,
+    Observation,
+    QualityIssue,
+    ResultMeta,
+    SourceSummary,
+    TimeRange,
+    TimelineEntry,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -54,6 +63,10 @@ WINSOR_LIMITS: tuple[float, float] = (0.005, 0.995)
 MIN_PAIRS = 5
 MIN_STRENGTH = 0.3
 MAX_CORRELATIONS = 20
+MIN_ANOMALY_POINTS = 5
+IQR_OUTLIER_MULTIPLIER = 1.5
+MAX_ANOMALIES = 20
+MAX_TEMPORAL_CHANGES = 20
 
 BoundsSpec = Mapping[str, tuple[float | None, float | None]]
 
@@ -93,19 +106,40 @@ def _numeric_parse_ratio(series: pd.Series) -> float:
     return float(parsed.notna().mean())
 
 
+def _is_timestamp_column(column: str) -> bool:
+    """Recognize common date/time field labels before numeric inference."""
+    words = re.sub(r"(?<=[a-z0-9])(?=[A-Z])", " ", column)
+    tokens = set(re.split(r"[^a-z0-9]+", words.lower()))
+    return bool({"timestamp", "datetime", "date"} & tokens)
+
+
 def _infer_dtypes(data: pd.DataFrame, report: dict[str, Any]) -> tuple[pd.DataFrame, list[str]]:
     """Coerce columns to numeric or string based on content, not column names.
 
-    A column becomes numeric when at least ``NUMERIC_PARSE_RATIO`` of its values
-    parse as numbers; values that still fail become NaN so they cannot poison
-    downstream means or correlations. All other columns are normalised to
-    trimmed strings with empty cells set to missing.
+    Date/time columns are parsed as UTC datetimes first, with empty and invalid
+    values set to ``NaT``. Other columns become numeric when at least
+    ``NUMERIC_PARSE_RATIO`` of their values parse as numbers; values that still
+    fail become NaN. Remaining columns are trimmed strings with empty cells set
+    to missing.
 
     Returns the frame plus the list of numeric columns detected.
     """
     numeric_columns: list[str] = []
     for column in data.columns:
         series = data[column]
+        if _is_timestamp_column(str(column)):
+            text = series.astype("string").str.strip().replace("", pd.NA)
+            parsed = pd.to_datetime(text, errors="coerce", utc=True, format="mixed")
+            coerced = int((parsed.isna() & text.notna()).sum())
+            data[column] = parsed
+            if coerced:
+                report["values_coerced_to_missing"][column] = coerced
+                logger.warning(
+                    "%s: %d invalid timestamps were coerced to missing",
+                    column,
+                    coerced,
+                )
+            continue
         if pd.api.types.is_numeric_dtype(series) and not pd.api.types.is_bool_dtype(series):
             numeric_columns.append(column)
             continue
@@ -258,13 +292,15 @@ def _group_key(
 def _impute(data: pd.DataFrame, numeric_columns: list[str], report: dict[str, Any]) -> pd.DataFrame:
     """Fill gaps: conditional group statistics first, global fallback second.
 
-    No column is treated specially. For each column with missing values, the
-    strongest available grouping column is used to compute group medians
-    (numeric) or modes (categorical). Groups smaller than ``MIN_GROUP_SIZE``
-    are ignored because their statistics are themselves noise, and any
-    remaining gaps are filled with the column's global median/mode.
+    For each non-temporal column with missing values, the strongest available
+    grouping column is used to compute group medians (numeric) or modes
+    (categorical). Groups smaller than ``MIN_GROUP_SIZE`` are ignored because
+    their statistics are themselves noise, and remaining gaps use the global
+    median/mode. Missing timestamps remain missing rather than being invented.
     """
     for column in data.columns:
+        if pd.api.types.is_datetime64_any_dtype(data[column]):
+            continue
         missing = data[column].isna()
         if not missing.any():
             continue
@@ -537,12 +573,21 @@ def read_dataset(
 class _MetricPoint:
     """One numeric reading with the evidence needed to cite it later."""
 
-    __slots__ = ("evidence_id", "source", "component")
+    __slots__ = ("evidence_id", "source", "component", "timestamp", "entity_id")
 
-    def __init__(self, evidence_id: str, source: str, component: str | None):
+    def __init__(
+        self,
+        evidence_id: str,
+        source: str,
+        component: str | None,
+        timestamp: datetime,
+        entity_id: str | None = None,
+    ):
         self.evidence_id = evidence_id
         self.source = source
         self.component = component
+        self.timestamp = timestamp
+        self.entity_id = entity_id
 
 
 # "p95 response time rose to 900 ms" -> ("p95 response time", 900.0). Only a
@@ -603,7 +648,9 @@ def _metric_frame(data: AnalysisData) -> tuple[pd.DataFrame, dict[str, _MetricPo
     points: dict[str, _MetricPoint] = {}
     for item in data.evidence:
         rows[item.id] = _observation_metrics([item]).get(item.id, {})
-        points[item.id] = _MetricPoint(item.id, item.source, item.component)
+        points[item.id] = _MetricPoint(
+            item.id, item.source, item.component, item.timestamp
+        )
     for source in data.sources:
         records = source.records
         by_id = {record.id: record for record in records}
@@ -611,7 +658,11 @@ def _metric_frame(data: AnalysisData) -> tuple[pd.DataFrame, dict[str, _MetricPo
             rows[record_id] = values
             component = by_id[record_id].model_extra.get("component")
             points[record_id] = _MetricPoint(
-                record_id, source.id, component if isinstance(component, str) else None
+                record_id,
+                source.id,
+                component if isinstance(component, str) else None,
+                by_id[record_id].timestamp,
+                by_id[record_id].entity_id,
             )
     keep = [key for key, values in rows.items() if values]
     return pd.DataFrame([rows[key] for key in keep], index=keep), {
@@ -702,6 +753,111 @@ def calculate_correlation(
     return observations
 
 
+def calculate_anomalies(data: AnalysisData) -> list[Observation]:
+    """Find repeated numeric readings outside a robust IQR-based range."""
+    frame, points = _metric_frame(data)
+    candidates: list[tuple[float, str, str, float, float, float, float]] = []
+    for label in frame.columns:
+        grouped: dict[str, list[tuple[str, float]]] = {}
+        for evidence_id, value in frame[label].dropna().items():
+            point = points[evidence_id]
+            grouped.setdefault(point.source, []).append((evidence_id, float(value)))
+
+        for readings in grouped.values():
+            if len(readings) < MIN_ANOMALY_POINTS:
+                continue
+            values = pd.Series([value for _, value in readings])
+            lower_quartile, upper_quartile = values.quantile([0.25, 0.75])
+            median = float(values.median())
+            spread = float(upper_quartile - lower_quartile)
+            if spread > 0:
+                lower = float(lower_quartile - IQR_OUTLIER_MULTIPLIER * spread)
+                upper = float(upper_quartile + IQR_OUTLIER_MULTIPLIER * spread)
+                outliers = [
+                    (evidence_id, value)
+                    for evidence_id, value in readings
+                    if value < lower or value > upper
+                ]
+            else:
+                modes = values.mode()
+                baseline = float(modes.iloc[0])
+                mode_count = int((values == baseline).sum())
+                if mode_count < math.ceil(len(values) * 0.6):
+                    continue
+                lower = upper = baseline
+                outliers = [
+                    (evidence_id, value)
+                    for evidence_id, value in readings
+                    if value != baseline
+                ]
+
+            for evidence_id, value in outliers:
+                scale = spread if spread > 0 else max(abs(median), 1.0)
+                distance = abs(value - median) / scale
+                candidates.append(
+                    (distance, label, evidence_id, value, median, lower, upper)
+                )
+
+    candidates.sort(key=lambda candidate: (-candidate[0], candidate[1], candidate[2]))
+    return [
+        Observation(
+            id=f"A{index}",
+            kind="anomaly",
+            statement=(
+                f"{label} reading {value:.3f} is outside the expected range "
+                f"{lower:.3f} to {upper:.3f} (median {median:.3f})."
+            ),
+            metric=label,
+            value=round(value, 3),
+            baseline=round(median, 3),
+            evidence_ids=[evidence_id],
+        )
+        for index, (_, label, evidence_id, value, median, lower, upper)
+        in enumerate(candidates[:MAX_ANOMALIES], start=1)
+    ]
+
+
+def calculate_temporal_changes(data: AnalysisData) -> list[Observation]:
+    """Compare each metric's earliest and latest readings within a source/entity."""
+    frame, points = _metric_frame(data)
+    observations: list[Observation] = []
+    for label in sorted(frame.columns):
+        groups: dict[tuple[str, str | None], list[tuple[datetime, str, float]]] = {}
+        for evidence_id, value in frame[label].dropna().items():
+            point = points[evidence_id]
+            key = (point.source, point.entity_id)
+            groups.setdefault(key, []).append((point.timestamp, evidence_id, float(value)))
+
+        for (source, _), readings in sorted(
+            groups.items(), key=lambda item: (item[0][0], item[0][1] or "")
+        ):
+            readings.sort(key=lambda reading: (reading[0], reading[1]))
+            if len(readings) < 2:
+                continue
+            first_time, first_id, first_value = readings[0]
+            last_time, last_id, last_value = readings[-1]
+            if first_value == last_value:
+                continue
+
+            direction = "increased" if last_value > first_value else "decreased"
+            observations.append(
+                Observation(
+                    id=f"T{len(observations) + 1}",
+                    kind="temporal_order",
+                    statement=(
+                        f"{label} {direction} from {first_value:.3f} to "
+                        f"{last_value:.3f} in {source} between "
+                        f"{first_time.isoformat()} and {last_time.isoformat()}."
+                    ),
+                    metric=label,
+                    value=round(last_value, 3),
+                    baseline=round(first_value, 3),
+                    evidence_ids=list(dict.fromkeys([first_id, last_id])),
+                )
+            )
+    return observations[:MAX_TEMPORAL_CHANGES]
+
+
 def calculate_descriptive_statistics(data: AnalysisData) -> list[Observation]:
     """Summarize each numeric metric as an evidence-backed observation.
 
@@ -737,9 +893,185 @@ def calculate_descriptive_statistics(data: AnalysisData) -> list[Observation]:
     return observations
 
 
+def _source_quality_report(source: Any) -> tuple[dict[str, Any], list[str], float]:
+    """Report missing and imputed optional fields without mutating source records."""
+    records = source.records
+    extras = [record.model_extra or {} for record in records]
+    fields = sorted({field for values in extras for field in values})
+    report = _empty_report(Path(source.id))
+    report["rows_in"] = len(records)
+    report["rows_out"] = len(records)
+
+    optional_fields = fields.copy()
+    if any(record.entity_id is not None for record in records):
+        optional_fields.insert(0, "entity_id")
+
+    missing_counts: dict[str, int] = {}
+    if fields and records:
+        frame = pd.DataFrame(extras, columns=fields)
+        frame, numeric_columns = _infer_dtypes(frame, report)
+        report["missing_fraction_in"] = {
+            field: float(frame[field].isna().mean())
+            for field in fields
+            if frame[field].isna().any()
+        }
+        missing_counts = {
+            field: int(frame[field].isna().sum())
+            for field in fields
+        }
+        _impute(frame, numeric_columns, report)
+
+    missing_fields = [field for field in fields if missing_counts.get(field, 0)]
+    missing_count = sum(missing_counts.values())
+    if "entity_id" in optional_fields:
+        missing_entities = sum(record.entity_id is None for record in records)
+        if missing_entities:
+            missing_fields.insert(0, "entity_id")
+            missing_count += missing_entities
+    denominator = len(records) * len(optional_fields)
+    missing_rate = missing_count / denominator if denominator else 0.0
+    return report, missing_fields, missing_rate
+
+
 def run(data: AnalysisData) -> StatisticsResult:
-    from .observations import run as describe
-    result = describe(data)
-    result.observations.extend(calculate_descriptive_statistics(data))
-    result.observations.extend(calculate_correlation(data))
-    return result
+    """Build the typed statistics response for a validated analysis request."""
+    input_count = len(data.evidence) + sum(len(source.records) for source in data.sources)
+    report = _empty_report(Path(data.incident_id or "analysis"))
+    report["rows_in"] = input_count
+    report["rows_out"] = input_count
+
+    observations = (
+        calculate_anomalies(data)
+        + calculate_temporal_changes(data)
+        + calculate_correlation(data)
+        + calculate_descriptive_statistics(data)
+    )
+
+    missing_fields: list[str] = []
+    duplicate_ids: set[str] = set()
+    seen_ids: set[str] = set()
+    for item in [*data.evidence, *(record for source in data.sources for record in source.records)]:
+        if item.id in seen_ids:
+            duplicate_ids.add(item.id)
+        seen_ids.add(item.id)
+
+    issues: list[QualityIssue] = []
+    source_summaries: list[SourceSummary] = []
+    timeline: list[TimelineEntry] = []
+    for item in data.evidence:
+        timeline.append(
+            TimelineEntry(
+                timestamp=item.timestamp,
+                description=item.observation,
+                label=item.source,
+                evidence_ids=[item.id],
+            )
+        )
+
+    for source in data.sources:
+        source_report, source_missing, missing_rate = _source_quality_report(source)
+        missing_fields.extend(f"{source.id}.{field}" for field in source_missing)
+        report["imputed"].update(
+            {
+                f"{source.id}.{field}": count
+                for field, count in source_report["imputed"].items()
+            }
+        )
+
+        issue_details = []
+        if source_missing:
+            issue_details.append(
+                "Missing optional values in " + ", ".join(sorted(source_missing))
+            )
+        if source_report["values_coerced_to_missing"]:
+            invalid = source_report["values_coerced_to_missing"]
+            issue_details.append(
+                "Invalid values treated as missing: "
+                + ", ".join(f"{field} ({count})" for field, count in sorted(invalid.items()))
+            )
+        if source_report["imputed"]:
+            issue_details.append(
+                "Imputed for data-quality assessment: "
+                + ", ".join(
+                    f"{field} ({count})"
+                    for field, count in sorted(source_report["imputed"].items())
+                )
+            )
+        if issue_details:
+            issue = QualityIssue(
+                source_id=source.id,
+                severity=(
+                    "medium" if source_report["values_coerced_to_missing"] else "low"
+                ),
+                description=". ".join(issue_details) + ".",
+            )
+            issues.append(issue)
+            observations.append(
+                Observation(
+                    id=f"Q{len(issues)}",
+                    kind="data_quality",
+                    statement=issue.description,
+                    evidence_ids=[record.id for record in source.records],
+                )
+            )
+
+        record_ids = [record.id for record in source.records]
+        source_duplicates = len(record_ids) - len(set(record_ids))
+        timestamps = [record.timestamp for record in source.records]
+        source_summaries.append(
+            SourceSummary(
+                id=source.id,
+                record_count=len(source.records),
+                time_range=TimeRange(
+                    from_=min(timestamps) if timestamps else None,
+                    to=max(timestamps) if timestamps else None,
+                ),
+                duplicate_count=source_duplicates,
+                missing_rate=missing_rate,
+            )
+        )
+        for record in source.records:
+            observation = (record.model_extra or {}).get("observation")
+            timeline.append(
+                TimelineEntry(
+                    timestamp=record.timestamp,
+                    description=observation if isinstance(observation, str) else None,
+                    source_id=source.id,
+                    label=source.name or source.id,
+                    evidence_ids=[record.id],
+                )
+            )
+
+    kind_order = {
+        "anomaly": 0,
+        "lag": 1,
+        "group_difference": 2,
+        "temporal_order": 3,
+        "data_quality": 4,
+        None: 5,
+    }
+    observations.sort(
+        key=lambda observation: (
+            kind_order[observation.kind],
+            observation.metric or "",
+            observation.id,
+        )
+    )
+    observations = [
+        observation.model_copy(update={"id": f"O{index}"})
+        for index, observation in enumerate(observations, start=1)
+    ]
+    timeline.sort(key=lambda entry: entry.timestamp)
+    return StatisticsResult(
+        incident_id=data.incident_id,
+        observations=observations,
+        data_quality=DataQuality(
+            input_count=report["rows_in"],
+            missing_fields=sorted(set(missing_fields)),
+            duplicate_ids=sorted(duplicate_ids),
+            issues=issues,
+        ),
+        timeline=timeline,
+        sources=source_summaries,
+        meta=ResultMeta(mode="live", generated_at=datetime.now(timezone.utc)),
+    )
