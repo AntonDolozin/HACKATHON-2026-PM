@@ -23,3 +23,46 @@ jobs:
         working-directory: services/python-analytics
       - run: uv run --locked python -m unittest discover -s tests -v
         working-directory: services/python-analytics
+
+  docker-e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      COMPOSE_PROJECT_NAME: hackathon-ci
+      ANALYTICS_MODE: live
+      APP_PORT: '18080'
+      ANALYTICS_PORT: '18001'
+      REDIS_PORT: '16379'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Check packaging script
+        run: python -m unittest discover -s scripts/tests -v
+      - name: Build and start the stack
+        run: docker compose up -d --build
+      - name: Wait for Java, Python and Redis readiness
+        shell: bash
+        run: |
+          for attempt in {1..60}; do
+            if curl --fail --silent --max-time 5 http://127.0.0.1:18080/api/health/ready > /tmp/readiness.json; then
+              if python -c 'import json; assert json.load(open("/tmp/readiness.json"))["status"] == "UP"'; then
+                exit 0
+              fi
+            fi
+            sleep 2
+          done
+          echo "Stack did not become ready"
+          cat /tmp/readiness.json || true
+          exit 1
+      - name: Check the stored-incident workflow and result invalidation
+        run: python scripts/regression_diagnosis.py --base-url http://127.0.0.1:18080
+      - name: Show service logs on failure
+        if: failure()
+        run: |
+          docker compose ps -a
+          docker compose logs --no-color --tail 200
+      - name: Remove the CI stack and its test data
+        if: always()
+        run: docker compose down --volumes --remove-orphans

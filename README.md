@@ -196,6 +196,20 @@ Testy oboch jazykov používajú tie isté JSON príklady. Overujú validáciu, 
 
 Po úprave závislostí v `pyproject.toml` spustite `uv lock` a `uv sync --locked` v adresári služby Python a odovzdajte aktualizovaný `uv.lock`. Docker používa uzamknuté verzie. Po zmene modelov postupujte podľa `contracts/README.md` a znovu exportujte schémy.
 
+## Docker E2E v CI a zdrojový ZIP
+
+Job `docker-e2e` v `.github/workflows/ci.yml` zostaví a spustí Compose v režime `live`, počká na `/api/health/ready` a spustí existujúci `scripts/regression_diagnosis.py`. Overí uložený incident, štatistiku, diagnostiku a invalidáciu výsledkov po pridaní evidence. Pri chybe vypíše logy a vždy odstráni vlastné kontajnery aj testovací Redis volume.
+
+Zdrojový ZIP vytvoríte z koreňa projektu (Python 3.10+, Git; bez ďalších balíkov):
+
+```powershell
+python scripts/package_submission.py
+```
+
+Výstup je `dist/diamond-dogs-source.zip`; inú cestu nastavíte cez `--output cesta.zip`. Skript balí aktuálne sledované aj neignorované nové súbory, vynecháva prostredia, buildy, Git históriu, lokálne `.env`, prihlasovacie súbory a kľúče. `.env.example` zostáva súčasťou zdrojov. Pri rozpoznanom vloženom tajnom kľúči balenie zastaví; pred distribúciou treba skontrolovať aj vlastné konfiguračné súbory. Overí integritu ZIP a prísny limit 35 000 000 bajtov; pri chybe nezmení predchádzajúci archív. Vypíše veľkosť a zdrojový commit. `SUBMISSION_MANIFEST.json` v ZIP obsahuje commit aj informáciu, či boli zahrnuté nezakomitované zmeny.
+
+Kontroly balenia: `python -m unittest discover -s scripts/tests -v`.
+
 ## Rozšírenia kostry
 
 - [Import CSV/JSON, jednotné chyby a requestId](docs/API_AND_TRACING_SK.md).

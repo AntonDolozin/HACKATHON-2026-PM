@@ -104,35 +104,29 @@ class ErrorAndTracingTest(unittest.TestCase):
 
     def test_missing_or_invalid_ids_generate_uuids(self):
         for incoming in (None, "bad id", "x" * 65, "bad\nheader"):
-<<<<<<< HEAD
-            status, body, headers = invoke("/v1/statistics", request_id=incoming, settings=LIVE)
-            self.assertEqual(200, status)
-            UUID(headers["X-Request-Id"])
-            self.assertNotIn("requestId", body)
-=======
-            status, body, headers = invoke("/missing", request_id=incoming, settings=LIVE)
-            self.assertEqual(404, status)
-            UUID(body["requestId"])
-            self.assertEqual(body["requestId"], headers["X-Request-Id"])
->>>>>>> cb21c8c5b10d7cc789d6ccaac20891554ca1930d
-            self.assertEqual("-", current_request_id())
+            for path, expected_status in (("/v1/statistics", 200), ("/missing", 404)):
+                with self.subTest(incoming=incoming, path=path):
+                    status, body, headers = invoke(path, request_id=incoming, settings=LIVE)
+                    self.assertEqual(expected_status, status)
+                    UUID(headers["X-Request-Id"])
+                    if expected_status == 200:
+                        self.assertNotIn("requestId", body)
+                    else:
+                        UUID(body["requestId"])
+                        self.assertEqual(body["requestId"], headers["X-Request-Id"])
+                    self.assertEqual("-", current_request_id())
 
     def test_parallel_requests_do_not_leak_ids(self):
         ids = [f"parallel-{index}" for index in range(8)]
         def run(request_id):
-<<<<<<< HEAD
-            status, body, headers = invoke("/v1/statistics", request_id=request_id, settings=LIVE)
-            return status, headers["X-Request-Id"]
+            success, success_body, success_headers = invoke("/v1/statistics", request_id=request_id, settings=LIVE)
+            error, error_body, error_headers = invoke("/missing", request_id=request_id, settings=LIVE)
+            self.assertNotIn("requestId", success_body)
+            self.assertEqual("-", current_request_id())
+            return success, success_headers["X-Request-Id"], error, error_body["requestId"], error_headers["X-Request-Id"]
         with ThreadPoolExecutor(max_workers=4) as pool:
             results = list(pool.map(run, ids))
-        self.assertEqual([(200, value) for value in ids], results)
-=======
-            status, body, headers = invoke("/missing", request_id=request_id, settings=LIVE)
-            return status, body["requestId"], headers["X-Request-Id"]
-        with ThreadPoolExecutor(max_workers=4) as pool:
-            results = list(pool.map(run, ids))
-        self.assertEqual([(404, value, value) for value in ids], results)
->>>>>>> cb21c8c5b10d7cc789d6ccaac20891554ca1930d
+        self.assertEqual([(200, value, 404, value, value) for value in ids], results)
         self.assertEqual("-", current_request_id())
 
     def test_runtime_logging_filter_uses_the_active_request_id(self):

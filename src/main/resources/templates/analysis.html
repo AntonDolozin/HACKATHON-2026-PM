@@ -4,15 +4,15 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Signal &amp; Sense — Incident analysis</title>
-    <link rel="stylesheet" th:href="@{/css/analysis.css}">
-    <script defer th:src="@{/js/analysis.js}"></script>
+    <link rel="stylesheet" href="../static/css/analysis.css" th:href="@{/css/analysis.css}">
+    <script defer src="../static/js/analysis.js" th:src="@{/js/analysis.js}"></script>
 </head>
 <body th:attr="data-page=${activeView}">
-<header class="bar"><a th:href="@{/}" class="brand">signal<span>&amp;</span>sense</a>
-    <nav aria-label="Main navigation"><a th:href="@{/}">Overview</a><a th:href="@{/statistics}">Statistics</a><a th:href="@{/predictions}">Diagnosis</a></nav>
-    <span id="service-state" class="badge">Checking services…</span>
+<header class="bar"><a href="index.html" th:href="@{/}" class="brand">signal<span>&amp;</span>sense</a>
+    <nav aria-label="Main navigation"><a href="index.html" th:href="@{/}">Overview</a><a href="index.html#statistics" th:href="@{/#statistics}">Statistics</a><a href="index.html#predictions" th:href="@{/#predictions}">Predictions</a></nav>
 </header>
-<main>
+<main id="incident-analysis">
+    <span id="service-state" class="badge" role="status" aria-live="polite">Checking services…</span>
     <div class="eyebrow">FOLLOW THE EVIDENCE</div>
     <h1>From an incident to an explanation.</h1>
     <p class="intro">Load a sample or your own records, save the incident, then compare the evidence and alternative explanations.</p>
@@ -33,7 +33,7 @@
             <p id="input-summary" class="hint">Load an example or import a file to begin.</p>
         </div>
         <div class="results">
-            <section class="card"><div class="section-head"><h2>2. What the records show</h2><span id="mode" class="badge">No analysis yet</span></div><div id="statistics"><p class="empty">Record counts, source quality and a timeline will appear here.</p></div></section>
+            <section class="card"><div class="section-head"><h2>2. What the records show</h2><span id="mode" class="badge" role="status" aria-live="polite">No analysis yet</span></div><div id="statistics"><p class="empty">Record counts, source quality and a timeline will appear here.</p></div></section>
             <section class="card"><h2>3. Compare explanations</h2><div id="diagnosis"><p class="empty">Hypotheses, supporting evidence and missing information will appear here.</p></div></section>
             <section class="card"><h2>Evidence timeline</h2><div id="timeline"><p class="empty">No results yet.</p></div></section>
         </div>
