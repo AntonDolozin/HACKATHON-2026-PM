@@ -489,7 +489,7 @@ def build_dataset(samples: int = DEFAULT_SAMPLES,
     for _ in range(samples):
         case = _generate_case(rng)
         try:
-            result = prediction.run(case.data, case.observations)
+            result = prediction.run(case.data, case.observations, use_ml=False)
         except ValueError:  # A simulated case the contract rejects teaches nothing.
             continue
         for hypothesis, row in zip(result.hypotheses,
@@ -567,7 +567,7 @@ def predict(data: AnalysisData, observations: Sequence[Observation] = (),
     from scripts import prediction
 
     fitted = model if model is not None else _default_model()[0]
-    result = prediction.run(data, list(observations) or None)
+    result = prediction.run(data, list(observations) or None, use_ml=False)
     if not result.hypotheses:
         return {}
     rows = case_rows(result, data, observations)
@@ -583,10 +583,23 @@ def confidence(data: AnalysisData, observations: Sequence[Observation] = (),
     """Probability of the confirmed winner, or ``None`` when no cause is claimed."""
     from scripts import prediction
 
-    fitted = model if model is not None else _default_model()[0]
-    result = prediction.run(data, list(observations) or None)
+    result = prediction.run(data, list(observations) or None, use_ml=False)
+    return confidence_for_result(result, data, observations, model)
+
+
+def confidence_for_result(result: DiagnosisResult, data: AnalysisData,
+                          observations: Sequence[Observation] = (), model=None) -> float | None:
+    """Score an existing rule result without recursively running prediction."""
     if result.status != "completed" or result.root_cause_hypothesis_id is None:
         return None
+    winner = next(
+        (item for item in result.hypotheses if item.id == result.root_cause_hypothesis_id),
+        None,
+    )
+    if winner is None or family_of(winner.title) is None:
+        return None
+
+    fitted = model if model is not None else _default_model()[0]
     rows = case_rows(result, data, observations)
     for hypothesis, row in zip(result.hypotheses, rows):
         if hypothesis.id == result.root_cause_hypothesis_id:

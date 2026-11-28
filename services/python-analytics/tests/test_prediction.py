@@ -4,6 +4,7 @@ Each scenario supplies only symptoms and raw evidence. Expected root causes are
 asserted in the test, never placed inside the analyzer input.
 """
 import unittest
+from unittest.mock import patch
 
 from analytics_service.models import AnalysisData, DiagnosisResult, Evidence
 from analytics_service.models.results import Hypothesis, Observation
@@ -403,6 +404,46 @@ class StatisticalFactTest(unittest.TestCase):
         )
         self.assertNotIn("Q1", used_ids(result))
         self.assertTrue(any("Missing optional values" in item for item in result.uncertainty))
+
+
+class LearnedConfidenceIntegrationTest(unittest.TestCase):
+    def setUp(self):
+        self.data = incident(
+            ["High response time"],
+            [
+                evidence("E1", "change-history", "2026-11-28T11:55:00Z",
+                         "Retry limit was raised from 3 to 10"),
+                evidence("E2", "application-log", "2026-11-28T12:00:00Z",
+                         "Request retries increased significantly"),
+                evidence("E3", "metrics", "2026-11-28T12:05:00Z",
+                         "p95 response time rose to 3.2 seconds"),
+            ],
+        )
+
+    def test_model_replaces_only_confidence_on_completed_diagnosis(self):
+        baseline = prediction.run(self.data, use_ml=False)
+        with patch("scripts.ml_model.available", return_value=True), \
+                patch("scripts.ml_model.confidence_for_result", return_value=0.731) as score:
+            result = prediction.run(self.data)
+
+        self.assertEqual(baseline.status, result.status)
+        self.assertEqual(baseline.root_cause, result.root_cause)
+        self.assertEqual(
+            [item.supporting_evidence_ids for item in baseline.hypotheses],
+            [item.supporting_evidence_ids for item in result.hypotheses],
+        )
+        self.assertEqual(0.731, result.confidence)
+        score.assert_called_once()
+        self.assertEqual(self.data, score.call_args.args[1])
+
+    def test_unavailable_model_keeps_the_rule_confidence(self):
+        baseline = prediction.run(self.data, use_ml=False)
+        with patch("scripts.ml_model.available", return_value=False), \
+                patch("scripts.ml_model.confidence_for_result") as score:
+            result = prediction.run(self.data)
+
+        self.assertEqual(baseline.confidence, result.confidence)
+        score.assert_not_called()
 
 
 if __name__ == "__main__":

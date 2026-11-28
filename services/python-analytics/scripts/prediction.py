@@ -9,8 +9,10 @@ symptoms and evidence. It is deliberately deterministic and inspectable:
 * a result is ``insufficient_data`` when support is missing, single-sourced,
   contradicted, or does not precede the observed impact.
 
-The assessment is a heuristic, not a statistically calibrated probability.
-Temporal order and repeated observations do not prove causation.
+Verdicts remain deterministic rules. When the optional ML extra is installed,
+the winning confidence comes from a classifier trained on simulated labels; it
+is not calibrated against confirmed real incidents. Neither model confidence
+nor temporal order proves causation.
 
 Integration points
 ------------------
@@ -36,8 +38,9 @@ Integration points
   a record-backed measurement still moves the score, the rationale and the
   chain, but it cannot make a single-source hypothesis sufficient.
 
-Every observation is a citation, never a probability: the score, verdict and
-confidence below are deterministic heuristics over the supplied evidence.
+Every observation is a citation, never a probability. The rule score and verdict
+are deterministic; optional ML may replace only confidence, never the verdict,
+status or evidence citations.
 * ``ai_review`` is an optional callback owned by Anton's AI integration. It
   receives ``(AnalysisData, tuple_of_hypothesis_keys)`` and may return a
   mapping ``{hypothesis_key: {"supportingEvidenceIds": [...],
@@ -812,6 +815,25 @@ def _confidence(draft: _Draft) -> float:
     return round(min(max(value, MIN_CONFIDENCE), MAX_CONFIDENCE), 2)
 
 
+def _learned_confidence(result: DiagnosisResult, data: AnalysisData,
+                        observations: Sequence[Observation] | None) -> DiagnosisResult:
+    """Replace only the winning confidence when the optional model is usable."""
+    if result.status != "completed":
+        return result
+    try:
+        from scripts import ml_model
+
+        if not ml_model.available():
+            return result
+        confidence = ml_model.confidence_for_result(result, data, observations or ())
+    except Exception:
+        logger.warning("Learned confidence unavailable; using rule score", exc_info=True)
+        return result
+    if confidence is None:
+        return result
+    return result.model_copy(update={"confidence": confidence})
+
+
 
 def _order_key(draft: _Draft) -> tuple[bool, int, int, int, bool, int]:
     return (
@@ -973,11 +995,12 @@ def validate_result(result: DiagnosisResult, data: AnalysisData) -> DiagnosisRes
 
 
 def run(data: AnalysisData, observations: Sequence[Observation] | None = None,
-        ai_review: AiReview | None = None) -> DiagnosisResult:
+    ai_review: AiReview | None = None, *, use_ml: bool = True) -> DiagnosisResult:
     """Compare candidate hypotheses for the supplied incident data."""
     if data.sources:
         from .finance import run as diagnose_finance
-        return diagnose_finance(data)
+        result = diagnose_finance(data)
+        return _learned_confidence(result, data, observations) if use_ml else result
     drafts, onset, onset_id, _, by_id, quality = _build_drafts(data, observations or ())
     ai_used = _apply_review(drafts, data, ai_review)
     for draft in drafts:
@@ -1033,4 +1056,5 @@ def run(data: AnalysisData, observations: Sequence[Observation] | None = None,
             evidence_chain=chain,
             uncertainty=uncertainty,
         )
-    return validate_result(result, data)
+    result = validate_result(result, data)
+    return _learned_confidence(result, data, observations) if use_ml else result
