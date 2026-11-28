@@ -1,6 +1,6 @@
 # Diagnosis Logic (`/v1/predictions`)
 
-> Current finance workflow and computed statistics: [FINANCE_WORKFLOW.md](FINANCE_WORKFLOW.md). References below to unfinished statistics describe the earlier integration stage.
+> Current finance workflow and computed statistics: [FINANCE_WORKFLOW.md](FINANCE_WORKFLOW.md).
 
 Owner: Yehor (diagnosis). AI integration: Anton.
 
@@ -11,10 +11,12 @@ version 0.1: this engine still emits the same core fields (`status`, `rootCause`
 defaults, so the Java models, JSON Schemas and frontend examples remain valid.
 
 `POST /api/predictions` on Java forwards to `POST /v1/predictions` on Python.
-In `ANALYTICS_MODE=live` this engine runs; `/v1/statistics` remains a
-`501 NOT_IMPLEMENTED` stub until Anton implements it. `ANALYTICS_MODE=mock` is
-the default demo mode and returns labelled fixtures instead of running the
-engine. The Docker demo uses `mock`; enable `live` to evaluate real evidence.
+In `ANALYTICS_MODE=live` both the deterministic diagnosis engine and the
+statistics script run; statistics returns evidence-linked observations, source
+summaries and a timeline. `ANALYTICS_MODE=mock` is an optional demo mode that
+returns labelled fixtures instead of running the engine. Docker Compose and
+`.env.example` default to `live`; an existing local `.env` can override the
+mode, so check `/api/health/ready` before a demo.
 
 ## What the engine does
 
