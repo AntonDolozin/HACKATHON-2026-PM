@@ -1,6 +1,158 @@
 # Dr. House – Detailed Plan Based on the Current Skeleton
 
-## 1. Goal
+## Team Responsibilities – Choose One Role
+
+Assign one primary owner to each role below. Fill in the names before coding. Each owner is responsible for implementing, checking, and handing over their deliverable. Roles 3 and 4 work on separate Python files.
+
+| # | Name | Role | Main responsibility |
+| --- | --- | --- | --- |
+| 1 | TBD | Integration and operations | Process startup, configuration, shared contract, and integration |
+| 2 | TBD | Java backend and Redis | Incidents, evidence, API, and persistence |
+| 3 | TBD | Python statistics | Normalized observations, anomalies, and data quality |
+| 4 | TBD | Python diagnosis / AI | Hypotheses, assessment, and result explanations |
+| 5 | TBD | Data and scenarios | Public data, format conversion, and expected results |
+| 6 | TBD | Frontend and UX | All three pages and integration with the Java API |
+| 7 | TBD | QA and presentation | Testing, evaluation, demo, and pitch |
+
+### Member 1 – Integration and Operations
+
+**Assigned to:** ____________________
+
+**Deliverable:** A runnable integrated application, documented setup, and an agreed API contract.
+
+**Coordination:** Members 2–6 provide components; coordinate their interfaces from the start.
+
+**Files you own or coordinate:** `compose.yaml`, `pom.xml`, `README.md`, `src/main/resources/application.properties`, `src/main/java/com/hackathon/app/config/AnalyticsConfiguration.java`, and the `analytics/` package.
+
+- [ ] Verify local startup of Java, Python, and Redis.
+- [ ] Finalize the input/output contract with members 2–5.
+- [ ] Coordinate changes to `AnalyticsGateway`, `HttpAnalyticsGateway`, and shared configuration.
+- [ ] Set the analysis time budget. Current HTTP timeouts are 2 seconds for connection and 5 seconds for the response. Longer analysis requires adjustment or an asynchronous workflow.
+- [ ] Maintain startup instructions and merge small pull requests regularly.
+
+**Done when:** the complete workflow works and another member can run it using the README.
+
+### Member 2 – Java Backend and Redis
+
+**Assigned to:** ____________________
+
+**Deliverable:** Working incident API, Redis persistence, and Java-side analysis orchestration.
+
+**Coordination:** Agree inputs with member 5 and the Python contract with members 3–4; give member 6 sample responses early.
+
+**Existing locations:** `src/main/java/com/hackathon/app/domain/`, `repository/`, `service/`, `server/webservice/AnalyticsController.java`, and `AnalyticsExceptionHandler.java`.
+
+**Proposed new files:** `Incident.java`, `Evidence.java`, `IncidentRepository.java`, `IncidentService.java`, and `IncidentController.java` in their respective packages.
+
+- [ ] Implement incident creation, retrieval, and evidence submission.
+- [ ] Store incidents and results using `StringRedisTemplate`; automatic Redis repositories are disabled.
+- [ ] Agree on JSON serialization, key naming, and optional TTLs. Suggested keys: `incident:{id}` and `analysis:{id}:{revision}`.
+- [ ] Invalidate previous results or mark them as outdated when evidence changes.
+- [ ] Load incident data before analysis and send it through the existing gateway.
+- [ ] Extend validation and error mapping. Currently, Python HTTP errors other than 501 become 502; unavailability becomes 503.
+
+**Done when:** an incident can be loaded from Redis after a page refresh and analysis uses the correct evidence.
+
+### Member 3 – Python Statistics
+
+**Assigned to:** ____________________
+
+**Deliverable:** A working statistics function returning anomalies and data-quality observations with evidence IDs.
+
+**Coordination:** Use normalized samples from member 5; provide the output schema to members 4 and 6.
+
+**Existing files:** `services/python-analytics/scripts/statistics.py` and tests under `services/python-analytics/tests/`.
+
+- [ ] Implement `run(data)` for the agreed evidence format.
+- [ ] Summarize sources, time ranges, missing records, and duplicates.
+- [ ] Calculate simple changes and anomalies appropriate to the selected data.
+- [ ] Return structured observations referencing the original evidence IDs.
+- [ ] Handle empty input and invalid timestamps.
+
+**Done when:** statistics provide verifiable observations usable by both the page and the diagnosis logic.
+
+### Member 4 – Python Diagnosis / AI
+
+**Assigned to:** ____________________
+
+**Deliverable:** A working diagnosis function returning hypotheses, evidence references, and uncertainty.
+
+**Coordination:** Use data from member 5 and observations from member 3; coordinate response format with members 2 and 6.
+
+**Existing files:** `services/python-analytics/scripts/prediction.py`, plus `analytics_service/service.py` and, if needed, `analytics_service/api.py` within the same Python project.
+
+- [ ] Implement `run(data)` and compare multiple hypotheses.
+- [ ] Use statistical observations. For the MVP, `prediction.run(data)` can call a shared statistics function on the same evidence.
+- [ ] Include the initial obvious explanation and alternatives. Accept the initial explanation when the evidence supports it.
+- [ ] List supporting evidence, contradicting evidence, and missing information for each hypothesis. Consider event order; correlation alone does not establish causation.
+- [ ] Connect both fixed operations in `ScriptService.run`. Input must not select an arbitrary script or command.
+- [ ] Verify that referenced evidence IDs exist. Return `insufficient_data` when evidence is inadequate.
+- [ ] If using an LLM, handle invalid output, timeouts, and provider outages. Keep the API key on the server.
+
+**Done when:** `/v1/predictions` returns an evidence-based result instead of 501. Coordinate statistics integration with member 3.
+
+### Member 5 – Data and Scenarios
+
+**Assigned to:** ____________________
+
+**Deliverable:** Loadable incident samples, documented provenance, and separate expected answers.
+
+**Coordination:** Agree the evidence format with members 2–4; provide expected answers separately to member 7.
+
+**Proposed new locations:** `data/samples/`, `data/expected/`, and `data/README.md`.
+
+- [ ] Select a small public sample; [OpenRCA](https://github.com/microsoft/OpenRCA) is a candidate for IT Ops.
+- [ ] Check availability and usage terms, and document provenance.
+- [ ] Convert inputs into the common format while preserving source, timestamp, and evidence ID.
+- [ ] Prepare a hidden-cause case, a case where the initial explanation is correct, and a variant with insufficient data.
+- [ ] Keep expected answers separate from analyzer inputs. Reserve at least one case that is not used for tuning.
+- [ ] Label synthetic cases and confirm their eligibility for judging with the mentors.
+
+**Done when:** the team has loadable incidents and QA has separate expected results.
+
+### Member 6 – Frontend and UX
+
+**Assigned to:** ____________________
+
+**Deliverable:** Three connected pages: incident input, statistics, and explained diagnosis.
+
+**Coordination:** Start with agreed sample responses; connect to member 2’s Java API when ready.
+
+**Existing files:** `src/main/resources/templates/index.html`, `placeholder.html`, `fragments/header.html`, `fragments/footer.html`, `static/css/app.css`, and `src/main/java/com/hackathon/app/server/controller/PageController.java`.
+
+**Proposed new files:** `templates/statistics.html`, `templates/predictions.html`, and `static/js/app.js` under `src/main/resources/`.
+
+- [ ] Show incident selection and data input on the home page. Prepared JSON and sample selection are sufficient for the MVP.
+- [ ] Replace the shared placeholder with dedicated statistics and diagnosis pages.
+- [ ] Preserve the selected incident during navigation, for example with an `incidentId` parameter.
+- [ ] Display supporting and contradicting evidence, alternatives, sources, and missing information.
+- [ ] Implement loading, empty-result, and error states. The browser calls the Java API.
+- [ ] Apply consistent Slovak interface text, `lang="sk"`, navigation, and titles, as specified in the Slovak plan.
+
+**Done when:** a user can move from incident selection to an explained result without developer assistance.
+
+### Member 7 – QA and Presentation
+
+**Assigned to:** ____________________
+
+**Deliverable:** Acceptance test results, a demo script, presentation, and backup recording.
+
+**Coordination:** Start acceptance criteria immediately; evaluate data from member 5 and integrated features as they arrive.
+
+**Existing files:** `src/test/java/com/hackathon/app/ApplicationSkeletonTest.java` and `services/python-analytics/tests/test_api.py`.
+
+**Proposed new files:** `docs/TEST_RESULTS_EN.md` and `docs/DEMO_EN.md`, or the corresponding `_SK.md` files if the team keeps those documents in Slovak.
+
+- [ ] Prepare acceptance cases from the start and test new components continuously.
+- [ ] Update tests that currently expect 501 after implementation. Retain contract, invalid-input, and unavailable-service tests.
+- [ ] Verify actual Redis reads/writes and live Java → Python communication.
+- [ ] Test noise, missing evidence, contradictions, record ordering, and isolation between incidents.
+- [ ] Compare symptom-only analysis against analysis using all sources on the same cases. Report the number of cases and correct answers.
+- [ ] Prepare a short pitch and backup recording. Label saved results as demonstrations.
+
+**Done when:** measured results are documented and the demo is repeatable.
+
+## Goal
 
 Build a working prototype that connects different data sources, compares hypotheses, and identifies the hidden root cause of a problem. The result must include verifiable evidence, alternative explanations, and missing information.
 
@@ -8,7 +160,7 @@ Build a working prototype that connects different data sources, compares hypothe
 
 Example development scenario: an application slows down and CPU usage rises. The initial explanation is increased traffic. However, logs, metrics, and change history reveal that a configuration change increased request retries and overloaded a downstream service. This is a synthetic example and must be labelled accordingly.
 
-## 2. Current Skeleton: Verified from Source
+## Current Skeleton: Verified from Source
 
 This plan is based on the source files in `HACKATHON-2026-PM.zip`. The application and tests were not run when preparing these documents. All paths below are relative to the repository root unless stated otherwise.
 
@@ -24,7 +176,7 @@ This plan is based on the source files in `HACKATHON-2026-PM.zip`. The applicati
 
 PostgreSQL, JPA, and game logic are absent from this skeleton. The `domain/`, `repository/`, and `service/` layers currently contain only `package-info.java`.
 
-## 3. Architecture and Existing Pages
+## Architecture and Existing Pages
 
 The browser communicates with the Java application on port **8080**. The planned Java implementation will manage incidents, prepare data, and store it in **Redis on port 6379**. Calculations are sent over HTTP to the **Python service on port 8001**. Python currently has no Redis connection; Java supplies its input data.
 
@@ -36,117 +188,7 @@ The browser communicates with the Java application on port **8080**. The planned
 
 Keep the existing URLs. The Slovak plan proposes a Slovak interface, including `lang="sk"`, navigation, and titles; the last page can be labelled “Diagnostika.” This English document preserves that implementation choice.
 
-## 4. Tasks for Seven Team Members
-
-Each person selects a role and adds their name. Roles 3 and 4 split Python development across separate files.
-
-| # | Name | Role | Main responsibility |
-| --- | --- | --- | --- |
-| 1 | TBD | Integration and operations | Process startup, configuration, shared contract, and integration |
-| 2 | TBD | Java backend and Redis | Incidents, evidence, API, and persistence |
-| 3 | TBD | Python statistics | Normalized observations, anomalies, and data quality |
-| 4 | TBD | Python diagnosis / AI | Hypotheses, assessment, and result explanations |
-| 5 | TBD | Data and scenarios | Public data, format conversion, and expected results |
-| 6 | TBD | Frontend and UX | All three pages and integration with the Java API |
-| 7 | TBD | QA and presentation | Testing, evaluation, demo, and pitch |
-
-### Member 1 – Integration and Operations
-
-**Existing files:** `compose.yaml`, `pom.xml`, `README.md`, `src/main/resources/application.properties`, `src/main/java/com/hackathon/app/config/AnalyticsConfiguration.java`, and the `analytics/` package.
-
-- Verify local startup of Java, Python, and Redis.
-- Finalize the input/output contract with members 2–5.
-- Coordinate changes to `AnalyticsGateway`, `HttpAnalyticsGateway`, and shared configuration.
-- Set the analysis time budget. Current HTTP timeouts are 2 seconds for connection and 5 seconds for the response. Longer analysis requires adjustment or an asynchronous workflow.
-- Maintain startup instructions and merge small pull requests regularly.
-
-**Done when:** the complete workflow works and another member can run it using the README.
-
-### Member 2 – Java Backend and Redis
-
-**Existing locations:** `src/main/java/com/hackathon/app/domain/`, `repository/`, `service/`, `server/webservice/AnalyticsController.java`, and `AnalyticsExceptionHandler.java`.
-
-**Proposed new files:** `Incident.java`, `Evidence.java`, `IncidentRepository.java`, `IncidentService.java`, and `IncidentController.java` in their respective packages.
-
-- Implement incident creation, retrieval, and evidence submission.
-- Store incidents and results using `StringRedisTemplate`; automatic Redis repositories are disabled.
-- Agree on JSON serialization, key naming, and optional TTLs. Suggested keys: `incident:{id}` and `analysis:{id}:{revision}`.
-- Invalidate previous results or mark them as outdated when evidence changes.
-- Load incident data before analysis and send it through the existing gateway.
-- Extend validation and error mapping. Currently, Python HTTP errors other than 501 become 502; unavailability becomes 503.
-
-**Done when:** an incident can be loaded from Redis after a page refresh and analysis uses the correct evidence.
-
-### Member 3 – Python Statistics
-
-**Existing files:** `services/python-analytics/scripts/statistics.py` and tests under `services/python-analytics/tests/`.
-
-- Implement `run(data)` for the agreed evidence format.
-- Summarize sources, time ranges, missing records, and duplicates.
-- Calculate simple changes and anomalies appropriate to the selected data.
-- Return structured observations referencing the original evidence IDs.
-- Handle empty input and invalid timestamps.
-
-**Done when:** statistics provide verifiable observations usable by both the page and the diagnosis logic.
-
-### Member 4 – Python Diagnosis / AI
-
-**Existing files:** `services/python-analytics/scripts/prediction.py`, plus `analytics_service/service.py` and, if needed, `analytics_service/api.py` within the same Python project.
-
-- Implement `run(data)` and compare multiple hypotheses.
-- Use statistical observations. For the MVP, `prediction.run(data)` can call a shared statistics function on the same evidence.
-- Include the initial obvious explanation and alternatives. Accept the initial explanation when the evidence supports it.
-- List supporting evidence, contradicting evidence, and missing information for each hypothesis. Consider event order; correlation alone does not establish causation.
-- Connect both fixed operations in `ScriptService.run`. Input must not select an arbitrary script or command.
-- Verify that referenced evidence IDs exist. Return `insufficient_data` when evidence is inadequate.
-- If using an LLM, handle invalid output, timeouts, and provider outages. Keep the API key on the server.
-
-**Done when:** `/v1/predictions` returns an evidence-based result instead of 501. Coordinate statistics integration with member 3.
-
-### Member 5 – Data and Scenarios
-
-**Proposed new locations:** `data/samples/`, `data/expected/`, and `data/README.md`.
-
-- Select a small public sample; [OpenRCA](https://github.com/microsoft/OpenRCA) is a candidate for IT Ops.
-- Check availability and usage terms, and document provenance.
-- Convert inputs into the common format while preserving source, timestamp, and evidence ID.
-- Prepare a hidden-cause case, a case where the initial explanation is correct, and a variant with insufficient data.
-- Keep expected answers separate from analyzer inputs. Reserve at least one case that is not used for tuning.
-- Label synthetic cases and confirm their eligibility for judging with the mentors.
-
-**Done when:** the team has loadable incidents and QA has separate expected results.
-
-### Member 6 – Frontend and UX
-
-**Existing files:** `src/main/resources/templates/index.html`, `placeholder.html`, `fragments/header.html`, `fragments/footer.html`, `static/css/app.css`, and `src/main/java/com/hackathon/app/server/controller/PageController.java`.
-
-**Proposed new files:** `templates/statistics.html`, `templates/predictions.html`, and `static/js/app.js` under `src/main/resources/`.
-
-- Show incident selection and data input on the home page. Prepared JSON and sample selection are sufficient for the MVP.
-- Replace the shared placeholder with dedicated statistics and diagnosis pages.
-- Preserve the selected incident during navigation, for example with an `incidentId` parameter.
-- Display supporting and contradicting evidence, alternatives, sources, and missing information.
-- Implement loading, empty-result, and error states. The browser calls the Java API.
-- Apply consistent Slovak interface text, `lang="sk"`, navigation, and titles, as specified in the Slovak plan.
-
-**Done when:** a user can move from incident selection to an explained result without developer assistance.
-
-### Member 7 – QA and Presentation
-
-**Existing files:** `src/test/java/com/hackathon/app/ApplicationSkeletonTest.java` and `services/python-analytics/tests/test_api.py`.
-
-**Proposed new files:** `docs/TEST_RESULTS_EN.md` and `docs/DEMO_EN.md`, or the corresponding `_SK.md` files if the team keeps those documents in Slovak.
-
-- Prepare acceptance cases from the start and test new components continuously.
-- Update tests that currently expect 501 after implementation. Retain contract, invalid-input, and unavailable-service tests.
-- Verify actual Redis reads/writes and live Java → Python communication.
-- Test noise, missing evidence, contradictions, record ordering, and isolation between incidents.
-- Compare symptom-only analysis against analysis using all sources on the same cases. Report the number of cases and correct answers.
-- Prepare a short pitch and backup recording. Label saved results as demonstrations.
-
-**Done when:** measured results are documented and the demo is repeatable.
-
-## 5. API: Existing Routes and Proposed Additions
+## API: Existing Routes and Proposed Additions
 
 | Existing Java route | Existing Python route | Current state / planned work |
 | --- | --- | --- |
@@ -209,7 +251,7 @@ Proposed flow: the browser sends `{"data":{"incidentId":"INC-001"}}` to an exist
 
 These are proposed contracts, not implemented responses. Statistics need a separate agreed result: observations, data quality, and a timeline referencing evidence.
 
-## 6. Implementation Order and Dependencies
+## Implementation Order and Dependencies
 
 1. **First 30–45 minutes:** assign roles, confirm the domain and data, and agree on shared JSON examples. Member 1 verifies startup.
 2. **First working flow:** member 2 implements incidents and Redis; member 6 uses sample responses; members 3 and 4 implement the agreed inputs supplied by member 5.
@@ -219,7 +261,7 @@ These are proposed contracts, not implemented responses. Statistics need a separ
 
 Dependencies: data and the shared contract unblock Python and frontend work. Member 4 owns the shared `ScriptService.run`, member 1 owns the HTTP adapter, and member 2 owns the Java API. Coordinate changes to these files.
 
-## 7. Startup and Checks
+## Startup and Checks
 
 Requirements from the existing README: JDK 21, Maven 3.6.3+, Python 3.10+, and optionally Docker for local Redis. The Python skeleton currently requires no external packages.
 
@@ -258,7 +300,7 @@ python3 -m unittest discover -s tests -v
 
 Processes read environment variables directly; `.env` is not loaded automatically. Python currently limits request bodies to 1 MiB, so reduce large logs to a small sample first. Docker Compose starts only Redis. Record any new Python dependencies and update the startup instructions.
 
-## 8. Minimum Deliverable
+## Minimum Deliverable
 
 - [ ] Runnable project and current setup instructions.
 - [ ] Incident selection, multiple data sources, and working Redis persistence.
@@ -269,7 +311,7 @@ Processes read environment variables directly; `.env` is not loaded automaticall
 
 Judging priorities: root-cause accuracy **35%**, hypothesis testing **25%**, explainability **20%**, prototype **20%**. Leave authentication, leaderboards, and additional domains until the main workflow is complete.
 
-## 9. Demo and Collaboration
+## Demo and Collaboration
 
 Demo sequence: symptoms and initial hypothesis → additional source → specific evidence that changes the conclusion → result and alternatives → insufficient-data variant → measured results.
 

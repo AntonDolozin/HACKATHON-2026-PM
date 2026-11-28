@@ -1,47 +1,80 @@
-# Dr. House – Short Plan for Seven People
+# Dr. House – Responsibilities for Seven People
 
-## Goal and Foundation
+Choose one role each and fill in your name. Each person owns the tasks and deliverable listed below.
 
-Identify a hidden root cause using multiple sources, compare hypotheses, and show evidence. Acknowledge insufficient data. Proposed domain: **IT Ops**.
+## 1. Integration Lead
 
-Current skeleton: **Java 21 / Spring Boot 3.2.4 + Thymeleaf + Redis + a separate Python service**. Java uses port 8080, Python 8001, and Redis 6379. Analytics and persistence are not implemented; analytics endpoints return 501. This status is based on source inspection, not execution.
+**Name:** ____________________
 
-## Task Assignment
+- Run Java, Python, and Redis; maintain configuration and setup instructions.
+- Agree the shared API contract and merge completed components.
+- **Files:** `compose.yaml`, `README.md`, `application.properties`, Java `analytics/` and `config/`.
+- **Deliverable:** the complete application runs according to the README.
 
-Paths are relative to the repository root. Java packages are under `src/main/java/com/hackathon/app/`.
+## 2. Java Backend and Redis Developer
 
-| # | Name | Role | Tasks and files |
-| --- | --- | --- | --- |
-| 1 | TBD | Integration | Startup, shared contract, gateway, and timeouts: `compose.yaml`, `application.properties`, `analytics/`, `config/` |
-| 2 | TBD | Java + Redis | Incidents, evidence, API, and persistence: `domain/`, `repository/`, `service/`, `server/webservice/` |
-| 3 | TBD | Python statistics | Anomalies, data quality, and observations: `services/python-analytics/scripts/statistics.py` |
-| 4 | TBD | Python diagnosis / AI | Hypotheses, evidence for/against, and uncertainty: `scripts/prediction.py` and `analytics_service/service.py` within the Python project |
-| 5 | TBD | Data | Public sample, format conversion, cases, and separate expected answers; new `data/samples/` and `data/expected/` |
-| 6 | TBD | Frontend | Incident selection, statistics, and results: `templates/`, `static/`, `PageController.java` |
-| 7 | TBD | QA + presentation | Java/Python tests, live integration, accuracy, demo, and pitch |
+**Name:** ____________________
 
-## Using the Existing Skeleton
+- Implement incident/evidence API, validation, Redis reads/writes, and analysis orchestration.
+- Mark saved analysis as outdated when evidence changes.
+- **Files:** Java `domain/`, `repository/`, `service/`, `server/webservice/`.
+- **Deliverable:** incidents persist and the Java API calls Python with the correct evidence.
 
-| Page | Content | Existing Java → Python communication |
-| --- | --- | --- |
-| `/` | Incident selection and data input | Add Java incident API and Redis persistence |
-| `/statistics` | Anomalies, data quality, timeline | `POST /api/statistics` → `/v1/statistics` |
-| `/predictions` | Diagnosis and hypothesis comparison | `POST /api/predictions` → `/v1/predictions` |
+## 3. Python Statistics Developer
 
-Keep the `{"data": {...}}` envelope. Java will load evidence from Redis and send it to Python. Results should contain a cause or `insufficient_data`, alternatives, and evidence IDs. This behavior still needs implementation. The interface remains Slovak as specified in the original plan; this document is its English version.
+**Name:** ____________________
 
-## Steps
+- Calculate anomalies, missing data, duplicates, and timeline observations.
+- Preserve evidence IDs and provide observations to member 4.
+- **File:** `services/python-analytics/scripts/statistics.py`.
+- **Deliverable:** working statistics output used by diagnosis and the interface.
 
-1. Assign roles, confirm the domain, and agree on the JSON contract.
-2. Prepare data and sample responses; develop frontend and Python components in parallel.
-3. Implement Redis persistence, both scripts, and their dispatch in `ScriptService.run`.
-4. Connect the full workflow; test noise, missing data, and cases where the initial hypothesis is correct.
-5. Reserve the final 20% of the remaining time for fixes and presentation.
+## 4. Python Diagnosis / AI Developer
 
-**Data:** consider [OpenRCA](https://github.com/microsoft/OpenRCA); check usage terms and select a small sample. Label synthetic cases and confirm their eligibility for judging with mentors. Never send expected answers to the analyzer.
+**Name:** ____________________
 
-**Integration constraints:** Java waits 5 seconds for a Python response, Python accepts at most 1 MiB, and `.env` is not loaded automatically. Health endpoints do not verify working analysis or Redis.
+- Compare hypotheses using supporting/contradicting evidence; report missing information.
+- Implement diagnosis and connect both fixed operations in `ScriptService.run`.
+- **Files:** `scripts/prediction.py`, `analytics_service/service.py` in the Python project.
+- **Deliverable:** diagnosis with evidence IDs, alternatives, or `insufficient_data`.
 
-**Done when:** the full workflow works, results include evidence and alternatives, uncertainty is visible, test results are recorded, and the demo is repeatable. Judging: accuracy 35%, hypotheses 25%, explainability 20%, prototype 20%.
+## 5. Data and Scenarios Owner
+
+**Name:** ____________________
+
+- Select public data, check usage terms, and normalize incident samples.
+- Prepare hidden-cause, obvious-cause, and insufficient-data cases. Keep expected answers outside analyzer inputs.
+- **New locations:** `data/samples/`, `data/expected/`, `data/README.md`.
+- **Deliverable:** loadable samples for developers and separate expected answers for QA.
+
+## 6. Frontend Developer
+
+**Name:** ____________________
+
+- Build incident input, statistics, and diagnosis pages with loading/error states.
+- Display hypotheses, evidence, sources, and uncertainty; call the Java API.
+- **Files:** `templates/`, `static/`, `PageController.java`.
+- **Deliverable:** a user can complete the workflow without developer help.
+
+## 7. QA and Presentation Owner
+
+**Name:** ____________________
+
+- Test features continuously, Redis persistence, Java/Python integration, noise, and missing evidence.
+- Record actual accuracy, prepare the pitch, demo script, and backup recording.
+- **Files:** `src/test/`, Python `tests/`, new `docs/TEST_RESULTS_EN.md` and `docs/DEMO_EN.md`.
+- **Deliverable:** documented test results and a repeatable demo.
+
+## Shared Plan
+
+**Goal:** find hidden root causes from multiple sources. Proposed domain: IT Ops.
+
+**Skeleton:** Java 21 / Spring Boot 3.2.4 + Thymeleaf, Redis, separate Python service. Analytics currently returns 501; persistence is not implemented. This is based on source inspection.
+
+**Pages:** `/` for input, `/statistics` for observations, `/predictions` for diagnosis. Keep existing analytics routes and the `{"data": {...}}` envelope.
+
+**Order:** agree contracts and samples → develop in parallel → integrate → test → rehearse. Reserve the final 20% of time for fixes and presentation. Member 1 owns integration; members 2–6 deliver components; member 7 checks throughout.
+
+Java paths are under `src/main/java/com/hackathon/app/`; templates and static assets are under `src/main/resources/`. Python paths are under `services/python-analytics/`.
 
 Details: [full plan](DR_HOUSE_FULL_EN.md).
