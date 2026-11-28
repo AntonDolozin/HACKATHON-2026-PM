@@ -1,7 +1,7 @@
 from functools import cache
 from typing import Literal
 
-from pydantic import Field
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -16,7 +16,9 @@ class Settings(BaseSettings):
     max_import_rows: int = Field(default=1000, ge=1)
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
     mode: Literal["mock", "live"] = "mock"
-    llm_provider: Literal["stub"] = Field(default="stub", validation_alias="LLM_PROVIDER")
+    llm_provider: Literal["stub", "groq"] = Field(default="stub", validation_alias="LLM_PROVIDER")
+    groq_api_key: SecretStr | None = Field(default=None, validation_alias="GROQ_API_KEY")
+    groq_model: str = Field(default="qwen/qwen3-32b", validation_alias="GROQ_MODEL")
 
 
 @cache

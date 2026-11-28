@@ -126,4 +126,4 @@ Restore `ANALYTICS_MODE=live` and recreate the services before returning to comp
 
 ## Limits of these results
 
-Passing synthetic scenario tests is not measured public-data or held-out accuracy. The new diagnosis confidence is a heuristic score, not a calibrated probability. No accuracy percentage, statistical causal estimate, real LLM result, new backup recording or Devpost submission is claimed. Public-data evaluation, the separate frontend QA script and visual QA remain outside these checks.
+Passing synthetic scenario tests is not measured public-data or held-out accuracy. With the optional ML extra installed, diagnosis confidence comes from a classifier trained on simulated labels; without it, confidence remains the deterministic heuristic. Neither is calibrated against confirmed real incidents. No accuracy percentage, statistical causal estimate, real LLM result, new backup recording or Devpost submission is claimed. Public-data evaluation, the separate frontend QA script and visual QA remain outside these checks.

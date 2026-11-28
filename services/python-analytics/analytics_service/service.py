@@ -7,6 +7,7 @@ from pathlib import Path
 
 from scripts import prediction, statistics
 
+from .llm import get_llm_client
 from .models import AnalysisData, AnalysisRequest, DiagnosisResult, StatisticsResult
 from .settings import Settings, get_settings
 
@@ -46,8 +47,11 @@ class ScriptService:
                 raw = self._mock(operation, data)
             else:
                 observations = self._observations(data)
-                raw = (prediction.run(data) if observations is None
-                       else prediction.run(data, observations=observations))
+                raw = prediction.run(
+                    data,
+                    observations=observations,
+                    llm_client=get_llm_client(self.settings),
+                )
         else:
             raise ValueError(f"Unsupported analysis operation: {operation!r}")
         result = model.model_validate(raw)

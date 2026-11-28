@@ -16,7 +16,7 @@ nor temporal order proves causation.
 
 Integration points
 ------------------
-``run(data, observations=None, ai_review=None)``
+``run(data, observations=None, ai_review=None, llm_client=None)``
 
 * ``observations`` are the structured observations produced by
   ``scripts.statistics.run`` (Anton's component). Each one is reduced to a
@@ -56,6 +56,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Callable, Mapping, Sequence
 
+from analytics_service.llm import LlmClient, get_llm_client
 from analytics_service.models import AnalysisData, DiagnosisResult, Evidence
 from analytics_service.models.results import EvidenceStep, Hypothesis, Observation
 
@@ -834,6 +835,81 @@ def _learned_confidence(result: DiagnosisResult, data: AnalysisData,
     return result.model_copy(update={"confidence": confidence})
 
 
+def _llm_conclusion(result: DiagnosisResult, data: AnalysisData,
+                    observations: Sequence[Observation] | None,
+                    client: LlmClient | None) -> DiagnosisResult:
+    client = client if client is not None else get_llm_client()
+    if client.name == "stub":
+        return result
+
+    cited_ids = {
+        evidence_id
+        for observation in observations or ()
+        for evidence_id in observation.evidence_ids
+    }
+    cited_ids.update(
+        evidence_id
+        for hypothesis in result.hypotheses
+        for evidence_id in (*hypothesis.supporting_evidence_ids,
+                            *hypothesis.contradicting_evidence_ids)
+    )
+    evidence = [
+        {
+            "id": item.id,
+            "source": item.source,
+            "component": item.component,
+            "timestamp": item.timestamp.isoformat(),
+            "observation": item.observation,
+        }
+        for item in data.evidence
+        if item.id in cited_ids
+    ][:30]
+    records = [
+        {
+            "id": record.id,
+            "source": source.id,
+            "timestamp": record.timestamp.isoformat(),
+            "values": record.model_extra or {},
+        }
+        for source in data.sources
+        for record in source.records
+        if record.id in cited_ids
+    ][:30]
+    context = {
+        "incidentId": result.incident_id,
+        "status": result.status,
+        "ruleSelectedConclusion": result.root_cause,
+        "confidence": result.confidence,
+        "ruleExplanation": result.explanation,
+        "hypotheses": [
+            {
+                "title": item.title,
+                "verdict": item.verdict,
+                "score": item.score,
+                "rationale": item.rationale,
+                "supportingEvidenceIds": item.supporting_evidence_ids,
+                "contradictingEvidenceIds": item.contradicting_evidence_ids,
+            }
+            for item in result.hypotheses
+        ],
+        "statisticalObservations": [
+            item.model_dump(mode="json", by_alias=True, exclude_none=True)
+            for item in (observations or ())
+        ][:30],
+        "evidence": evidence,
+        "sourceRecords": records,
+        "uncertainty": result.uncertainty,
+    }
+    try:
+        conclusion = client.explain(context).strip()
+    except Exception:
+        logger.warning("LLM conclusion unavailable; using the rule explanation", exc_info=True)
+        return result
+    if not conclusion:
+        return result
+    return result.model_copy(update={"explanation": conclusion[:2000]})
+
+
 
 def _order_key(draft: _Draft) -> tuple[bool, int, int, int, bool, int]:
     return (
@@ -995,12 +1071,18 @@ def validate_result(result: DiagnosisResult, data: AnalysisData) -> DiagnosisRes
 
 
 def run(data: AnalysisData, observations: Sequence[Observation] | None = None,
-    ai_review: AiReview | None = None, *, use_ml: bool = True) -> DiagnosisResult:
+        ai_review: AiReview | None = None, *, use_ml: bool = True,
+        use_llm: bool | None = None,
+        llm_client: LlmClient | None = None) -> DiagnosisResult:
     """Compare candidate hypotheses for the supplied incident data."""
+    if use_llm is None:
+        use_llm = use_ml
     if data.sources:
         from .finance import run as diagnose_finance
         result = diagnose_finance(data)
-        return _learned_confidence(result, data, observations) if use_ml else result
+        if use_ml:
+            result = _learned_confidence(result, data, observations)
+        return _llm_conclusion(result, data, observations, llm_client) if use_llm else result
     drafts, onset, onset_id, _, by_id, quality = _build_drafts(data, observations or ())
     ai_used = _apply_review(drafts, data, ai_review)
     for draft in drafts:
@@ -1057,4 +1139,6 @@ def run(data: AnalysisData, observations: Sequence[Observation] | None = None,
             uncertainty=uncertainty,
         )
     result = validate_result(result, data)
-    return _learned_confidence(result, data, observations) if use_ml else result
+    if use_ml:
+        result = _learned_confidence(result, data, observations)
+    return _llm_conclusion(result, data, observations, llm_client) if use_llm else result

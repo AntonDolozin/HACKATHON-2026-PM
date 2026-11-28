@@ -12,6 +12,7 @@ dependencies = [
 
 [project.optional-dependencies]
 ml = ["scikit-learn>=1.5,<2"]
+llm = ["langchain-groq>=1.0,<2"]
 
 [tool.uv]
 package = false
