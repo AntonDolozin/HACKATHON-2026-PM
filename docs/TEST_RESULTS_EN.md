@@ -1,17 +1,17 @@
 # Verification results — 2026-11-28
 
-Scope: Michaela's frontend audit tasks and the shared final QA matrix. Base repository commit: `5535a07` (`car insurance data`), followed by the uncommitted changes described below. Results refer to the tested source snapshot, not a newly published release.
+Original scope: Michaela's frontend audit tasks and the shared QA matrix, based on commit `5535a07` (`car insurance data`) plus the proposed changes. Python verification was refreshed on 2026-11-28 against clean source commit `f868f8e2248379f4c01cb5a84edcc1258bceb904`. Other results below retain their original tested snapshot unless explicitly stated.
 
-## Fresh automated checks
+## Automated checks and their snapshots
 
 | Check | Result | What it establishes |
 | --- | --- | --- |
-| Java suite, JDK 25 / Maven 3.9.14 | **50 passed, 0 failures, 0 errors** | Page rendering, finance contracts, incident lifecycle, response validation, readiness and source/evidence revision behavior |
-| Python suite, Python 3.13 / locked uv environment | **61 passed** | Computed finance rules, data validation, statistics, missing evidence, labelled mock states and five additional finance QA checks |
-| Isolated JavaScript checks | **13 passed** | Homepage readiness labels; diagnosis-only mock/live labels; unknown/mixed modes; unavailable services; storage failure; clearing results |
-| `scripts/qa-michaela.ps1` | **Syntax checked; full-stack execution pending** | Repeatable real-HTTP matrix is provided; this is not a claimed Redis/Docker run |
+| Java suite, JDK 25 / Maven 3.9.14 | **50 passed, 0 failures, 0 errors — original snapshot; not rerun in this documentation refresh** | Page rendering, finance contracts, incident lifecycle, response validation, readiness and source/evidence revision behavior |
+| Python suite, Python 3.13.18 | **69 passed, 0 failures, 0 errors — refreshed at `f868f8e`** | Computed finance rules, typed validation, merged statistics and data quality, missing evidence, labelled mock states and finance QA checks |
+| Isolated JavaScript checks | **13 passed — original snapshot; not rerun in this documentation refresh** | Homepage readiness labels; diagnosis-only mock/live labels; unknown/mixed modes; unavailable services; storage failure; clearing results |
+| `scripts/qa-michaela.ps1` | **Syntax checked in the original pass; full-stack execution not refreshed here** | Repeatable real-HTTP matrix is provided; this is not a claimed Redis/Docker run |
 
-Java and Python tests were run against an isolated copy of the current repository with the proposed changes and all referenced contract/data fixtures. The first Python attempt omitted the copied `data/` fixtures; after restoring those fixtures, the complete suite passed. No production input was changed by the automated suites.
+The original Java and Python checks used an isolated source copy; an initially missing `data/` fixture directory was restored before that run passed. The refreshed Python run used the actual repository at `f868f8e`, the existing Python 3.13.18 environment and `python -m unittest discover -s tests` from `services/python-analytics`. It passed all 69 tests. No application code or production input was changed by this documentation refresh.
 
 ### Reproduce the automated checks
 
@@ -35,7 +35,7 @@ node scripts/qa-ui.cjs
 
 `qa-ui.cjs` uses a simulated DOM and mocked network responses, not a browser. Responsive rendering and a full visual walkthrough are not established by that check.
 
-## Final QA matrix
+## QA matrix from the original verification
 
 | Scenario | Fresh result | Reproducible evidence |
 | --- | --- | --- |
@@ -62,9 +62,9 @@ The supplied `AUDIT_2026-11-28_EN.md`, auditing commit `5535a07`, reports:
 
 Those are **reported audit results**, not fresh executions by this change. Redis persistence and computed statistics are implemented; the old “not implemented” statements were stale.
 
-## Pending real-stack rerun and commands
+## Original real-stack limitations and rerun commands
 
-No application readiness response was reachable on local ports 18080 or 8080 during this pass, and Docker was not available on the execution host. A new real-Redis/Docker run therefore remains pending.
+During the original frontend QA pass, no application readiness response was reachable on local ports 18080 or 8080 and Docker was unavailable on that execution host. This is historical context, not a statement about the current machine. The documentation refresh reran the Python suite only; it does not claim a new execution of `qa-michaela.ps1`. The repository now also has a `docker-e2e` CI job that runs the stored-incident regression script against Compose in `live` mode.
 
 On the demo machine, from the project root:
 
@@ -85,7 +85,7 @@ docker compose up -d --force-recreate
 powershell -NoProfile -File ./scripts/qa-michaela.ps1 -ExpectedMode mock
 ```
 
-Restore `ANALYTICS_MODE=live` and recreate the services before the final computed-analysis demo. Shell values can override `.env`/Compose defaults. These commands were documented, not executed during this pass.
+Restore `ANALYTICS_MODE=live` and recreate the services before returning to computed analysis. Shell values can override `.env`/Compose defaults. These commands were documented, not executed during this documentation refresh.
 
 ## Limits of these results
 
