@@ -33,7 +33,7 @@
         </defs>
     </svg>
     <aside class="sidebar">
-        <a class="brand" href="/" th:href="@{/}"><span class="brand-mark">s<span>↗</span></span><span>signal<span
+        <a class="brand" href="index.html" th:href="@{/}"><span class="brand-mark">s<span>↗</span></span><span>signal<span
                     class="amp">&</span>sense<small>CONNECTED INTELLIGENCE</small></span></a>
         <div class="workspace"><span class="workspace-avatar">O</span>
             <div>Orbit Capital<small>Research workspace</small></div><span>⌄</span>
@@ -64,7 +64,11 @@
         </div>
     </aside>
     <div class="shell">
-        <header th:replace="~{fragments/header :: header}"></header>
+        <header class="topbar" th:replace="~{fragments/header :: header}">
+            <div>Workspace <span>/</span> <strong id="breadcrumb">Overview</strong></div>
+            <div class="topbar-right"><b class="demo-dot"></b> Demo workspace <i></i><button id="help"
+                    aria-label="About this prototype">?</button><span class="avatar small">AL</span></div>
+        </header>
         <main>
             <section class="page-heading">
                 <div class="eyebrow">THE BIGGER PICTURE</div>
@@ -214,7 +218,10 @@
                 </div>
                 <div id="watchlist-cards" class="investigation-cards"></div>
             </section>
-            <footer th:replace="~{fragments/footer :: footer}"></footer>
+            <footer th:replace="~{fragments/footer :: footer}">
+                <span><b>✳</b> Signal &amp; Sense <i>/</i> Less noise. More understanding.</span>
+                <span>Synthetic demo data · *Known records only · Research prototype</span>
+            </footer>
         </main>
     </div>
     <dialog id="dialog" aria-labelledby="dialog-title"><button class="close-dialog" aria-label="Close dialog">×</button>
