@@ -4,7 +4,7 @@ import java.time.Instant;
 import java.util.List;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
-/** Result contract only; statistics calculation is not implemented. */
+/** Statistics computed by the Python service (live) or a labelled fixture (mock); {@code meta.mode} says which. */
 public record StatisticsResult(String contractVersion, String incidentId, List<Observation> observations,
                                DataQuality dataQuality, List<TimelineEntry> timeline,
                                List<SourceSummary> sources, ResultMeta meta) {

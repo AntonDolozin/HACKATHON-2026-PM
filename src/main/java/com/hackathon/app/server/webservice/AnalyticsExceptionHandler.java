@@ -47,7 +47,7 @@ public class AnalyticsExceptionHandler extends ResponseEntityExceptionHandler {
             } catch (Exception ignored) { }
             return response(status, "INVALID_DATA", "The Python service rejected the request.");
         }
-        if (status == 501) return response(501, "NOT_IMPLEMENTED", "Live calculations are not implemented yet.");
+        if (status == 501) return response(501, "NOT_IMPLEMENTED", "The analytics service could not run this calculation.");
         return response(502, "ANALYTICS_ERROR", "The Python service returned an error.");
     }
 
