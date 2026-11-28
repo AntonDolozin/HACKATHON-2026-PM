@@ -40,15 +40,23 @@ engine. The Docker demo uses `mock`; enable `live` to evaluate real evidence.
    - supporting evidence leads contradicting evidence by at least 2 items;
    - at least one supporting item precedes the first impact.
 
-   These are conservative deterministic rules, not a probability.
+   These are conservative deterministic rules, not a probability. Each
+   hypothesis also reports a `score` (support, independence, purity, precedence
+   and a small statistical bonus, weighted and capped at 1.0) and a `verdict`:
+   `confirmed` when it is sufficient, `rejected` when contradiction outweighs
+   support (with a `rejectionReason`), otherwise `open`.
 5. **Chooses a result.** If exactly one hypothesis is sufficient, the status is
-   `completed`, `rootCause` is that hypothesis title, and `H1` is the best
-   candidate. If no hypothesis is sufficient, or two hypotheses have an equal
-   balance, the status is `insufficient_data` and `rootCause` is `null`.
+   `completed`, `rootCause` is that hypothesis title, `rootCauseHypothesisId` is
+   `H1`, and `confidence` is the winning score discounted for co-movement and
+   unresolved contradiction, clamped to `[0.05, 0.85]`. If no hypothesis is
+   sufficient, or two hypotheses have an equal balance, the status is
+   `insufficient_data`, `rootCause` and `confidence` are `null`, and every
+   hypothesis stays `open`.
 6. **Explains.** The explanation names the concrete evidence IDs, their sources
    and timestamps, the first impact anchor, the strongest alternative, the
    missing information, and the limitation that temporal correlation does not
-   prove causation.
+   prove causation. `evidenceChain` lists the same facts chronologically and
+   `uncertainty` names what still limits the conclusion.
 
 ## Output guarantees
 
@@ -61,7 +69,11 @@ engine. The Docker demo uses `mock`; enable `live` to evaluate real evidence.
   titles. An `insufficient_data` result never has a `rootCause`.
 - `incidentId` is echoed from the request, not invented.
 - Statistical observations and AI reviews can only add existing evidence IDs;
-  they cannot create facts or bypass validation.
+  they cannot create facts or bypass validation. A hypothesis may only cite
+  evidence, so an observation that cites source-record IDs still moves the
+  score, the rationale and the evidence chain without becoming a citation.
+- `verdict` and `score` are always populated; `confidence` is populated only
+  for `completed` results and is never a fitted probability.
 
 ## Integration points
 
@@ -76,10 +88,24 @@ operations. HTTP input cannot select a script path or command:
 ### Statistics (Anton)
 
 `ScriptService` calls `statistics.run(data)` and passes the resulting
-`observations` to `prediction.run`. An observation can link
-one of its `evidenceIds` to a hypothesis when its description matches a family.
-It never makes a single-source hypothesis sufficient. If statistics is
-temporarily unavailable or fails, diagnosis still runs without observations.
+`observations` to `prediction.run`. Each observation is reduced to the fact it
+actually states, and used only where it can honestly support a conclusion:
+
+- `temporal_order`, `anomaly`, `lag` and `group_difference` compare a measured
+  `value` against a `baseline`. The direction comes from those numbers, not from
+  the prose: a rise in a usage metric supports the failure mode that owns it, a
+  fall contradicts it, and an `anomaly` counts as a rise.
+- Correlation (`metric` containing `~`) is co-movement only. It is cited in the
+  rationale and the evidence chain, it appears in `uncertainty`, and it lowers
+  `confidence`. It never counts towards the support threshold.
+- Descriptive summaries and `data_quality` notes are reference material. A data
+  quality note becomes an uncertainty caveat and is never cited as support.
+
+Because statistics may cite source-record IDs rather than evidence IDs, an
+observation can contribute to the score and the explanation without being
+citable in `supportingEvidenceIds`. No observation ever makes a single-source
+hypothesis sufficient. If statistics is temporarily unavailable or fails,
+diagnosis still runs without observations.
 
 `analytics_service/service.py` imports this module behind a guard. If the module
 is missing or temporarily fails to import, only `/v1/statistics` returns
@@ -156,7 +182,9 @@ uv run --locked python -m unittest discover -s tests -v
 The diagnosis scenarios cover a hidden cause confirmed by multiple sources, a
 correct obvious hypothesis, insufficient evidence, contradictory evidence, noise,
 non-existent evidence IDs, event order, statistical observation linking and the
-optional AI hook.
+optional AI hook. `StatisticalFactTest` pins the statistical contract: a falling
+metric contradicts its failure mode, a correlation alone never completes a
+diagnosis, and a data-quality note becomes a caveat instead of support.
 
 ## Limitations
 
