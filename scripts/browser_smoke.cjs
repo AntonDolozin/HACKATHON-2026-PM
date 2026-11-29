@@ -24,11 +24,11 @@ async function main() {
       assert.equal(health.components.python.mode, 'live');
       assert.equal(health.components.python.contractStatus, 'MATCH');
       await page.goto(base + '/', { waitUntil: 'networkidle' });
-      await page.locator('[data-nav="predictions"]').waitFor({ state: 'visible' });
-      assert(await page.locator('[data-nav="predictions"]').evaluate(element => { const box = element.getBoundingClientRect(); return box.top < innerHeight && box.bottom > 0; }));
+      await page.locator('[data-nav="analysis"]').waitFor({ state: 'visible' });
+      assert(await page.locator('[data-nav="analysis"]').evaluate(element => { const box = element.getBoundingClientRect(); return box.top < innerHeight && box.bottom > 0; }));
       await page.screenshot({ path: path.join(output, name + '-home.png'), fullPage: true });
-      await page.locator('[data-nav="predictions"]').click();
-      await page.waitForURL('**/predictions');
+      await page.locator('[data-nav="analysis"]').click();
+      await page.waitForURL('**/analysis');
       await page.locator('#sample').waitFor({ state: 'visible' });
       await page.waitForFunction(() => !document.getElementById('sample').disabled);
       await page.locator('#sample').click();

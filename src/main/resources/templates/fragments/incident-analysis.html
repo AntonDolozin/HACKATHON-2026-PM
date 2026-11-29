@@ -4,7 +4,7 @@
                     <div class="incident-analysis-heading">
                         <div>
 
-                            <h2 id="incident-analysis-title" class="sr-only">Predictions workspace</h2>
+                            <h2 id="incident-analysis-title" class="sr-only">Analysis workspace</h2>
                             <p class="incident-intro">Start with a sample, a local dataset or your own records. Results compare measured relationships and explanations; they are not a validated forecast.</p>
                         </div>
                         <span id="service-state" class="pill amber" role="status" aria-live="polite">Checking services…</span>
@@ -12,7 +12,7 @@
                     <div class="incident-actions"><button id="export-analysis" class="secondary" type="button">Export current analysis</button><button id="refresh-analysis" class="secondary" type="button">Reload saved revision</button></div>
                     <div id="notice" class="incident-notice" role="status" aria-live="polite" hidden></div>
                     <div class="incident-workspace">
-                        <section class="incident-card">
+                        <section id="analysis-input" class="incident-card incident-input">
                             <h3>1. Choose your input</h3>
                             <div class="incident-actions">
                                 <button id="new-input" class="secondary" type="button">New empty incident</button>
@@ -20,6 +20,8 @@
                                 <label class="file-button">Import JSON / CSV<input id="file" type="file" accept=".json,.csv,application/json,text/csv"></label>
                             </div>
                             <p class="incident-hint">The sample is synthetic. JSON accepts the shared analysis format. CSV needs id, source, timestamp and observation columns.</p>
+                            <div class="input-config-grid">
+                            <div class="input-source-settings">
                             <label for="dataset">Local dataset</label>
                             <select id="dataset"><option value="">Loading datasets…</option></select>
                             <label for="dataset-target">Outcome column <span class="incident-hint">optional · auto-detected from the file</span></label>
@@ -32,6 +34,8 @@
                             </select>
                             <div class="incident-actions"><button id="load-dataset" class="secondary" type="button">Load dataset</button></div>
                             <p class="incident-hint">Samples up to 300 rows from CSV or JSON files in the analytics dataset folder. Results are observational associations, not proof of cause.</p>
+                            </div>
+                            <div class="input-case-settings">
                             <label for="incident">Saved incidents</label>
                             <div class="incident-row"><select id="incident"><option value="">Choose an incident…</option></select><button id="load" class="secondary" type="button">Load</button></div>
                             <button id="more-incidents" class="secondary" type="button" hidden>Load more incidents</button>
@@ -42,6 +46,8 @@
                             <textarea id="symptoms" rows="3" placeholder="What changed?"></textarea>
                             <label for="hypothesis">Initial explanation</label>
                             <input id="hypothesis" type="text" placeholder="What do you suspect?">
+                            </div>
+                            </div>
                             <details>
                                 <summary>Review or edit input records</summary>
                                 <label for="payload" class="incident-hint">Shared JSON request · title, symptoms and initial explanation sync with the fields above</label>
@@ -50,6 +56,7 @@
                             <div class="incident-actions">
                                 <button id="save" class="secondary" type="button">Save incident</button>
                                 <button id="analyze" class="primary" type="button">Save &amp; run</button>
+                                <button id="view-results" class="secondary" type="button" disabled>View results ↓</button>
                             </div>
                             <details class="append-records">
                                 <summary>Add records to this saved revision</summary>
@@ -74,17 +81,18 @@
                             </details>
                             <p id="input-summary" class="incident-hint">Load an example or import a file to begin.</p>
                         </section>
-                        <div class="incident-results">
+                        <div id="analysis-results" class="incident-results" role="region" aria-label="Analysis results" tabindex="-1">
+                            <h3 class="results-heading">2. Results</h3>
                             <section class="incident-card">
-                                <div class="incident-result-heading"><h3 id="connected-statistics-title" tabindex="-1">2. What the records show</h3><span id="mode" class="pill amber" role="status" aria-live="polite">No analysis yet</span></div>
+                                <div class="incident-result-heading"><h4 id="connected-statistics-title" tabindex="-1">Statistics and relationships</h4><span id="mode" class="pill amber" role="status" aria-live="polite">No analysis yet</span></div>
                                 <div id="statistics"><p class="incident-empty">Record counts, source quality and a timeline will appear here.</p></div>
                             </section>
                             <section class="incident-card">
-                                <h3 id="connected-predictions-title" tabindex="-1">3. Compare explanations</h3>
+                                <h4 id="connected-predictions-title" tabindex="-1">Findings and explanations</h4>
                                 <div id="diagnosis"><p class="incident-empty">Hypotheses, supporting evidence and missing information will appear here.</p></div>
                             </section>
                             <section class="incident-card">
-                                <h3>Evidence timeline</h3>
+                                <h4>Evidence timeline</h4>
                                 <div id="timeline"><p class="incident-empty">No results yet.</p></div>
                             </section>
                         </div>
