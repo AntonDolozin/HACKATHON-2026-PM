@@ -393,7 +393,7 @@ shortlist. This does not exclude semantic measurements such as `model_year`,
 `years_of_experience` or `age`.
 
 For a named binary flag, a same-concept count that exactly reproduces that flag
-as `count > 0` across at least 30 comparable rows is labelled outcome-linked,
+as `count > 0` across at least five comparable rows is labelled outcome-linked,
 not explanatory. For example, the bundled aviation incidents have
 `is_fatal == (fatalities > 0)`. Recorded severity labels containing fatal
 outcomes are also explicitly labelled as outcome-linked for this target.
@@ -420,3 +420,52 @@ cases. The browser regression `scripts/browser_feature_roles.cjs` reproduces
 the exact aviation table and checks its counts, absent circular hypotheses,
 visible field interpretation, original columns and mobile layout. The earlier
 independent-pair browser test still passes.
+
+### Small datasets
+
+Small tables no longer fail solely because they have fewer than 30/60 rows.
+The runtime still uses only its existing NumPy/Pandas dependencies.
+
+- **1–4 usable distinct rows:** counts and descriptive statistics; no inferred relationship.
+- **5–29 usable rows:** preliminary focused associations. A 2×2 categorical
+  table uses a two-sided fixed-margin Fisher exact test. Other pairs use an
+  exact pairing permutation distribution through seven rows, then 1,999
+  deterministic Monte Carlo permutations with the conservative +1 correction.
+- **30–59 rows:** established focused checks remain available. Sparse outcome
+  groups with at least two records can fall back to the preliminary exact/test
+  mode. Additional column pairs use full-sample preliminary checks instead of
+  splitting away most of the data.
+- **60+ rows:** additional pairs retain disjoint discovery/confirmation testing.
+
+Every small pair needs five complete unique rows and at least two records per
+category. Numeric measures use ranks; category counts use the appropriate
+categorical statistic. Holm correction includes every eligible tested pair,
+not only the selected/displayed pairs. Only effects clearing both the effect
+floor and adjusted p ≤ 0.05 are displayed as preliminary findings. Small-sample
+focused findings remain open, without a selected root cause or calibrated
+confidence. `E` observations are visibly separate from independently checked
+`P` observations and their wording never claims held-out replication.
+
+Duplicates, missing values, constants, calendar fields and outcome definitions
+retain their protections. Named flag/count definition checks can use five
+comparable rows and describe the relationship in those rows only. A small
+sample does not establish a causal explanation or predictive performance;
+independent observations/exchangeability remain assumptions of the tests.
+
+References: [Fisher exact test](https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.fisher_exact.html),
+[pairing permutation tests](https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.permutation_test.html).
+
+The standalone `read_dataset` CSV loader now accepts one usable row by default,
+preserves constant columns in small/descriptive tables, and reports
+`analysis_mode` plus a sample warning. Callers requiring a fixed ingestion
+minimum can pass `min_rows=30` (or another positive integer). Ingestion success
+is separate from permission to infer a relationship.
+
+Verification for small-sample support: 171 Python tests (one optional sklearn
+test skipped), five optional SDK/reference tests, 63 UI checks, 60 end-to-end
+checks and 24 frozen full-input benchmark cases passed. Fisher p-values for
+sparse/balanced tables and exact numerical pairing p-values match SciPy.
+The new browser test `scripts/browser_small_samples.cjs` exercises 3, 5 and 40
+rows, Redis persistence, explicit preliminary wording and mobile layout. The
+existing aviation role exclusions and independent-pair browser regressions
+also passed. No extra dependency was added to the default runtime.

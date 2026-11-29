@@ -41,7 +41,7 @@ logger = logging.getLogger(__name__)
 NUMERIC_PARSE_RATIO = 0.95  
 MAX_MISSING_FRACTION = 0.6  
 MIN_ROW_COMPLETENESS = 0.5  
-MIN_ROWS = 50 
+MIN_ROWS = 1
 MIN_ROWS_FOR_WINSOR = 20 
 
 # Conditional imputation: fill from the most informative partitioning column
@@ -400,6 +400,7 @@ def read_dataset(
     winsor_limits: tuple[float, float] = WINSOR_LIMITS,
     drop_duplicates: bool = True,
     return_report: bool = False,
+    min_rows: int = MIN_ROWS,
 ) -> pd.DataFrame | tuple[pd.DataFrame, dict[str, Any]]:
     """Load, clean and denoise a tabular CSV dataset of any schema.
 
@@ -435,12 +436,16 @@ def read_dataset(
             for none. Defaults to ``(0.005, 0.995)``.
         drop_duplicates: Remove exact duplicate rows when True.
         return_report: Return ``(data, report)`` instead of just ``data``.
+        min_rows: Positive ingestion minimum (default 1); statistical inference
+            applies its own stricter, sample-aware checks.
 
     Raises:
         FileNotFoundError: The dataset does not exist.
         DataQualityError: The file is empty, unparseable, too small, too sparse,
             or missing a required column.
     """
+    if isinstance(min_rows, bool) or not isinstance(min_rows, int) or min_rows < 1:
+        raise ValueError("min_rows must be a positive integer")
     source = Path(path)
     if not source.is_file():
         raise FileNotFoundError(f"Dataset not found: {source}")
@@ -550,24 +555,27 @@ def read_dataset(
     if drop_duplicates:
         report["duplicate_rows_after_processing"] = int(data.duplicated().sum())
 
-    # 9. Zero-variance and all-missing columns yield NaN correlations; drop them.
-    unusable = [
-        column
-        for column in data.columns
-        if data[column].notna().sum() == 0 or data[column].nunique(dropna=True) <= 1
-    ]
+    # 9. Keep constants in small/descriptive tables instead of deleting their
+    # only usable information. Inference separately checks for variation.
+    empty_columns = [c for c in data if data[c].notna().sum() == 0]
+    constants = [c for c in data if c not in empty_columns and data[c].nunique(dropna=True) <= 1]
+    report["zero_variance_columns"].extend(constants)
+    unusable = empty_columns + (constants if len(data) >= 60 and len(constants)+len(empty_columns) < len(data.columns) else [])
     if unusable:
         data = data.drop(columns=unusable)
-        report["zero_variance_columns"].extend(unusable)
     if data.shape[1] == 0:
-        raise DataQualityError("No columns with variation remain after cleaning")
+        raise DataQualityError("No usable columns remain after cleaning")
 
-    # 10. Minimum-size safeguard.
+    # 10. Ingestion size is separate from inferential sample requirements.
     data = data.dropna(how="all").reset_index(drop=True)
-    if len(data) < MIN_ROWS:
+    if len(data) < min_rows:
         raise DataQualityError(
-            f"Only {len(data)} usable rows remain; at least {MIN_ROWS} are required"
+            f"Only {len(data)} usable rows remain; at least {min_rows} are required"
         )
+    report["analysis_mode"] = ("descriptive" if len(data) < 5 or data.nunique(dropna=True).max() <= 1
+                               else "small_sample" if len(data) < 60 else "standard")
+    report["sample_size_warning"] = ("Small sample: inferential findings require exact/permutation checks; no independent confirmation is available."
+                                      if len(data) < 60 else None)
 
     report["rows_out"], report["columns_out"] = data.shape
     report["dtypes"] = {column: str(dtype) for column, dtype in data.dtypes.items()}

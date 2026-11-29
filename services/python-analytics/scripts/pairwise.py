@@ -109,6 +109,7 @@ def _holm(pvalues):
 
 def dataset_correlations(sources):
     candidates = []
+    small_sources = []
     for source in sources:
         frame = pd.DataFrame([record.model_extra or {} for record in source.records])
         columns = [c for c in frame if not _excluded(c, '')]
@@ -116,6 +117,7 @@ def dataset_correlations(sources):
             continue
         frame = frame.loc[~frame[columns].duplicated()]
         if len(frame) < MIN_PAIRS * 2:
+            small_sources.append((source, frame))
             continue
         # Stable under record reordering. A fixed RNG assigns disjoint rows;
         # category names and the selected outcome never enter pair scoring.
@@ -186,4 +188,34 @@ def dataset_correlations(sources):
                          'The tests assume independent rows; repeated entities or time dependence require further validation.'),
             value=round(effect, 3), strength=round(abs(effect), 3),
             evidence_ids=pair.confirmation_ids[mask].tolist()))
+    if small_sources:
+        from .small_samples import analyze, _holm as small_holm
+        exploratory = []
+        for source, frame in small_sources:
+            target = dataset_metadata(source).get('target')
+            linked = outcome_linked_fields(frame, target) if target in frame else {}
+            filtered = frame.drop(columns=list(linked))
+            ids = {int(i): source.records[int(i)].id for i in frame.index}
+            exploratory.extend(analyze(filtered, ids, effect_floor=MIN_EFFECT))
+        # Correct globally across all small-source pairs, not just displayed pairs.
+        adjusted = small_holm([item.pvalue for item in exploratory])
+        measured = [(item, p) for item,p in zip(exploratory,adjusted)
+                    if abs(item.effect) >= MIN_EFFECT and p <= ALPHA]
+        measured.sort(key=lambda pair: (-abs(pair[0].effect), pair[0].left, pair[0].right))
+        degrees = Counter()
+        for item,p in measured:
+            if max(degrees[item.left],degrees[item.right]) >= MAX_PER_COLUMN:
+                continue
+            index = sum(o.id.startswith('E') for o in observations) + 1
+            if index > MAX_RESULTS:
+                break
+            degrees.update([item.left,item.right])
+            observations.append(Observation(id=f'E{index}', metric=f'{item.left}~{item.right}',
+                description=(f'Exploratory small-sample association: {item.left} and {item.right} '
+                             f'({item.symbol}={item.effect:+.3f}; n={item.rows} unique usable rows; '
+                             f'Holm-adjusted p={p:.4f} across {len(exploratory)} tested pairs; {item.method}). '
+                             'The full sample was used; there is no independent confirmation set. '
+                             'This does not establish causation or predictive accuracy.'),
+                value=round(item.effect,3),strength=round(abs(item.effect),3),
+                evidence_ids=list(item.evidence_ids)))
     return observations

@@ -77,7 +77,8 @@ class GroqLlmClient:
                     "and temporal order alone do not prove causation. Additional pairwise "
                     "relationships are context, not causes of the selected outcome. Respect "
                     "field-role exclusions in uncertainty: calendar coordinates and outcome-linked "
-                    "fields must not be promoted to explanatory causes. Do not invent "
+                    "fields must not be promoted to explanatory causes. Respect small-sample warnings: "
+                    "preliminary full-sample tests are not replicated or independently validated. Do not invent "
                     "facts, metrics, sources, or evidence IDs. Return plain text only.",
                 ),
                 ("human", json.dumps(context, ensure_ascii=False, default=str)),

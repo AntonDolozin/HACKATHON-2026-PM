@@ -128,7 +128,7 @@ def outcome_linked_fields(frame: pd.DataFrame, target: str) -> dict[str, str]:
             mask = flag.notna() & counts.notna()
             valid_count = int(mask.sum())
             agrees = (counts[mask] > 0).astype(float) == flag[mask]
-            if valid_count >= 30 and flag[mask].nunique() == 2 and (counts[mask] >= 0).all() and agrees.all():
+            if valid_count >= 5 and flag[mask].nunique() == 2 and (counts[mask] >= 0).all() and agrees.all():
                 linked[column] = (f'Outcome-linked field: {target} equals ({column} > 0) in every comparable row. '
                                   'This describes the outcome itself and is excluded from explanatory candidates.')
             elif concept == 'fatal' and valid_count:

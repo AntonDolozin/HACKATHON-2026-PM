@@ -919,8 +919,8 @@ def _llm_conclusion(result: DiagnosisResult, data: AnalysisData,
     # otherwise triggers provider input-token limits. The rule result itself is
     # never truncated.
     statistical = []
-    related = [item for item in (observations or ()) if re.fullmatch(r'P\d+', item.id)]
-    other = [item for item in (observations or ()) if not re.fullmatch(r'P\d+', item.id)]
+    related = [item for item in (observations or ()) if re.fullmatch(r'[PE]\d+', item.id)]
+    other = [item for item in (observations or ()) if not re.fullmatch(r'[PE]\d+', item.id)]
     context_observations = [*related[:4], *other[:6]] if related else other[:10]
     for item in context_observations:
         payload = item.model_dump(mode="json", by_alias=True, exclude_none=True)

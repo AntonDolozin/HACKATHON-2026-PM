@@ -60,7 +60,10 @@ class PairwiseRelationshipsTest(unittest.TestCase):
 
     def test_duplicated_rows_do_not_fabricate_a_confirmation_sample(self):
         small = self.frame().iloc[:20]
-        self.assertEqual([], calculate_correlation(data_for(pd.concat([small]*20, ignore_index=True))))
+        result = calculate_correlation(data_for(pd.concat([small]*20, ignore_index=True)))
+        self.assertTrue(all(item.id.startswith('E') for item in result))
+        self.assertTrue(all(len(item.evidence_ids) <= 20 for item in result))
+        self.assertTrue(all('no independent confirmation' in item.description for item in result))
 
     def test_record_order_does_not_change_results(self):
         frame = self.frame()

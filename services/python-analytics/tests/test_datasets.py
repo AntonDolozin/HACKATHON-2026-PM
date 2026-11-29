@@ -147,15 +147,18 @@ class DatasetTestCase(unittest.TestCase):
         self.assertLessEqual(referenced, known)
         self.assertTrue(statistics.observations)
 
-    def test_dataset_without_an_outcome_reports_profile_anomalies(self):
+    def test_too_few_unique_rows_keep_anomalies_as_statistics_not_hypotheses(self):
         data = AnalysisRequest.model_validate(
             build_request("anomalies", limit=40, root=self.root)).data
-        diagnosis = ScriptService(self.settings()).run(Operation.PREDICTION, data)
+        service = ScriptService(self.settings())
+        statistics = service.run(Operation.STATISTICS, data)
+        diagnosis = service.run(Operation.PREDICTION, data)
         self.assertEqual("insufficient_data", diagnosis.status)
         self.assertIsNone(diagnosis.root_cause)
-        self.assertTrue(any("Unusual readings" in hypothesis.title
-                            for hypothesis in diagnosis.hypotheses))
+        self.assertFalse(diagnosis.hypotheses)
+        self.assertTrue(any(item.kind == 'anomaly' for item in statistics.observations))
         self.assertIn("Outcome value is present", diagnosis.explanation)
+        self.assertIn("fewer than 5", diagnosis.explanation)
 
     def test_empty_catalog_directory_is_not_an_error(self):
         with tempfile.TemporaryDirectory() as empty:

@@ -192,7 +192,8 @@
     }
     const groups = new Map();
     for (const item of result.observations || []) {
-      const group = /^P\d+$/.test(item.id || '') ? 'Relationships between columns'
+      const group = /^E\d+$/.test(item.id || '') ? 'Preliminary relationships · small sample'
+        : /^P\d+$/.test(item.id || '') ? 'Relationships between columns'
         : item.kind === 'anomaly' ? 'Unusual readings'
         : /^S\d+$/.test(item.id || '') ? 'Numeric summaries'
         : item.kind === 'data_quality' ? 'Data quality details' : 'Other measured observations';
@@ -200,12 +201,20 @@
       groups.get(group).push(item);
     }
     if (current?.sources?.some(source => source.description?.startsWith('dataset:'))
-        && !groups.has('Relationships between columns')) groups.set('Relationships between columns', []);
+        && !groups.has('Relationships between columns') && !groups.has('Preliminary relationships · small sample')) {
+      const count = current.sources.reduce((total, source) => total + source.records.length, 0);
+      groups.set(count < 60 ? 'Preliminary relationships · small sample' : 'Relationships between columns', []);
+    }
     for (const [title, items] of groups) {
       const details = disclosure(`${title} · ${items.length}`);
+      if (title === 'Preliminary relationships · small sample') {
+        details.open = true;
+        details.append(node('p', 'Small-sample mode uses the full sample with exact or permutation tests and a correction for all tested pairs. These findings are preliminary; there is no independent confirmation set.', 'hint'));
+        if (!items.length) details.append(node('p', 'No pair cleared the checks. At least 5 usable distinct rows, varying values and 2 records per category are needed. Re-analyze to refresh saved results.', 'hint'));
+      }
       if (title === 'Relationships between columns') {
         details.open = true;
-        if (!items.length) details.append(node('p', 'No independently checked pairs are included in this result. The search needs at least 30 usable rows in each of two separate splits and filters weak or inconsistent relationships. Re-analyze to refresh saved results.', 'hint'));
+        if (!items.length) details.append(node('p', 'No independently checked pairs are included in this result. Larger samples use separate discovery and confirmation rows; smaller samples use preliminary full-sample tests. Weak or inconsistent relationships are filtered. Re-analyze to refresh saved results.', 'hint'));
         details.append(node('p', 'Pairs across all eligible columns, checked on separate rows with a correction for multiple tests. These relationships do not establish a cause or explain the selected outcome by themselves.', 'hint'));
       }
       if (title === 'Unusual readings') details.append(node('p', 'Values outside a statistical range are unusual readings, not automatically errors or causes.', 'hint'));
@@ -236,14 +245,16 @@
     const winner = result.rootCause || result.hypotheses?.find(h => h.id === result.rootCauseHypothesisId)?.title;
     const profile = result.uncertainty?.some(item => item.startsWith('Tabular association profiling only:'))
       || result.explanation?.startsWith('Tabular association profile');
+    const smallSampleNote = result.uncertainty?.find(item => item.startsWith('Small sample:'));
     box.append(node('div', result.status === 'insufficient_data'
       ? (profile ? (result.hypotheses?.some(h => h.score != null)
-          ? 'Measured associations found; no single stable leader.'
+          ? (smallSampleNote ? 'Preliminary finding from a small sample.' : 'Measured associations found; no single stable leader.')
           : result.uncertainty?.some(item => item.startsWith('Outcome-linked field:'))
             ? 'Conclusion: no independent explanatory factor passed the checks.'
             : 'Conclusion: more information is needed for the selected outcome.') : 'More evidence is needed.')
       : `${profile ? 'Strongest measured association' : 'Best-supported explanation'}: ${featureLabel(winner) || 'See hypotheses below.'}`, 'summary'));
     if (profile) box.append(node('p', 'Association profile only. Predictive accuracy has not been measured.', 'result-context'));
+    if (smallSampleNote) box.append(node('p', smallSampleNote, 'result-warning'));
     const outcomeSummary = result.uncertainty?.find(item => item.startsWith('Outcome summary:'));
     if (outcomeSummary) box.append(node('p', outcomeSummary, 'result-context'));
     const roles = (result.uncertainty || []).filter(item => item.startsWith('Calendar context:') || item.startsWith('Outcome-linked field:'));

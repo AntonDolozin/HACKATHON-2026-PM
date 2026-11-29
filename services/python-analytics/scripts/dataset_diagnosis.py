@@ -33,6 +33,7 @@ class _Finding:
     effect_interval: tuple[float, float] | None = None
     fingerprint: bytes = b''
     ranked: bool = False
+    small_sample_method: str | None = None
 
     @property
     def strength(self):
@@ -174,8 +175,19 @@ def _findings(frame, ids, target, kind_hint=None):
     y = numeric_values(frame[target]) if kind == 'numeric' else frame[target].astype('string').str.strip().replace('', pd.NA)
     valid = y.notna()
     frame, y = frame.loc[valid], y.loc[valid]
-    if len(frame) < MIN_ROWS or y.nunique() < 2:
+    if y.nunique() < 2:
         return []
+    sparse_small_groups = kind == 'categorical' and len(frame) < 60 and y.value_counts().min() < MIN_GROUP
+    if len(frame) < MIN_ROWS or sparse_small_groups:
+        from .small_samples import analyze
+        associations = analyze(frame, ids, target, kind, MIN_EFFECT)
+        associations = sorted((item for item in associations
+                               if abs(item.effect) >= MIN_EFFECT and item.adjusted_p <= ALPHA),
+                              key=lambda item: (-abs(item.effect), item.left))
+        return [_Finding(item.left, target, item.effect, item.metric, item.rows, 'associated',
+                         item.evidence_ids[:MAX_SUPPORT], adjusted_p=item.adjusted_p,
+                         ranked=item.symbol != 'V', small_sample_method=item.method)
+                for item in associations[:MAX_HYPOTHESES]]
     if kind == 'categorical':
         if y.nunique() > MAX_TARGET_CLASSES or y.value_counts().min() < MIN_GROUP:
             return []
@@ -287,6 +299,13 @@ def _title(item):
 
 
 def _rationale(item):
+    if item.small_sample_method:
+        return (f'Preliminary small-sample association: {_label(item.feature)} and {_label(item.target)}: '
+                f'{item.symbol}={item.effect:+.3f}, n={item.rows}; Holm-adjusted p={item.adjusted_p:.4f}; '
+                f'{item.small_sample_method}. Full-sample exploration, without an independent confirmation set. '
+                'The effect is not predictive accuracy or a causal explanation. '
+                + ('Near-perfect relation: check redundant encodings or target leakage. ' if item.strength >= .995 else '')
+                + 'More observations are needed.')
     return (f'{_label(item.feature)} and {_label(item.target)}: {item.symbol}={item.effect:+.3f}, '
             f'n={item.rows} usable unique rows; family-wise permutation p={item.adjusted_p:.3f} '
             f'({PERMUTATIONS} permutations across all tested columns). '
@@ -367,6 +386,17 @@ def run(data: AnalysisData, sources: list[Source], observations, target_hint=Non
                                f'({100 * fatal / len(flags):.1f}% of these incident records); '
                                f'{len(flags) - fatal} were non-fatal. This is not fatality risk per flight.')
             uncertainty.append(outcome_summary)
+    usable_target_rows = (int((numeric_values(frame[target]) if kind == 'numeric' else frame[target]).notna().sum())
+                          if target else len(frame))
+    sparse_small_groups = bool(target and kind == 'categorical' and usable_target_rows < 60
+                               and frame[target].value_counts().size
+                               and frame[target].value_counts().min() < MIN_GROUP)
+    small_sample = usable_target_rows < MIN_ROWS or sparse_small_groups
+    if len(frame) < 60 or small_sample:
+        uncertainty.append(f'Small sample: {len(frame)} unique rows, {usable_target_rows} usable outcome rows. '
+                           'Preliminary full-sample tests replace an unsupported split into discovery and confirmation rows. '
+                           'At least 5 usable pairs and 2 records per category are needed. '
+                           'Statistical findings remain exploratory; no independent predictive validation is available.')
     findings = _findings(frame, ids, target, kind) if target else []
     confirmed = bool(findings and findings[0].strength >= CONFIRM_EFFECT and findings[0].adjusted_p <= ALPHA
                      and findings[0].leader_stability is not None and findings[0].leader_stability >= .6)
@@ -386,20 +416,30 @@ def run(data: AnalysisData, sources: list[Source], observations, target_hint=Non
                            'Conclusion: the measured candidates do not clear the required effect-size or randomization checks. '))
                        + 'This is not proof of causation or a validated prediction for new records. No calibrated confidence is available.')
     else:
-        hypotheses = [] if linked_fields else _profile_hypotheses(observations)
+        hypotheses = [] if linked_fields or small_sample else _profile_hypotheses(observations)
         if not target:
             reason = 'No outcome column was detected or supplied. Choose the outcome explicitly.'
         else:
             y = numeric_values(frame[target]) if kind == 'numeric' else frame[target].dropna()
             if y.dropna().nunique() < 2:
                 reason = f'Outcome {_label(target)} is present but has fewer than two valid values/classes in this sample.'
-            elif len(frame) < MIN_ROWS or y.notna().sum() < MIN_ROWS:
-                reason = f'Outcome {_label(target)} is present, but fewer than {MIN_ROWS} usable unique rows remain.'
+            elif y.notna().sum() < 5:
+                reason = f'Outcome {_label(target)} is present; fewer than 5 usable unique rows allow descriptive statistics only.'
+            elif small_sample:
+                reason = (f'Outcome {_label(target)} is present. Preliminary small-sample tests did not establish '
+                          'a relationship after effect-size, category-coverage and multiple-testing checks.')
             elif kind == 'categorical' and (y.nunique() > MAX_TARGET_CLASSES or y.value_counts().min() < MIN_GROUP):
                 reason = f'Outcome {_label(target)} is present, but categorical groups are too many or contain fewer than {MIN_GROUP} usable rows. Increase coverage or verify the outcome type.'
             else:
                 reason = f'Outcome {_label(target)} is present; no supported candidate reaches the minimum measured effect {MIN_EFFECT:.2f} with enough usable pairs and group coverage.'
         explanation = f'{reason} Read {total} rows ({len(frame)} unique analytic rows). No cause or predictive accuracy is claimed.'
+    if findings and findings[0].small_sample_method:
+        top = findings[0]
+        explanation = (f'Small-sample analysis for {_label(target)} using {usable_target_rows} usable unique rows. '
+                       f'Preliminary finding: {_title(top)} ({top.symbol}={top.effect:+.3f}; '
+                       f'Holm-adjusted p={top.adjusted_p:.4f}, {top.small_sample_method}). '
+                       'This is a measured exploratory relationship, not an independently validated conclusion, '
+                       'prediction accuracy or proof of causation.')
     if linked_fields and not findings:
         explanation = ((outcome_summary + ' ') if outcome_summary else '') + (
             'No independent explanatory attribute cleared the checks. Outcome-linked fields describe the label itself; '

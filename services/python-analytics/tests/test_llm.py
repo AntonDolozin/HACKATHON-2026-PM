@@ -185,6 +185,20 @@ class PredictionConclusionTest(unittest.TestCase):
         self.assertEqual(baseline.root_cause,result.root_cause)
         self.assertEqual(baseline.status,result.status)
 
+    def test_preliminary_small_sample_pairs_reach_context_as_exploratory(self):
+        class Client:
+            name='test-llm'
+            def explain(self,context):
+                self.context=context
+                return 'Preliminary small-sample association only.'
+        client=Client()
+        baseline=prediction.run(self.data,use_ml=False,use_llm=False)
+        item=Observation(id='E1',description='Exploratory small-sample association; no independent confirmation.',
+                         metric='signal~price',value=1.,evidence_ids=['E1'])
+        prediction._llm_conclusion(baseline,self.data,[item],client)
+        self.assertTrue(any(o.get('metric')=='signal~price' and 'Exploratory' in o.get('description','')
+                            for o in client.context['statisticalObservations']))
+
 
 if __name__ == "__main__":
     unittest.main()

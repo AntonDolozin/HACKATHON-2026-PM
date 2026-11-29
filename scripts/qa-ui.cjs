@@ -83,6 +83,14 @@ async function verifyMichaelaUi(fs, vm, root) {
   const relationshipGroup = element('statistics').children.find(item => item.tag === 'details');
   assert('Relationships have a distinct visible section', relationshipGroup && relationshipGroup.open && relationshipGroup.children[0].textContent.includes('Relationships between columns'));
   assert('Relationships disclose independent checking and avoid causal claims', relationshipGroup.children.some(item => item.className === 'hint' && item.textContent.includes('do not establish a cause')));
+  ui.renderStatistics({ ...stats, observations: [{ id: 'E1', metric: 'signal~price', description: 'Exploratory small-sample association', evidenceIds: ['ROW-1'] }] });
+  const preliminaryGroup = element('statistics').children.find(item => item.tag === 'details');
+  assert('Small-sample relationships are visibly separate from replicated pairs', preliminaryGroup && preliminaryGroup.open && preliminaryGroup.children[0].textContent.includes('small sample'));
+  assert('Small-sample findings disclose the absence of independent confirmation', preliminaryGroup.children.some(item => item.className === 'hint' && item.textContent.includes('no independent confirmation')));
+  ui.renderDiagnosis({ ...diagnosis, status: 'insufficient_data', rootCause: null,
+    uncertainty: ['Tabular association profiling only: no predictor fitted.', 'Small sample: 8 rows; preliminary tests only.'],
+    hypotheses: [{ id: 'H1', title: 'signal is associated with price', score: 1 }] });
+  assert('Small-sample hypothesis gets a preliminary conclusion and visible warning', element('diagnosis').children[0].textContent.includes('Preliminary finding') && element('diagnosis').children.some(item => item.className === 'result-warning'));
   const longRefs = Array.from({ length: 300 }, (_, i) => `ROW-${i + 1}`);
   ui.renderStatistics({ ...stats, observations: [{ id: 'S1', description: 'Age summary', evidenceIds: longRefs }] });
   const summaryGroup = element('statistics').children.find(item => item.tag === 'details');
@@ -143,7 +151,7 @@ async function verifyMichaelaUi(fs, vm, root) {
   assert('Explicit outcome type is sent to Java', requestLog.some(request => request.path === '/api/datasets/request' && JSON.parse(request.options.body).targetKind === 'categorical'));
   assert('Dataset sample is loaded through Java and fills the editor', requestLog.some(request => request.path === '/api/datasets/request') && element('title').value === 'Dataset review: claims');
   ui.renderStatistics({ ...stats, observations: [] });
-  const emptyRelationships = element('statistics').children.find(item => item.tag === 'details' && item.children[0].textContent.includes('Relationships between columns'));
+  const emptyRelationships = element('statistics').children.find(item => item.tag === 'details' && /relationships/i.test(item.children[0].textContent));
   assert('Empty relationship results explain the sample requirement and saved-result refresh', emptyRelationships && emptyRelationships.open && emptyRelationships.children.some(item => item.textContent.includes('Re-analyze')));
 
   assert('Startup loads incident list from Java', requestLog.some(request => request.path === '/api/incidents'));
