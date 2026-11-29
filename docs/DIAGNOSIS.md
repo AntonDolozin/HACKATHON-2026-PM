@@ -62,12 +62,14 @@ stay as scalar source-record fields, reserved contract fields are preserved
 under `column__<name>`, and a UTC timestamp is derived only when the table has
 no usable date column. The sample is recorded in `source.description`
 (`dataset:<id>;rows=<sample>/<total>;target=<column>;timestamp=<column|synthetic>;target_kind=<numeric|categorical>;sampling=content_hash_stratified`).
-`targetKind` overrides outcome-type inference for rounded numeric measures or
-integer class codes; requested outcome names are matched ignoring case and
-surrounding whitespace. Only files discovered in the catalog directory can be
-read; the browser cannot supply a path. Synthetic or invalid timestamps are
-transport placeholders: statistics suppresses the timeline and temporal-change
-claims for them.
+The identifier is always URL-quoted; if a field value contains `;`, `=` or `%`,
+every field value is URL-quoted and `encoding=url` is appended so the metadata
+decodes unambiguously. `targetKind` overrides outcome-type inference for rounded
+numeric measures or integer class codes; requested outcome names are matched
+ignoring case and surrounding whitespace. Only files discovered in the catalog
+directory can be read; the browser cannot supply a path. Synthetic or invalid
+timestamps are transport placeholders: statistics suppresses the timeline and
+temporal-change claims for them.
 
 `scripts/dataset_diagnosis.py` compares the chosen outcome column with the other
 columns and ranks measured associations:
@@ -108,10 +110,11 @@ The generic IT-operation families are not applied to dataset mode. Details and
 interpretation limits: [DATASET_PROFILING.md](DATASET_PROFILING.md).
 
 Limits: the sample is deterministic and bounded, parquet is listed but
-unsupported because the runtime has no parquet engine, and third-party datasets
-are not included in the submission package. Provenance and licensing are still a
-data-owner decision; the catalog works locally without claiming a public
-benchmark.
+unsupported because the runtime has no parquet engine. The source archive keeps
+the 37 restored third-party tables so the local catalog works after unpacking;
+their provenance and licence are still unrecorded, so they are not a public
+benchmark and must not be redistributed without verification. Provenance and
+licensing remain a data-owner decision.
 
 ## What the engine does
 
