@@ -67,6 +67,7 @@ async function runChecks(fs, vm, projectRoot) {
       return {ok:status<400,status,headers:{get:k=>headers[k]||null},json:async()=>structuredClone(data)};
     },structuredClone});
   vm.runInContext(source.replace(/\}\)\(\);\s*$/,'window.dashboard={loadCases,render,navigate};})();'),context);
+  vm.runInContext(await fs.readFile(projectRoot+'/src/main/resources/static/js/relationship-charts.js','utf8'),context);
   vm.runInContext(engine.replace(/\}\)\(\);\s*$/, 'window.analysisUi={clearResults,renderDiagnosis,renderStatistics,storage};})();'),context);
   await context.window.SignalSenseAnalysis.ready;
   for(let n=0;n<10;n++)await Promise.resolve();

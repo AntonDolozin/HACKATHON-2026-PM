@@ -64,7 +64,7 @@ async function main() {
       const sample = await (await page.request.get(base + '/api/samples/vip-churn')).json();
       sample.data.title = 'Synthetic incomplete-input demonstration';
       sample.data.sources = sample.data.sources.filter(source => source.id !== 'push_log');
-      await page.locator('details').first().locator('summary').click();
+      await page.locator('#incident-analysis details').first().locator('summary').click();
       await page.locator('#payload').fill(JSON.stringify(sample, null, 2));
       await page.locator('#analyze').click();
       await page.waitForFunction(() => document.getElementById('notice').textContent.includes('Analysis saved'), null, { timeout: 75000 });

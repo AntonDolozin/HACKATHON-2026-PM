@@ -249,6 +249,11 @@
         details.append(node('p', 'Pairs across all eligible columns, checked on separate rows with a correction for multiple tests. These relationships do not establish a cause or explain the selected outcome by themselves.', 'hint'));
       }
       if (title === 'Unusual readings') details.append(node('p', 'Values outside a statistical range are unusual readings, not automatically errors or causes.', 'hint'));
+      const isRelationship = title === 'Relationships between columns' || title === 'Preliminary relationships · small sample';
+      if (isRelationship) {
+        const charts = window.SignalSenseCharts?.render(items, current);
+        if (charts) details.append(charts);
+      }
       const content = node('div', null, 'observation-list');
       for (const item of items) {
         const row = node('article', null, 'observation');
@@ -256,7 +261,10 @@
         references(row, item.evidenceIds);
         content.append(row);
       }
-      details.append(content);
+      if (isRelationship && items.length) {
+        const measurements = disclosure(`Measurements and record references · ${items.length} pairs`);
+        measurements.append(content); details.append(measurements);
+      } else details.append(content);
       if (title === 'Relationships between columns' || title === 'Preliminary relationships · small sample') relationships.push(details);
       else box.append(details);
     }
@@ -282,6 +290,11 @@
     const profile = result.uncertainty?.some(item => item.startsWith('Tabular association profiling only:'))
       || result.explanation?.startsWith('Tabular association profile');
     const smallSampleNote = result.uncertainty?.find(item => item.startsWith('Small sample:'));
+    const hypotheses = result.hypotheses || [];
+    const lead = hypotheses.find(h => h.id === result.rootCauseHypothesisId) || hypotheses[0];
+    const unresolved = result.status === 'insufficient_data';
+    const status = node('p', unresolved ? (smallSampleNote ? 'Preliminary result' : 'No supported final conclusion') : profile ? 'Measured relationship' : 'Explanation supported by the supplied evidence', 'prediction-status');
+    box.append(status);
     box.append(node('div', result.status === 'insufficient_data'
       ? (profile ? (result.hypotheses?.some(h => h.score != null)
           ? (smallSampleNote ? 'Preliminary finding from a small sample.' : 'Measured associations found; no single stable leader.')
@@ -290,6 +303,20 @@
             : 'Conclusion: more information is needed for the selected outcome.') : 'More evidence is needed.')
       : `${profile ? 'Strongest measured association' : 'Best-supported explanation'}: ${featureLabel(winner) || 'See hypotheses below.'}`, 'summary'));
     if (profile) box.append(node('p', 'Association profile only. Predictive accuracy has not been measured.', 'result-context'));
+    const meaning = node('section', null, 'prediction-takeaway');
+    meaning.append(node('h4', 'What this means'));
+    const association = lead?.title?.split(' is associated with ');
+    meaning.append(node('p', profile && association?.length === 2
+      ? `In these records, ${featureLabel(association[0])} and ${featureLabel(association[1])} vary together. This does not show that changing one changes the other.${unresolved ? ' This finding still needs confirmation.' : ''}`
+      : unresolved ? 'The supplied evidence does not support choosing one explanation yet. Review the reasons and missing information below.'
+      : 'This is the explanation best supported by the supplied records. Compare its supporting evidence with any counter-evidence below.'));
+    meaning.append(node('strong', 'Next step'));
+    meaning.append(node('p', profile
+      ? smallSampleNote ? 'Add more independent records and run again before acting on this finding.'
+        : unresolved ? 'Check the selected outcome and the missing information below, then add relevant records.'
+        : 'Check what the columns mean and validate this relationship on new records.'
+      : 'Review the supporting and opposing records before choosing an action.'));
+    box.append(meaning);
     if (smallSampleNote) box.append(node('p', smallSampleNote, 'result-warning'));
     const outcomeSummary = result.uncertainty?.find(item => item.startsWith('Outcome summary:'));
     if (outcomeSummary) box.append(node('p', outcomeSummary, 'result-context'));
@@ -319,10 +346,17 @@
     for (const warning of result.uncertainty || []) {
       if (warning.startsWith('Prediction timing:') || warning.startsWith('Mixed measurement scales:')) box.append(node('p', warning, 'result-warning'));
     }
-    for (const hypothesis of result.hypotheses || []) {
+    const alternatives = disclosure(`Other findings and explanations · ${Math.max(0, hypotheses.length - 1)}`, 'prediction-alternatives');
+    for (const hypothesis of hypotheses) {
       const item = node('article', null, 'hypothesis');
-      item.append(node('h3', `${hypothesis.id} · ${featureLabel(hypothesis.title)}`));
-      if (profile && hypothesis.score != null) item.append(node('p', `Absolute effect size: ${hypothesis.score} (not prediction accuracy)`));
+      const isLead = hypothesis === lead;
+      const verdict = hypothesis.verdict === 'rejected' ? 'Not supported' : hypothesis.verdict === 'confirmed' ? 'Passed the reported checks' : hypothesis.verdict === 'open' ? 'Needs confirmation' : 'Review the evidence';
+      item.append(node('p', `${isLead ? unresolved ? 'Leading candidate' : 'Leading finding' : 'Alternative'} · ${verdict}`, 'hypothesis-label'));
+      item.append(node('h4', `${hypothesis.id} · ${featureLabel(hypothesis.title)}`));
+      if (profile && typeof hypothesis.score === 'number' && Number.isFinite(hypothesis.score)) {
+        item.append(node('p', `Effect size: ${hypothesis.score.toFixed(3)} / 1 (not prediction accuracy)`, 'effect-size'));
+        item.append(node('p', 'Describes the measured relationship, not the chance that an outcome will happen.', 'hint'));
+      }
       if (profile) {
         const details = disclosure('Measurement details and evidence');
         if (hypothesis.rationale) details.append(node('p', hypothesis.rationale));
@@ -337,8 +371,9 @@
         list(item, 'Missing information', hypothesis.missingInformation);
       }
       if (hypothesis.rejectionReason) item.append(node('p', hypothesis.rejectionReason));
-      box.append(item);
+      if (isLead) box.append(item); else alternatives.append(item);
     }
+    if (hypotheses.length > 1) box.append(alternatives);
     const limitations = disclosure('Method and limitations');
     list(limitations, 'Uncertainty', (result.uncertainty || []).filter(item => !item.startsWith('Prediction timing:')));
     box.append(limitations);

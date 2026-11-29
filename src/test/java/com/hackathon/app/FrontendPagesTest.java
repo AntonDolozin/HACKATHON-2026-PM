@@ -29,6 +29,7 @@ class FrontendPagesTest {
                     .andExpect(content().string(containsString("id=\"dataset\"")))
                     .andExpect(content().string(containsString("id=\"analyze\"")))
                     .andExpect(content().string(containsString("/css/template.css")))
+                    .andExpect(content().string(containsString("/js/relationship-charts.js")))
                     .andExpect(content().string(not(containsString("th:replace"))));
         }
     }
@@ -61,6 +62,8 @@ class FrontendPagesTest {
                 .andExpect(content().string(containsString("/api/datasets/request")))
                 .andExpect(content().string(containsString("/api/predictions")))
                 .andExpect(content().string(containsString("appendRecord")));
+        mvc.perform(get("/js/relationship-charts.js")).andExpect(status().isOk())
+                .andExpect(content().string(containsString("SignalSenseCharts")));
         mvc.perform(get("/css/template.css")).andExpect(status().isOk())
                 .andExpect(content().string(containsString("prefers-reduced-motion")));
     }

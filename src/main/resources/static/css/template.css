@@ -2480,3 +2480,42 @@ dialog p {
 .breadcrumb,.eyebrow,footer { color:#53675b; }
 .incident-hint,.incident-empty,.incident-footnote,.incident-analysis .hint,.incident-analysis .empty { color:#53675b; }
 .pill.amber { color:#795018; }
+
+/* Evidence-linked relationship charts and readable prediction summaries. */
+.relationship-explorer { margin:16px 0; padding:16px; background:#f8faf6; border:1px solid var(--line); border-radius:10px; min-width:0; }
+.relationship-explorer h4 { margin:0 0 12px; font-size:16px; }
+.relationship-explorer label { margin:0 0 12px; }
+.relationship-figure { margin:0; min-width:0; }
+.relationship-figure figcaption { display:grid; gap:5px; overflow-wrap:anywhere; }
+.chart-caption,.chart-axis-label { color:#53675b; font-size:12px; line-height:1.6; }
+.chart-viewport,.chart-table-wrap { max-width:100%; overflow:auto; }
+.relationship-chart { display:block; width:100%; height:auto; stroke:none; min-width:340px; background:#fff; border-radius:7px; margin:8px 0; }
+.relationship-chart text { fill:#344e41; font:12px 'Segoe UI',Arial,sans-serif; }
+.relationship-chart .chart-cell-count { font-weight:600; }
+.chart-grid { stroke:#dce5da; stroke-width:1; }
+.chart-point { fill:#24664f; fill-opacity:.65; stroke:#fff; stroke-width:.6; }
+.chart-point:hover { fill:#995223; fill-opacity:1; r:5; }
+.chart-data table { table-layout:fixed; }
+.chart-data td,.chart-data th { overflow-wrap:anywhere; }
+.prediction-status { margin:0 0 9px; font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:.8px; color:#365b45; }
+#diagnosis .summary { font-size:19px; font-weight:600; padding:17px; line-height:1.5; overflow-wrap:anywhere; }
+.prediction-takeaway { margin:17px 0; padding:16px; border-left:3px solid #65956b; background:#fafbf8; }
+.prediction-takeaway h4 { margin:0 0 8px; font-size:15px; }
+.prediction-takeaway p { margin:5px 0 13px; font-size:14px; color:#344e41; line-height:1.75; }
+.prediction-takeaway strong { font-size:13px; }
+#diagnosis .hypothesis { padding:17px 0; }
+#diagnosis .hypothesis h4 { font-size:16px; line-height:1.6; margin:6px 0 10px; overflow-wrap:anywhere; }
+#diagnosis .hypothesis-label { font-size:12px; font-weight:600; color:#53675b; }
+#diagnosis .effect-size { display:inline-block; padding:6px 9px; background:#edf4e9; border-radius:5px; font-size:13px; color:#294c36; }
+#diagnosis .result-details summary { line-height:1.7; }
+#diagnosis .explanation-copy { line-height:1.85; white-space:pre-line; overflow-wrap:anywhere; }
+@media(max-width:720px) { .relationship-explorer { padding:10px; } #diagnosis .summary { font-size:17px; padding:13px; } .prediction-takeaway { padding:12px; } }
+
+.relationship-chart .chart-cell-count.light { fill:#fff; }
+.relationship-chart .chart-cell-count.dark { fill:#203a31; }
+
+.incident-analysis ul { color:#53675b; }
+
+#timeline time { color:#53675b; }
+.chart-scroll-hint { display:none; }
+@media(max-width:720px) { .chart-scroll-hint { display:block; color:#53675b; font-size:12px; } }
