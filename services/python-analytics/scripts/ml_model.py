@@ -28,8 +28,8 @@ does not choose a different winner or change a verdict.
 
 What it is *not*
 ----------------
-This is **an experimental synthetic-data companion, not a validated model of
-real incidents.** The repository has no table of resolved incidents with
+This is an experimental synthetic-data companion, not a validated model of
+real incidents. The repository has no table of resolved incidents with
 human-confirmed causes. The generator supplies cause labels; the deterministic
 engine supplies candidate hypotheses and features. Cross-validation on these
 generated pairs does not establish independent accuracy or calibration. The

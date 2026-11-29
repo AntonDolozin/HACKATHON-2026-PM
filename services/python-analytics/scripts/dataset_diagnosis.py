@@ -31,6 +31,8 @@ class _Finding:
     adjusted_p: float = 1.
     leader_stability: float | None = None
     effect_interval: tuple[float, float] | None = None
+    fingerprint: bytes = b''
+    ranked: bool = False
 
     @property
     def strength(self):
@@ -38,6 +40,8 @@ class _Finding:
 
     @property
     def symbol(self):
+        if self.ranked:
+            return {'pearson': 'rho', 'cramer': 'V', 'eta': 'eta'}[self.kind]
         return {'pearson': 'r', 'cramer': 'V', 'eta': 'eta'}[self.kind]
 
 
@@ -77,8 +81,29 @@ def _categorical(series):
     return text
 
 
-def _effect(x, y, kind):
+def _continuous(series):
+    """True when the column's magnitudes are measurements rather than codes.
+
+    Ranks are a standard robustness step for measurements. Rank-transforming a
+    count, a class code or a group index would advertise a linear coefficient
+    the number does not have, so those keep the untransformed kernel.
+    """
+    if series is None:
+        return False
+    values = numeric_values(series) if is_numeric(series) else pd.to_numeric(series, errors='coerce')
+    values = values.dropna().to_numpy(dtype=float)
+    return bool(values.size and not np.allclose(values % 1, 0))
+
+
+def _ranks(values):
+    """Average ranks: bounded influence, so corrupt rows cannot mask an effect."""
+    return pd.Series(np.asarray(values, dtype=float)).rank(method='average').to_numpy()
+
+
+def _effect(x, y, kind, rank=False):
     """Array-only kernels keep testing independent of optional scipy/ML."""
+    if rank:
+        x, y = _ranks(x), _ranks(y)
     if kind == 'pearson':
         a, b = x - x.mean(), y - y.mean()
         denom = float(np.linalg.norm(a) * np.linalg.norm(b))
@@ -109,6 +134,33 @@ def _correlation_ratio(feature, target):
     return _effect(pair.x.to_numpy(dtype=float), pd.factorize(pair.y)[0], 'eta') if len(pair) >= MIN_ROWS else None
 
 
+def _partition_fingerprint(series):
+    """Identify columns that encode the same grouping of the same rows.
+
+    ``country``, ``country_code`` and ``country_iso2`` are the same evidence
+    expressed three ways. Without this, the bootstrap tie-break sees three
+    equally good candidates, reports zero leader stability and withholds the
+    conclusion even though the grouping is measured, strong and reproducible.
+    """
+    codes = pd.factorize(series, sort=True)[0]
+    return codes.tobytes() + b'|' + str(len(codes)).encode()
+
+
+def _trivial_numeric(series, target):
+    """Row identifiers and monotone sequence numbers describe the row, not the outcome.
+
+    A primary key correlates with anything ordered by row position and would
+    otherwise win the ranking on a perfect coefficient.
+    """
+    values = series.dropna().to_numpy(dtype=float)
+    if len(values) < MIN_ROWS:
+        return False
+    if np.unique(values).size != values.size:
+        return False
+    steps = np.diff(np.sort(values))
+    return bool(steps.size and np.allclose(steps, steps[0]))
+
+
 def _findings(frame, ids, target, kind_hint=None):
     order = np.argsort(pd.util.hash_pandas_object(frame, index=False).to_numpy(), kind='stable')
     frame = frame.iloc[order]
@@ -134,6 +186,8 @@ def _findings(frame, ids, target, kind_hint=None):
             continue
         numeric = _numeric(frame[col])
         categorical = None if numeric is not None else _categorical(frame[col])
+        if numeric is not None and _trivial_numeric(numeric, target):
+            continue
         if numeric is None and categorical is None:
             continue
         x_series = numeric if numeric is not None else categorical
@@ -155,17 +209,24 @@ def _findings(frame, ids, target, kind_hint=None):
             metric, a, b = 'eta', numeric.to_numpy()[mask], pair_y
         else:
             metric, a, b = 'pearson', numeric.to_numpy()[mask], pair_y
-        effect = _effect(a, b, metric)
+        # A rank coefficient is bounded-influence; class codes and counts keep
+        # the untransformed kernel because their ranks are not measurements.
+        robust = _continuous(categorical if categorical is not None else numeric) and (
+            kind == 'numeric' and _continuous(numeric_values(frame[target]))
+            or kind == 'categorical' and _continuous(frame[target]))
+        effect = _effect(a, b, metric, robust)
         if not math.isfinite(effect):
             continue
         for index, shuffled in enumerate(permutations[:, mask]):
-            null = _effect(shuffled, x, metric) if categorical is not None and kind == 'numeric' else _effect(a, shuffled, metric)
+            null = _effect(shuffled, x, metric) if categorical is not None and kind == 'numeric' else _effect(a, shuffled, metric, robust)
             max_null[index] = max(max_null[index], abs(null))
         support = tuple(ids[int(index)] for index in frame.index[mask][:MAX_SUPPORT] if int(index) in ids)
-        found.append(_Finding(col, target, effect, metric, int(mask.sum()), 'associated', support))
+        found.append(_Finding(col, target, effect, metric, int(mask.sum()), 'associated', support,
+                              fingerprint=_partition_fingerprint(x_series.loc[x_series.notna()]),
+                              ranked=bool(robust)))
         mapping = np.full(len(frame), -1, dtype=int)
         mapping[np.flatnonzero(mask)] = np.arange(int(mask.sum()))
-        bootstrap_inputs[col] = (a, b, metric, mapping)
+        bootstrap_inputs[col] = (a, b, metric, mapping, robust)
     # One shared shuffle per iteration across all eligible columns controls
     # selecting the maximum effect among multiple comparisons.
     found = [replace(item, adjusted_p=float((1 + np.sum(max_null >= item.strength - 1e-12)) / (PERMUTATIONS + 1)))
@@ -173,21 +234,26 @@ def _findings(frame, ids, target, kind_hint=None):
     found.sort(key=lambda item: (item.adjusted_p > ALPHA, -item.strength, item.feature))
     if found and found[0].adjusted_p <= ALPHA and found[0].strength >= CONFIRM_EFFECT:
         eligible = [item for item in found if item.adjusted_p <= ALPHA]
+        eligible_feature_fingerprint = {item.feature: item.fingerprint for item in eligible}
         leader = found[0]
         wins, effects = 0, []
         for _ in range(100):
             draw = rng.integers(0, len(frame), size=len(frame))
             strengths = {}
             for item in eligible:
-                a, b, metric, mapping = bootstrap_inputs[item.feature]
+                a, b, metric, mapping, robust = bootstrap_inputs[item.feature]
                 chosen = mapping[draw]
                 chosen = chosen[chosen >= 0]
-                value = abs(_effect(a[chosen], b[chosen], metric)) if len(chosen) >= MIN_ROWS else 0.
+                value = abs(_effect(a[chosen], b[chosen], metric, robust)) if len(chosen) >= MIN_ROWS else 0.
                 strengths[item.feature] = value
             effects.append(strengths[leader.feature])
-            # Tied proxies are not a uniquely stable winner.
-            best = max(strengths.values())
-            wins += strengths[leader.feature] >= best - 1e-10 and sum(v >= best - 1e-10 for v in strengths.values()) == 1
+            # Redundant encodings of one grouping are the same candidate, so a
+            # rerun cannot promote a different column and there is no ambiguity
+            # to punish. A genuinely different column on a par still counts.
+            rivals = [value for feature, value in strengths.items()
+                      if feature != leader.feature
+                      and eligible_feature_fingerprint[feature] != eligible_feature_fingerprint[leader.feature]]
+            wins += all(strengths[leader.feature] >= value - 1e-10 for value in rivals)
         found[0] = replace(leader, leader_stability=wins / 100,
                            effect_interval=tuple(float(v) for v in np.quantile(effects, [.025, .975])))
     return found[:MAX_HYPOTHESES]
@@ -274,13 +340,13 @@ def run(data: AnalysisData, sources: list[Source], observations, target_hint=Non
         else:
             y = numeric_values(frame[target]) if kind == 'numeric' else frame[target].dropna()
             if y.dropna().nunique() < 2:
-                reason = f'Outcome {target} is present but has fewer than two valid values/classes in this sample.'
+                reason = f'Outcome {_label(target)} is present but has fewer than two valid values/classes in this sample.'
             elif len(frame) < MIN_ROWS or y.notna().sum() < MIN_ROWS:
-                reason = f'Outcome {target} is present, but fewer than {MIN_ROWS} usable unique rows remain.'
+                reason = f'Outcome {_label(target)} is present, but fewer than {MIN_ROWS} usable unique rows remain.'
             elif kind == 'categorical' and (y.nunique() > MAX_TARGET_CLASSES or y.value_counts().min() < MIN_GROUP):
-                reason = f'Outcome {target} is present, but categorical groups are too many or contain fewer than {MIN_GROUP} usable rows. Increase coverage or verify the outcome type.'
+                reason = f'Outcome {_label(target)} is present, but categorical groups are too many or contain fewer than {MIN_GROUP} usable rows. Increase coverage or verify the outcome type.'
             else:
-                reason = f'Outcome {target} is present; no supported candidate reaches the minimum measured effect {MIN_EFFECT:.2f} with enough usable pairs and group coverage.'
+                reason = f'Outcome {_label(target)} is present; no supported candidate reaches the minimum measured effect {MIN_EFFECT:.2f} with enough usable pairs and group coverage.'
         explanation = f'{reason} Read {total} rows ({len(frame)} unique analytic rows). No cause or predictive accuracy is claimed.'
     return DiagnosisResult(incident_id=data.incident_id, status='completed' if confirmed else 'insufficient_data',
                            root_cause=hypotheses[0].title if confirmed else None,

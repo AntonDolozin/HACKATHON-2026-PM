@@ -14,9 +14,10 @@ def normalize(name: str) -> str:
 def numeric_values(series: pd.Series) -> pd.Series:
     """Accept ordinary numbers, currency and explicit mi/km suffixes.
 
-    Commas must be thousands separators; ambiguous decimal-comma strings are
-    left missing. Do not extract arbitrary digits from IDs or free text.
-    Values remain in the column's original units (percent stays percent).
+    Commas must be digit-group separators (western thousands or Indian lakh /
+    crore, where only the last group has three digits); ambiguous decimal-comma
+    strings are left missing. Do not extract arbitrary digits from IDs or free
+    text. Values remain in the column's original units (percent stays percent).
     """
     if pd.api.types.is_bool_dtype(series):
         return pd.Series(np.nan, index=series.index, dtype=float)
@@ -26,7 +27,8 @@ def numeric_values(series: pd.Series) -> pd.Series:
     text = text.str.replace(r'^\((.*)\)$', r'-\1', regex=True)
     text = text.str.replace(r'^([+-]?)\s*[$€£¥]\s*', r'\1', regex=True)
     text = text.str.replace(r'\s*(?:USD|EUR|GBP|mi\.?|miles?|km|%)$', '', regex=True, flags=re.I)
-    valid = text.str.fullmatch(r'[+-]?(?:\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?', na=False)
+    valid = text.str.fullmatch(r'[+-]?(?:\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d{1,2}(?:,\d{2})+,\d{3}(?:\.\d+)?'
+                               r'|\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?', na=False)
     return pd.to_numeric(text.where(valid).str.replace(',', '', regex=False), errors='coerce').astype(float).replace([np.inf, -np.inf], np.nan)
 
 

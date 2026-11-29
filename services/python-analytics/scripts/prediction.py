@@ -999,7 +999,7 @@ def _explain_completed(top: _Draft, ordered: Sequence[_Draft], onset_id: str | N
             f"{_timestamp(anchor.timestamp)}); the supporting cause evidence is recorded at or before it."
         )
     else:
-        parts.append("No timestamped impact evidence was supplied, so the event order is not confirmed.")
+        parts.append("No timestamped impact evidence, so event order is unconfirmed.")
     if top.contradicting:
         parts.append(f"It is contradicted by {_evidence_labels(top.contradicting, by_id)}.")
     alternative = _alternative_note(ordered, by_id)
@@ -1008,14 +1008,13 @@ def _explain_completed(top: _Draft, ordered: Sequence[_Draft], onset_id: str | N
     if top.statistical:
         parts.append(" ".join(_describe_statistical(fact, by_id) for fact in top.statistical))
     if ai_used:
-        parts.append("An optional external review contributed validated evidence links.")
+        parts.append("An external review contributed validated evidence links.")
     parts.append(
-        f"The hypothesis scores {top.score:.2f} out of 1.00 under the support, independence, purity "
-        f"and precedence rules. This is a deterministic heuristic comparison of the supplied evidence, not a "
-        "statistically calibrated probability; temporal precedence and correlation do not prove causation."
+        f"Score {top.score:.2f}/1.00 on support, independence, purity and precedence. Deterministic heuristic "
+        "comparison, not a statistically calibrated probability; correlation does not prove causation."
     )
     if top.missing:
-        parts.append(f"Confirmation still requires: {'; '.join(top.missing[:2])}.")
+        parts.append(f"Still required: {'; '.join(top.missing[:2])}.")
     return " ".join(parts)
 
 
@@ -1070,9 +1069,9 @@ def _explain_insufficient(ordered: Sequence[_Draft], onset_id: str | None, ambig
     if statistical:
         parts.append(" ".join(_describe_statistical(fact, by_id) for fact in statistical))
     if quality:
-        parts.append("Data quality limits the conclusion: " + "; ".join(note.text for note in quality[:2]) + ".")
+        parts.append("Data quality limits: " + "; ".join(note.text for note in quality[:2]) + ".")
     parts.append(
-        "This is a deterministic heuristic assessment, not a statistically calibrated probability; "
+        "Deterministic heuristic assessment, not a statistically calibrated probability; "
         "correlation alone does not establish causation. Add independent evidence or resolve the contradiction."
     )
     return " ".join(parts)

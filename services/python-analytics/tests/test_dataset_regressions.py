@@ -48,6 +48,48 @@ class DatasetRegressionTests(unittest.TestCase):
         self.assertIn('n=299', result.explanation)
         self.assertIsNone(result.confidence)
 
+    def test_corrupt_target_rows_do_not_hide_a_real_association(self):
+        rng = np.random.default_rng(11)
+        signal = rng.normal(size=200)
+        price = 5 * signal + rng.normal(0, .3, 200)
+        price[:4] = rng.normal(0, 1e4, 4)
+        frame = pd.DataFrame({'signal': signal, 'price': price})
+        # Raw Pearson is destroyed by these four rows, so the rank coefficient
+        # is what keeps the measured association visible.
+        self.assertLess(abs(dd._effect(signal, price, 'pearson')), .2)
+        findings = dd._findings(frame, {i: str(i) for i in frame.index}, 'price')
+        self.assertGreaterEqual(findings[0].strength, dd.CONFIRM_EFFECT)
+        self.assertEqual('rho', findings[0].symbol)
+        self.assertLessEqual(findings[0].adjusted_p, dd.ALPHA)
+
+    def test_identical_partitions_of_one_grouping_are_not_ambiguous(self):
+        rng = np.random.default_rng(5)
+        countries = np.repeat([f'c{i}' for i in range(10)], 30)
+        value = np.array([i * 3 for i in range(10)]).repeat(30) + rng.normal(0, .2, 300)
+        frame = pd.DataFrame({'country': countries, 'country_code': [c.upper() for c in countries],
+                              'country_iso2': [c[1:] for c in countries],
+                              'noise': rng.normal(size=300), 'value': value})
+        findings = dd._findings(frame, {i: str(i) for i in frame.index}, 'value')
+        # Three spellings of one grouping are one candidate, not three rivals.
+        self.assertEqual(1., findings[0].leader_stability)
+        self.assertEqual('completed', self.diagnosis(frame, 'value').status)
+
+    def test_padded_outcome_header_resolves_as_a_target(self):
+        frame = pd.DataFrame({'  Sales ': np.arange(300) * 1., 'cost': np.arange(300) % 7})
+        for requested in ('Sales', '  Sales ', 'sales'):
+            result = self.diagnosis(frame, requested)
+            self.assertEqual('insufficient_data', result.status)
+            self.assertIn('Outcome sales is present', result.explanation)
+            self.assertNotIn('Unknown outcome column', result.explanation)
+
+    def test_lakh_and_crore_grouping_parses_as_currency(self):
+        from analytics_service.tabular import numeric_values
+        values = pd.Series(['$5,29,550.00', '$12,34,567', '29,550', '(1,234.00)'])
+        self.assertEqual([529550.0, 1234567.0, 29550.0, -1234.0],
+                         list(numeric_values(values).round(2)))
+        # An ambiguous "1,5" is not a thousands separator and must stay missing.
+        self.assertTrue(pd.isna(numeric_values(pd.Series(['1,5'])).iloc[0]))
+
     def test_continuous_target_does_not_turn_categorical_at_50(self):
         for n in (30, 50, 51, 300):
             rng = np.random.default_rng(39)
@@ -119,7 +161,8 @@ class DatasetRegressionTests(unittest.TestCase):
         first = _sample(frame, 300, 'is_fraud')
         second = _sample(frame.sample(frac=1, random_state=3).reset_index(drop=True), 300, 'is_fraud')
         self.assertEqual(300, len(first))
-        self.assertGreaterEqual(first.is_fraud.sum(), 4)
+        # A stratified sample reserves a floor per class so a rare outcome stays testable.
+        self.assertGreaterEqual(first.is_fraud.sum(), 5)
         self.assertEqual(set(first.signal), set(second.signal))
 
     def test_type_override_survives_http_request_and_body_limit_is_enforced(self):

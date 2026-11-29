@@ -41,6 +41,10 @@ DEFAULT_LIMIT = 300
 MAX_LIMIT = 1000
 MAX_ENVELOPE_BYTES = 900_000
 MAX_TARGET_CLASSES = 50
+# Every retained class needs enough rows for a group comparison. Proportional
+# quotas starve a rare class in a large table (0.5% of 10 000 rows yields 1-2
+# rows in a 300-row sample), which makes the outcome unusable downstream.
+MIN_SAMPLED_CLASS = 5
 
 SUPPORTED_SUFFIXES = {".csv": "csv"}
 LISTED_SUFFIXES = {".csv": "csv", ".parquet": "parquet"}
@@ -268,12 +272,27 @@ def _entity_column(frame: pd.DataFrame, timestamp: str | None) -> str | None:
     return None
 
 
+def resolve_target(frame: pd.DataFrame, requested: str | None) -> str | None:
+    """Match a requested outcome to a real column, ignoring padding and case.
+
+    A table may carry ``'  Sales '`` as a header. The sampled request stores the
+    resolved name, so every later lookup must resolve it the same way instead of
+    failing on the literal string the first pass produced.
+    """
+    if requested is None or requested in frame.columns:
+        return requested
+    wanted = _normalize(requested)
+    matches = [column for column in frame.columns if _normalize(column) == wanted]
+    return matches[0] if len(matches) == 1 else None
+
+
 def detect_target(frame: pd.DataFrame, requested: str | None = None) -> str | None:
     """Pick a plausible outcome column; an explicit request always wins."""
     if requested:
-        if requested not in frame.columns:
+        resolved = resolve_target(frame, requested)
+        if resolved is None:
             raise DatasetError(f"Unknown outcome column: {requested}")
-        return requested
+        return resolved
     by_name = {_normalize(column): column for column in frame.columns}
     for name in CLASSIFICATION_TARGETS:
         column = by_name.get(name)
@@ -288,6 +307,9 @@ def detect_target(frame: pd.DataFrame, requested: str | None = None) -> str | No
             continue
         if frame[column].nunique(dropna=True) >= 2:
             return column
+    # Anything else would be a guess. Naming a driver column as the outcome
+    # would report a confident association with something that is not an
+    # outcome, so the caller is asked to choose explicitly instead.
     return None
 
 
@@ -302,11 +324,33 @@ def _sample(frame: pd.DataFrame, limit: int, target: str | None = None,
     if target and (requested_kind or target_kind(frame[target], target)) == 'categorical':
         labels = ordered[target].astype('string').fillna('<missing>')
         groups = [(str(key), group) for key, group in ordered.groupby(labels, sort=True)]
-        if len(groups) <= min(limit, MAX_TARGET_CLASSES):
+        # Only stratify when the classes can share the budget; a table with more
+        # classes than rows is not a classification outcome worth balancing.
+        if 1 <= len(groups) <= min(limit // MIN_SAMPLED_CLASS, MAX_TARGET_CLASSES):
             quotas = [max(1, int(len(group) * limit / len(frame))) for _, group in groups]
+            # Give every retained class a usable floor, taking rows from the
+            # classes that can spare them most.
+            floor = min(MIN_SAMPLED_CLASS, min(len(group) for _, group in groups))
             while sum(quotas) > limit:
-                index = max((i for i, q in enumerate(quotas) if q > 1), key=lambda i: quotas[i])
-                quotas[index] -= 1
+                donors = [i for i, q in enumerate(quotas) if q > floor]
+                if not donors:
+                    # The floor itself does not fit: fall back to proportion.
+                    quotas = [max(1, int(len(group) * limit / len(frame))) for _, group in groups]
+                    while sum(quotas) > limit:
+                        top = max((i for i, q in enumerate(quotas) if q > 1),
+                                  key=lambda i: quotas[i], default=None)
+                        if top is None:
+                            break
+                        quotas[top] -= 1
+                    break
+                quotas[max(donors, key=lambda i: quotas[i])] -= 1
+            for index, (_, group) in enumerate(groups):
+                while quotas[index] < floor:
+                    donors = [i for i, q in enumerate(quotas) if q > floor]
+                    if not donors:
+                        break
+                    quotas[max(donors, key=lambda i: quotas[i])] -= 1
+                    quotas[index] += 1
             while sum(quotas) < limit:
                 index = max((i for i, (_, g) in enumerate(groups) if quotas[i] < len(g)),
                             key=lambda i: len(groups[i][1]) * limit / len(frame) - quotas[i])
@@ -403,8 +447,11 @@ def build_request(dataset_id: str, limit: int = DEFAULT_LIMIT,
         raise DatasetError(f"Could not read {entry.file}: {error}") from error
     if frame.empty:
         raise DatasetError(f"{entry.file} has no data rows")
-    if target is not None and target not in frame.columns:
-        raise DatasetError(f"Unknown outcome column: {target}")
+    if target is not None:
+        requested = target
+        target = resolve_target(frame, target)
+        if target is None:
+            raise DatasetError(f"Unknown outcome column: {requested}")
     if requested_kind not in {None, 'numeric', 'categorical'}:
         raise DatasetError('Outcome type must be numeric or categorical')
     selected = detect_target(frame, target)
