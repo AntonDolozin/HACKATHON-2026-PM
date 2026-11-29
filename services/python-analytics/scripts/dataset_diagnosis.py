@@ -242,6 +242,8 @@ def run(data: AnalysisData, sources: list[Source], observations, target_hint=Non
     kind_hint = next((dataset_metadata(s).get('target_kind') for s in sources
                       if dataset_metadata(s).get('target_kind') in {'numeric', 'categorical'}), None)
     kind = kind_hint or (target_kind(frame[target], target) if target else None)
+    if target and normalize(target) == 'deposit' and any(normalize(col) == 'duration' for col in frame):
+        uncertainty.append('Prediction timing: duration is the length of the completed call. It can describe past outcomes, but is unavailable before a call and must be excluded from a pre-call prediction model.')
     if target and kind == 'categorical':
         counts = frame[target].value_counts(dropna=False)
         uncertainty.append('Sample outcome counts: ' + ', '.join(f'{label}={count}' for label, count in counts.items()))

@@ -185,6 +185,9 @@ class CatalogDataRegressionTests(unittest.TestCase):
                     self.assertIn('target=price;', data.sources[0].description)
                     self.assertIn('target_kind=numeric', data.sources[0].description)
                     self.assertTrue(any('milage' in h.title for h in result.hypotheses))
+                if entry.id == 'bank_marketing_dataset':
+                    self.assertTrue(any('Prediction timing:' in text and 'unavailable before a call' in text
+                                        for text in result.uncertainty))
                 if entry.id in {'bank_turnover_dataset', 'travel_insurance_prediction'}:
                     self.assertNotIn('target=none;', data.sources[0].description)
         self.assertGreater(count, 0)

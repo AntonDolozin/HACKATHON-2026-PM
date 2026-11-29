@@ -79,11 +79,26 @@ async function verifyMichaelaUi(fs, vm, root) {
   vm.runInContext(source, context);
   await context.startup;
   const ui = context.ui;
+  const longRefs = Array.from({ length: 300 }, (_, i) => `ROW-${i + 1}`);
+  ui.renderStatistics({ ...stats, observations: [{ id: 'S1', description: 'Age summary', evidenceIds: longRefs }] });
+  const summaryGroup = element('statistics').children.find(item => item.tag === 'details');
+  assert('Large statistics groups are collapsed initially', summaryGroup && !summaryGroup.open && summaryGroup.children[0].textContent.includes('Numeric summaries'));
+  const referenceDetails = summaryGroup.children[1].children[0].children.find(item => item.tag === 'details');
+  assert('All 300 evidence references remain accessible behind a counted disclosure', referenceDetails.children[0].textContent.includes('300 records') && referenceDetails.children[1].textContent.includes('ROW-300'));
   ui.renderDiagnosis({ ...diagnosis, status: 'completed', rootCause: 'mileage is associated with price',
     explanation: 'Provider wording can differ.', uncertainty: ['Tabular association profiling only: no predictor fitted.'],
     hypotheses: [{ id: 'H1', title: 'mileage is associated with price', score: .65 }] });
   assert('Dataset profiles keep association wording even with provider explanations', element('diagnosis').children.some(item => item.textContent.includes('Strongest measured association')));
   assert('Dataset profiles disclose that predictive accuracy was not measured', element('diagnosis').children.some(item => item.textContent.includes('Predictive accuracy has not been measured')));
+  const profile = { ...diagnosis, status: 'completed', rootCause: 'duration is associated with deposit',
+    uncertainty: ['Tabular association profiling only: no predictor fitted.', 'Prediction timing: duration is unavailable before a call.'],
+    hypotheses: [{ id: 'H1', title: 'duration is associated with deposit', rationale: 'Measured relation.', score: .45, supportingEvidenceIds: ['A'] }],
+    evidenceChain: [{ step: 1, statement: 'Measured relation.', evidenceIds: ['A'] }] };
+  ui.renderDiagnosis(profile);
+  assert('Prediction timing warnings remain visible outside collapsed details', element('diagnosis').children.some(item => item.className === 'result-warning'));
+  assert('Duplicate rationale is not repeated as an evidence chain', !element('diagnosis').children.some(item => item.tag === 'details' && item.children[0].textContent.includes('Evidence chain')));
+  ui.renderDiagnosis({ ...profile, evidenceChain: [{ step: 1, statement: 'Measured relation.', evidenceIds: ['A', 'EXTRA'] }] });
+  assert('Evidence steps with additional references are preserved', element('diagnosis').children.some(item => item.tag === 'details' && item.children[0].textContent.includes('Evidence chain')));
   ui.clearResults();
   assert('Readiness reports the live mode', element('service-state').textContent.includes('live computed analysis'));
   assert('Unavailable browser storage does not interrupt server-backed workflow', ui.storage.get() === null && ui.storage.set('INC-1') === undefined);

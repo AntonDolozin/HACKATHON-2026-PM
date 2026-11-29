@@ -131,6 +131,22 @@
     for (const value of values) ul.append(node('li', value));
     parent.append(ul);
   }
+  function disclosure(title, className = '') {
+    const details = node('details', null, `result-details ${className}`);
+    details.append(node('summary', title));
+    return details;
+  }
+  function references(parent, ids, title = 'Evidence') {
+    const unique = [...new Set(ids || [])];
+    if (!unique.length) return;
+    if (unique.length <= 8) {
+      parent.append(node('div', `${title}: ${unique.join(' · ')}`, 'refs'));
+      return;
+    }
+    const details = disclosure(`${title} · ${unique.length} records`);
+    details.append(node('div', unique.join(' · '), 'refs reference-list'));
+    parent.append(details);
+  }
   function renderStatistics(result) {
     if (!result) return;
     labelMode(result);
@@ -144,8 +160,25 @@
       }
       box.append(table);
     }
+    const groups = new Map();
     for (const item of result.observations || []) {
-      box.append(node('p', item.statement || item.description), node('div', (item.evidenceIds || []).join(' · '), 'refs'));
+      const group = item.kind === 'anomaly' ? 'Unusual readings'
+        : /^S\d+$/.test(item.id || '') ? 'Numeric summaries'
+        : item.kind === 'data_quality' ? 'Data quality details' : 'Other measured observations';
+      if (!groups.has(group)) groups.set(group, []);
+      groups.get(group).push(item);
+    }
+    for (const [title, items] of groups) {
+      const details = disclosure(`${title} · ${items.length}`);
+      if (title === 'Unusual readings') details.append(node('p', 'Values outside a statistical range are unusual readings, not automatically errors or causes.', 'hint'));
+      const content = node('div', null, 'observation-list');
+      for (const item of items) {
+        const row = node('article', null, 'observation');
+        row.append(node('p', item.statement || item.description));
+        references(row, item.evidenceIds);
+        content.append(row);
+      }
+      details.append(content); box.append(details);
     }
     list(box, 'Data limitations', [...(result.dataQuality?.missingFields || []), ...(result.dataQuality?.issues || []).map(issue => `${issue.sourceId}: ${issue.description}`)]);
     $('timeline').replaceChildren();
@@ -169,19 +202,42 @@
       ? (profile ? 'No supported conclusion; review the limitations below.' : 'More evidence is needed.')
       : `${profile ? 'Strongest measured association' : 'Best-supported explanation'}: ${winner || 'See hypotheses below.'}`, 'summary'), node('p', result.explanation));
     if (profile) box.append(node('p', 'Association profile only. Predictive accuracy has not been measured.'));
+    for (const warning of result.uncertainty || []) {
+      if (warning.startsWith('Prediction timing:')) box.append(node('p', warning, 'result-warning'));
+    }
     for (const hypothesis of result.hypotheses || []) {
       const item = node('article', null, 'hypothesis');
       item.append(node('h3', `${hypothesis.id} · ${hypothesis.title}`));
-      if (hypothesis.rationale) item.append(node('p', hypothesis.rationale));
       if (profile && hypothesis.score != null) item.append(node('p', `Absolute effect size: ${hypothesis.score} (not prediction accuracy)`));
-      item.append(node('div', `Support: ${(hypothesis.supportingEvidenceIds || []).join(', ') || 'none'}`, 'refs'),
-        node('div', `Counter-evidence: ${(hypothesis.contradictingEvidenceIds || []).join(', ') || 'none'}`, 'refs'));
+      if (profile) {
+        const details = disclosure('Measurement details and evidence');
+        if (hypothesis.rationale) details.append(node('p', hypothesis.rationale));
+        references(details, hypothesis.supportingEvidenceIds, 'Example records');
+        references(details, hypothesis.contradictingEvidenceIds, 'Counter-evidence');
+        list(details, 'Missing information', hypothesis.missingInformation);
+        item.append(details);
+      } else {
+        if (hypothesis.rationale) item.append(node('p', hypothesis.rationale));
+        references(item, hypothesis.supportingEvidenceIds, 'Support');
+        references(item, hypothesis.contradictingEvidenceIds, 'Counter-evidence');
+        list(item, 'Missing information', hypothesis.missingInformation);
+      }
       if (hypothesis.rejectionReason) item.append(node('p', hypothesis.rejectionReason));
-      list(item, 'Missing information', hypothesis.missingInformation);
       box.append(item);
     }
-    list(box, 'Uncertainty', result.uncertainty);
-    for (const step of result.evidenceChain || []) box.append(node('p', step.statement), node('div', step.evidenceIds.join(' · '), 'refs'));
+    const limitations = disclosure('Method and limitations');
+    list(limitations, 'Uncertainty', (result.uncertainty || []).filter(item => !item.startsWith('Prediction timing:')));
+    box.append(limitations);
+    const steps = (result.evidenceChain || []).filter(step => !(result.hypotheses || []).some(hypothesis =>
+      hypothesis.rationale === step.statement && (step.evidenceIds || []).every(id =>
+        [...(hypothesis.supportingEvidenceIds || []), ...(hypothesis.contradictingEvidenceIds || [])].includes(id))));
+    if (steps.length) {
+      const chain = disclosure(`Evidence chain · ${steps.length} steps`);
+      for (const step of steps) {
+        chain.append(node('p', step.statement)); references(chain, step.evidenceIds);
+      }
+      box.append(chain);
+    }
   }
   async function save() {
     if (!current) throw new Error('Load a sample or import data first.');
