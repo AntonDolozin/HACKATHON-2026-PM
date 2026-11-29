@@ -10,7 +10,13 @@ async function main(){
   try{const health=await(await page.request.get(base+'/api/health/ready')).json();if(health.status==='UP')break;}catch{}
   if(attempt===39)throw Error('QA services did not become ready');await new Promise(resolve=>setTimeout(resolve,500));
  }
- await page.goto(base+'/statistics',{waitUntil:'networkidle'});await page.waitForFunction(()=>!document.getElementById('sample').disabled);
+ for(const route of ['/analysis','/statistics','/predictions','/#incident-analysis','/#statistics','/#predictions']){
+  await page.goto(base+route,{waitUntil:'networkidle'});
+  assert.equal(await page.locator('.sidebar [data-nav="analysis"]').count(),1);
+  assert.equal(await page.locator('.sidebar [data-nav="statistics"],.sidebar [data-nav="predictions"]').count(),0);
+  assert.equal(await page.locator('.sidebar [aria-current="page"]').getAttribute('data-nav'),'analysis');
+ }
+ await page.goto(base+'/analysis',{waitUntil:'networkidle'});await page.waitForFunction(()=>!document.getElementById('sample').disabled);
  let seed=294;const random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
  const source=(id,target,records)=>({id,description:`dataset:synthetic-chart-check;target=${target};timestamp=synthetic`,records});
  const numerical=Array.from({length:160},(_,i)=>{const x=random()*50;return {id:'N'+i,timestamp:'2026-01-01T00:00:00Z',x,y:3*x+random()*4};});
@@ -36,10 +42,17 @@ async function main(){
  assert.deepEqual([...types].sort(),['grouped','heatmap','scatter']);
  assert(await page.locator('#diagnosis .prediction-takeaway').isVisible());assert.match(await page.locator('#diagnosis .prediction-takeaway').innerText(),/What this means/);
  assert.match(await page.locator('#diagnosis').innerText(),/not prediction accuracy/);
+ assert(await page.locator('#view-results').isEnabled());await page.locator('#view-results').click();
+ assert(await page.locator('#analysis-results').evaluate(e=>e===document.activeElement));
  const alt=page.locator('#diagnosis .prediction-alternatives');if(await alt.count())assert.equal(await alt.evaluate(e=>e.open),false);
  const exported=await page.locator('#payload').inputValue();assert.equal(JSON.parse(exported).data.sources[0].records[0].x,numerical[0].x);
  for(const viewport of [{width:1440,height:1000},{width:390,height:844}]){
-  await page.setViewportSize(viewport);await gallery.scrollIntoViewIfNeeded();assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+  await page.setViewportSize(viewport);
+  const inputBounds=await page.locator('#analysis-input').boundingBox(),resultBounds=await page.locator('#analysis-results').boundingBox();
+  assert(resultBounds.y>=inputBounds.y+inputBounds.height,'Results must start below the input');
+  assert(Math.abs(resultBounds.x-inputBounds.x)<2&&Math.abs(resultBounds.width-inputBounds.width)<2,'Input and results must use the same full width');
+  await page.locator('#analysis-input').screenshot({path:path.join(output,viewport.width>500?'input-desktop.png':'input-mobile.png')});
+  await gallery.scrollIntoViewIfNeeded();assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
   const axe=await new AxeBuilder({page}).analyze();assert.deepEqual(axe.violations.map(v=>({id:v.id,targets:v.nodes.map(n=>n.target)})),[]);
   await page.locator('#diagnosis').screenshot({path:path.join(output,viewport.width>500?'predictions-desktop.png':'predictions-mobile.png')});
   if(viewport.width<500)await gallery.screenshot({path:path.join(output,'charts-mobile.png')});
@@ -50,7 +63,7 @@ async function main(){
  await page.waitForFunction(()=>document.getElementById('notice').textContent.includes('Analysis saved'),null,{timeout:75000});
  assert.match(await page.locator('#statistics').innerText(),/Preliminary relationships/);assert.match(await page.locator('figcaption').first().innerText(),/Preliminary/);
  assert.match(await page.locator('#diagnosis .prediction-status').innerText(),/Preliminary result/i);
- report.preliminaryLabelPreserved=true;assert.deepEqual(report.errors,[]);report.passed=true;
+ report.preliminaryLabelPreserved=true;report.unifiedNavigation=true;report.inputAboveFullWidthResults=true;report.oldLinksWork=true;assert.deepEqual(report.errors,[]);report.passed=true;
  }finally{await browser.close();await fs.writeFile(path.join(output,'report.json'),JSON.stringify(report,null,2));}
  console.log(JSON.stringify(report,null,2));
 }

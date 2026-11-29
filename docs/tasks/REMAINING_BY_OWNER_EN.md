@@ -47,13 +47,14 @@ The current product is deterministic and synthetic-only by default. Optional ML 
 
 ## Yehor — Diagnosis and Java Backend
 
-**Done in this change:** exact duplicate evidence is collapsed before scoring, so a copied record cannot create a support lead; identical text from independent sources still counts; tests cover both cases; `docs/DIAGNOSIS.md` now documents routing, duplicate handling and current confidence behaviour. **Dataset follow-up:** the tabular adapter and `scripts/dataset_diagnosis.py` rank measured associations for any readable CSV, exclude identifier/high-cardinality columns, retain near-perfect associations with a leakage warning, add family-wise permutation and bootstrap-stability checks, return no calibrated confidence, and never claim causation; tests cover completed, insufficient, no-outcome and regression cases.
+**Done in this change:** exact duplicate evidence is collapsed before scoring, so a copied record cannot create a support lead; identical text from independent sources still counts; tests cover both cases; `docs/DIAGNOSIS.md` now documents routing, duplicate handling and current confidence behaviour. **Dataset follow-up:** the tabular adapter and `scripts/dataset_diagnosis.py` rank measured associations for any readable CSV or flat-record JSON, exclude identifier/high-cardinality columns, retain near-perfect associations with a leakage warning, add family-wise permutation and bootstrap-stability checks, return no calibrated confidence, and never claim causation; `scripts/pairwise.py` adds disjoint discovery/confirmation pair search with Holm correction and `scripts/small_samples.py` adds Fisher exact and exact/Monte Carlo tests for small tables; calendar and definition-linked fields are not promoted to explanatory hypotheses. Tests cover completed, insufficient, no-outcome, small-sample, field-role and regression cases.
 
 **Remaining:**
 
-- [ ] Re-run the frozen benchmark after any further rule change:
+- [x] Re-run the frozen benchmark after any further rule change:
   `uv run --locked --project services/python-analytics python scripts/evaluate_diagnosis.py --check`
   Expected: **24/24** full-input matches; symptoms-only is intentionally lower.
+  Done 2026-11-29 on `55cd106`: **24/24** full-input; **8/24** symptoms-only. Evidence-reference validation tests are green in Python and Java.
 - [ ] Keep the diagnosis engine stable during the freeze; support QA on edge cases and evidence-reference validation.
 - [ ] Do not claim public-data or real-world accuracy; the benchmark is synthetic.
 

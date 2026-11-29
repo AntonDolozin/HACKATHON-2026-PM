@@ -20,7 +20,7 @@ class FrontendPagesTest {
 
     @Test
     void everyRouteUsesTheExistingConnectedWorkspaceAndSharedAnalysisFragment() throws Exception {
-        String[][] pages = {{"/", "overview"}, {"/statistics", "statistics"}, {"/predictions", "predictions"}};
+        String[][] pages = {{"/", "overview"}, {"/analysis", "analysis"}, {"/statistics", "analysis"}, {"/predictions", "analysis"}};
         for (String[] page : pages) {
             mvc.perform(get(page[0])).andExpect(status().isOk())
                     .andExpect(content().string(containsString("data-page=\"" + page[1] + "\"")))
@@ -39,7 +39,7 @@ class FrontendPagesTest {
         mvc.perform(get("/")).andExpect(status().isOk())
                 .andExpect(content().string(containsString("id=\"metric-cases\">—")))
                 .andExpect(content().string(containsString("id=\"more-cases\"")))
-                .andExpect(content().string(containsString("data-nav=\"predictions\"")))
+                .andExpect(content().string(containsString("data-nav=\"analysis\"")))
                 .andExpect(content().string(not(containsString("Retail is slowing"))))
                 .andExpect(content().string(not(containsString("Mean reliability"))))
                 .andExpect(content().string(not(containsString("const cases ="))));
@@ -71,8 +71,9 @@ class FrontendPagesTest {
     @Test
     void routeLinksRemainUsableWithKeyboardAndWithoutClientRouting() throws Exception {
         mvc.perform(get("/statistics")).andExpect(status().isOk())
-                .andExpect(content().string(containsString("href=\"/statistics\"")))
-                .andExpect(content().string(containsString("href=\"/predictions\"")))
+                .andExpect(content().string(containsString("href=\"/analysis\"")))
+                .andExpect(content().string(not(containsString("data-nav=\"statistics\""))))
+                .andExpect(content().string(not(containsString("data-nav=\"predictions\""))))
                 .andExpect(content().string(containsString("aria-label=\"Search saved cases\"")))
                 .andExpect(content().string(containsString("Enable JavaScript to load the project API")));
     }
@@ -95,9 +96,11 @@ class FrontendPagesTest {
         org.junit.jupiter.api.Assertions.assertFalse(html.contains("id=\"metric-selected\""));
         org.junit.jupiter.api.Assertions.assertFalse(html.contains("Our methodology"));
         org.junit.jupiter.api.Assertions.assertTrue(html.contains("class=\"nav-icon\""));
-        org.junit.jupiter.api.Assertions.assertTrue(html.contains("title=\"Predictions\""));
-        assertEquals(1, html.split("data-nav=\"predictions\"", -1).length - 1);
+        org.junit.jupiter.api.Assertions.assertTrue(html.contains("title=\"Analysis\""));
+        assertEquals(1, html.split("data-nav=\"analysis\"", -1).length - 1);
         org.junit.jupiter.api.Assertions.assertFalse(html.contains("data-nav=\"incident-analysis\""));
+        org.junit.jupiter.api.Assertions.assertFalse(html.contains("data-nav=\"statistics\""));
+        org.junit.jupiter.api.Assertions.assertFalse(html.contains("data-nav=\"predictions\""));
         java.util.regex.Matcher header = java.util.regex.Pattern.compile("<header\\b.*?</header>", java.util.regex.Pattern.DOTALL).matcher(html);
         org.junit.jupiter.api.Assertions.assertTrue(header.find());
         org.junit.jupiter.api.Assertions.assertFalse(header.group().contains("data-refresh-cases"));

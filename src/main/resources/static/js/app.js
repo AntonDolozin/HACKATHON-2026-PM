@@ -11,7 +11,7 @@
   function node(tag, text, className) { const el = document.createElement(tag); if (text != null) el.textContent = String(text); if (className) el.className = className; return el; }
   function button(text, action, className = 'secondary') { const el = node('button', text, className); el.type = 'button'; el.dataset.action = action; return el; }
   const records = c => (c.evidence || []).length + (c.sources || []).reduce((sum, source) => sum + (source.records || []).length, 0);
-  const names = {overview:'Overview',investigations:'Investigations',statistics:'Statistics',predictions:'Predictions',sources:'Data sources','incident-analysis':'Predictions'};
+  const names = {overview:'Overview',investigations:'Investigations',analysis:'Analysis',statistics:'Analysis',predictions:'Analysis',sources:'Data sources','incident-analysis':'Analysis'};
   function toast(message) { $('toast').textContent = message; $('toast').classList.add('visible'); clearTimeout(toast.timer); toast.timer = setTimeout(() => $('toast').classList.remove('visible'), 3500); }
   function notice(message, retry = false) { const el = $('workspace-notice'); el.replaceChildren(); el.hidden = !message; if (message) el.append(node('span',message)); if (retry) el.append(button('Retry connection', 'refresh')); }
   async function get(path, onResponse) {
@@ -79,11 +79,11 @@
   }
   async function useStarter(id) {
     const scenario=starters.find(item=>item.id===id);if(!scenario)return;
-    try {const api=await bridge();navigate('predictions');await api.loadInput(scenario.data,'this synthetic scenario');}
+    try {const api=await bridge();navigate('analysis');await api.loadInput(scenario.data,'this synthetic scenario');}
     catch(error){notice(errorText(error),true);}
   }
   async function useDataset(id) {
-    try {const api=await bridge();navigate('predictions');await api.loadDataset(id);}
+    try {const api=await bridge();navigate('analysis');await api.loadDataset(id);}
     catch(error){notice(errorText(error),true);}
   }
   function sourceGroups() {
@@ -120,27 +120,27 @@
     try{const health=await get('/api/health/ready');const mode=health.components?.python?.mode;target.classList.remove('unavailable');target.querySelector('span').textContent=health.status!=='UP'?'Services not ready':mode==='live'?'Live analysis service':mode==='mock'?'Mock service · canned results':'Analysis mode unreported';}
     catch{target.classList.add('unavailable');target.querySelector('span').textContent='Services unavailable · retry Refresh';}
   }
-  const analysisViews=new Set(['statistics','predictions','incident-analysis']);
-  function route(){const hash=location.hash.slice(1);if(names[hash])return hash;return location.pathname.endsWith('/statistics')?'statistics':location.pathname.endsWith('/predictions')?'predictions':names[document.body.dataset.page]?document.body.dataset.page:'overview';}
+  const analysisViews=new Set(['analysis','statistics','predictions','incident-analysis']);
+  function route(){const hash=location.hash.slice(1);if(names[hash])return hash;return /\/(?:analysis|statistics|predictions)\/?$/.test(location.pathname)?'analysis':names[document.body.dataset.page]?document.body.dataset.page:'overview';}
   function navigate(next, push = true) {
-    view=next==='incident-analysis'?'predictions':names[next]?next:'overview';
+    view=analysisViews.has(next)?'analysis':names[next]?next:'overview';
     for(const name of ['overview','investigations','sources'])$(name+'-view').hidden=view!==name;
     $('incident-analysis').hidden=!analysisViews.has(view);
     all('[data-nav]').forEach(el=>{const on=el.dataset.nav===view;el.classList.toggle('active',on);if(on)el.setAttribute('aria-current','page');else el.removeAttribute('aria-current');});
-    $('breadcrumb').textContent=names[view];$('page-title').textContent={overview:'Your evidence. A clearer explanation.',investigations:'Saved questions. Traceable answers.',statistics:'Measure the supplied evidence.',predictions:'What does your data support?',sources:'Sources behind your investigations.','incident-analysis':'From an incident to an explanation.'}[view];
-    $('page-subtitle').textContent=analysisViews.has(view)?view==='statistics'?'Explore counts, distributions and relationships in your records.':'Choose your data, then save and run to compare explanations and supporting evidence.':'Browse your saved cases, explore a sample, or start with your own data.';
+    $('breadcrumb').textContent=names[view];$('page-title').textContent={overview:'Your evidence. A clearer explanation.',investigations:'Saved questions. Traceable answers.',analysis:'From data to a clearer conclusion.',sources:'Sources behind your investigations.','incident-analysis':'From an incident to an explanation.'}[view];
+    $('page-subtitle').textContent=analysisViews.has(view)?'Load your data, then explore statistics, relationships and conclusions in one place.':'Browse your saved cases, explore a sample, or start with your own data.';
     $('new-investigation').hidden=false;
-    if(push){const path=location.protocol==='file:'?'#'+view:view==='overview'?base:view==='statistics'||view==='predictions'?base+view:base+'#'+view;history.pushState({view},'',path);}
+    if(push){const path=location.protocol==='file:'?'#'+view:view==='overview'?base:view==='analysis'?base+'analysis':base+'#'+view;history.pushState({view},'',path);}
     if(push&&analysisViews.has(view))$('page-title').focus({preventScroll:true});
   }
   async function bridge(){const api=window.SignalSenseAnalysis;if(!api)throw Error('The analysis interface is not ready. Refresh this page.');await api.ready;return api;}
-  async function openCase(id){try{const api=await bridge();navigate('predictions');await api.load(id);}catch(error){notice(errorText(error),true);}}
-  async function newCase(){try{const api=await bridge();navigate('predictions');await api.newIncident();}catch(error){notice(errorText(error),true);}}
+  async function openCase(id){try{const api=await bridge();navigate('analysis');await api.load(id);}catch(error){notice(errorText(error),true);}}
+  async function newCase(){try{const api=await bridge();navigate('analysis');await api.newIncident();}catch(error){notice(errorText(error),true);}}
   function method(){const dialog=$('dialog');$('dialog-content').replaceChildren(node('h2','How this workspace uses your backend'),node('p','Cases and source records come from /api/incidents. Dataset selection and imports are normalized by the analytics service. Statistics and predictions are requested using the saved incident ID.'),node('p','Appending records increments the case revision. Previous analysis is cleared and only results for the current stored revision are shown. Source reliability and prediction accuracy are not invented by the interface.'),node('p','The service mode is reported explicitly. A mock response is a labelled fixture. Optional AI wording does not change the measured verdict.'));$('dialog-content').firstChild.id='dialog-title';dialog.showModal();}
   document.addEventListener('click',event=>{
     const target=event.target.closest('button,a');if(!target)return;
     if(target.dataset.nav){if(event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;event.preventDefault();navigate(target.dataset.nav);return;}
-    if(target.hasAttribute('data-open-incident-analysis')){event.preventDefault();navigate('predictions');return;}
+    if(target.hasAttribute('data-open-incident-analysis')){event.preventDefault();navigate('analysis');return;}
     if(target.dataset.caseId){openCase(target.dataset.caseId);return;}
     const action=target.dataset.action;
     if(target.hasAttribute('data-refresh-cases')||action==='refresh'){loadCases();refreshHealth();loadCatalog();bridge().then(api=>api.refresh()).catch(error=>notice(errorText(error),true));}

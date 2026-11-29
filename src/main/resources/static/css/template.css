@@ -2183,7 +2183,7 @@ dialog p {
 
 .incident-workspace {
     display: grid;
-    grid-template-columns: minmax(280px, .9fr) minmax(0, 1.1fr);
+    grid-template-columns: minmax(0, 1fr);
     gap: 18px;
     align-items: start
 }
@@ -2354,9 +2354,25 @@ dialog p {
     font-size: 11px
 }
 
+#timeline .timeline-columns {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 28px;
+    align-items: start
+}
+
+#timeline .timeline-column {
+    min-width: 0
+}
+
 @media(max-width:900px) {
     .incident-workspace {
         grid-template-columns: 1fr
+    }
+
+    #timeline .timeline-columns {
+        grid-template-columns: 1fr;
+        gap: 0
     }
 
     .incident-analysis-heading {
@@ -2519,3 +2535,161 @@ dialog p {
 #timeline time { color:#53675b; }
 .chart-scroll-hint { display:none; }
 @media(max-width:720px) { .chart-scroll-hint { display:block; color:#53675b; font-size:12px; } }
+
+/* One workflow: full-width input followed by full-width results. */
+.incident-workspace { grid-template-columns:minmax(0,1fr); gap:24px; }
+#analysis-input { display:grid; gap:14px; min-width:0; }
+.input-config-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:30px; margin:8px 0 18px; }
+.input-config-grid > div { min-width:0; }
+.input-config-grid > div > label:first-child { margin-top:6px; }
+.incident-results { grid-template-columns:minmax(0,1fr); }
+.results-heading { margin:4px 0 0; font-size:21px; }
+.incident-results > .incident-card > h4,.incident-result-heading > h4 { margin:0 0 14px; font-size:16px; }
+#analysis-results { scroll-margin-top:20px; }
+#analysis-results:focus-visible { outline:2px solid #65956b; outline-offset:6px; }
+@media(max-width:960px) { .input-config-grid { grid-template-columns:minmax(0,1fr); gap:12px; } }
+
+/* Keep related inputs aligned in both the embedded and standalone workspace. */
+.input-config-grid {
+    gap: 24px;
+    margin: 18px 0 20px;
+    align-items: start;
+}
+
+.input-source-settings,
+.input-case-settings {
+    display: grid;
+    gap: 14px;
+    min-width: 0;
+    align-content: start;
+}
+
+.input-group-heading {
+    margin: 0;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--line);
+    color: var(--ink);
+    font-size: 14px;
+    font-weight: 700;
+}
+
+.incident-analysis .input-field {
+    min-width: 0;
+}
+
+.incident-analysis .input-field > label {
+    margin: 0 0 7px;
+    line-height: 1.45;
+}
+
+.incident-analysis .dataset-outcome-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: end;
+    gap: 14px;
+}
+
+.incident-analysis .input-field select,
+.incident-analysis .input-field input[type="text"] {
+    min-height: 40px;
+    font: inherit;
+    font-size: 13px;
+}
+
+.incident-analysis textarea {
+    font: inherit;
+    font-size: 13px;
+}
+
+.incident-analysis #payload,
+.incident-analysis #source-records {
+    font-family: ui-monospace, monospace;
+}
+
+.incident-analysis .input-field select {
+    padding-right: 30px;
+    cursor: pointer;
+}
+
+.incident-analysis .input-field select:disabled {
+    background-color: #f2f5f0;
+    color: #5b6b60;
+    cursor: not-allowed;
+    opacity: 1;
+}
+
+.incident-analysis .input-field .incident-row {
+    align-items: stretch;
+    margin: 0;
+}
+
+.incident-analysis .input-field .incident-row select {
+    flex: 1 1 0;
+    width: 0;
+}
+
+.incident-analysis .input-field .incident-row button {
+    flex: 0 0 auto;
+}
+
+.incident-analysis #revision {
+    margin: 6px 0 0;
+}
+
+.incident-analysis .input-source-settings > .incident-actions,
+.incident-analysis .input-source-settings > .incident-hint {
+    margin: 0;
+}
+
+.incident-analysis input[type="checkbox"],
+.incident-analysis input[type="radio"] {
+    width: 18px;
+    height: 18px;
+    margin: 0;
+    accent-color: var(--green);
+    vertical-align: middle;
+}
+
+.incident-analysis .file-button {
+    position: relative;
+}
+
+.incident-analysis .file-button input {
+    display: block;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+}
+
+.incident-analysis .file-button:focus-within {
+    outline: 3px solid #81bba3;
+    outline-offset: 4px;
+}
+
+@media (max-width: 1100px) {
+    .incident-analysis .dataset-outcome-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+@media (max-width: 960px) {
+    .input-config-grid {
+        gap: 24px;
+    }
+
+    .incident-analysis .dataset-outcome-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 600px) {
+    .incident-analysis .dataset-outcome-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}

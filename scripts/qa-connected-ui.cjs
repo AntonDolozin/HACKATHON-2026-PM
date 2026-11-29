@@ -138,9 +138,13 @@ async function runChecks(fs, vm, projectRoot) {
   await context.window.SignalSenseAnalysis.loadInput(starterPayload.scenarios[0].data,'synthetic input');
   check('A starter case loads actual unsaved evidence without inventing results',ids.get('title').value===starterPayload.scenarios[0].data.title&&ids.get('mode').textContent==='No analysis yet');
   context.window.dashboard.navigate('incident-analysis',false);
-  check('Old analysis links select the single Predictions destination',ids.get('breadcrumb').textContent==='Predictions'&&nav.find(el=>el.dataset.nav==='predictions').getAttribute('aria-current')==='page');
-  check('Navigation no longer offers a duplicate analysis destination',nav.filter(el=>el.dataset.nav==='predictions').length===1&&!nav.some(el=>el.dataset.nav==='incident-analysis'));
-  for(const page of ['statistics','predictions','sources','overview'])context.window.dashboard.navigate(page,false);
+  check('Old links select the unified Analysis destination',ids.get('breadcrumb').textContent==='Analysis'&&nav.find(el=>el.dataset.nav==='analysis').getAttribute('aria-current')==='page');
+  check('Statistics and predictions share a single Analysis menu item',nav.filter(el=>el.dataset.nav==='analysis').length===1&&!nav.some(el=>['statistics','predictions','incident-analysis'].includes(el.dataset.nav)));
+  for(const page of ['analysis','statistics','predictions','incident-analysis']) {
+    context.window.dashboard.navigate(page,false);
+    check(page+' opens the unified Analysis workspace',ids.get('breadcrumb').textContent==='Analysis'&&!ids.get('incident-analysis').hidden&&nav.find(el=>el.dataset.nav==='analysis').getAttribute('aria-current')==='page');
+  }
+  for(const page of ['sources','overview'])context.window.dashboard.navigate(page,false);
   check('All navigation views share the same backend workflow',ids.get('breadcrumb').textContent==='Overview');
   return {passed:results.length,checks:results};
 }
