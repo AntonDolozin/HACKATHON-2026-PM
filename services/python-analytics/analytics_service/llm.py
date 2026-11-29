@@ -100,7 +100,7 @@ def get_llm_client(settings=None) -> LlmClient:
     if provider == "stub":
         return StubLlmClient()
     if provider == "groq":
-        if config.groq_api_key is None:
+        if config.groq_api_key is None or not config.groq_api_key.get_secret_value().strip():
             logger.warning("GROQ_API_KEY is missing; using the offline LLM stub")
             return StubLlmClient()
         return GroqLlmClient(config.groq_api_key.get_secret_value(), config.groq_model)

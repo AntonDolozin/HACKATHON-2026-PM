@@ -56,6 +56,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any, Callable, Mapping, Sequence
 
+from analytics_service.tabular import dataset_metadata
 from analytics_service.llm import LlmClient, get_llm_client
 from analytics_service.models import AnalysisData, DiagnosisResult, Evidence
 from analytics_service.models.results import EvidenceStep, Hypothesis, Observation, ResultMeta
@@ -951,8 +952,9 @@ def _llm_conclusion(result: DiagnosisResult, data: AnalysisData,
     }
     try:
         conclusion = client.explain(context).strip()
-    except Exception:
-        logger.warning("LLM conclusion unavailable; using the rule explanation", exc_info=True)
+    except Exception as error:
+        logger.warning("LLM conclusion unavailable; using the rule explanation (errorType=%s)",
+                       type(error).__name__)
         return result
     if not conclusion:
         return result
@@ -1139,11 +1141,9 @@ def _dataset_sources(data: AnalysisData) -> list[Any]:
 
 def _dataset_target(sources: Sequence[Any]) -> str | None:
     for source in sources:
-        for part in (source.description or "").split(";"):
-            if part.startswith("target="):
-                value = part.split("=", 1)[1].strip()
-                if value and value != "none":
-                    return value
+        value = dataset_metadata(source).get('target', '').strip()
+        if value and value != 'none':
+            return value
     return None
 
 

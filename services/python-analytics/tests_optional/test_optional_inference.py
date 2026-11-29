@@ -79,7 +79,7 @@ class OptionalGroqTest(unittest.TestCase):
             requests.append(request)
             return httpx.Response(200, request=request, json={
                 "id": "chatcmpl-offline-test", "object": "chat.completion", "created": 0,
-                "model": "qwen/qwen3-32b",
+                "model": "openai/gpt-oss-20b",
                 "choices": [{"index": 0, "finish_reason": "stop",
                              "message": {"role": "assistant", "content": reply}}],
                 "usage": {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2},
@@ -90,7 +90,7 @@ class OptionalGroqTest(unittest.TestCase):
         self.assertEqual(1, len(requests))
         self.assertEqual("api.groq.com", requests[0].url.host)
         payload = json.loads(requests[0].content)
-        self.assertEqual("qwen/qwen3-32b", payload["model"])
+        self.assertEqual("openai/gpt-oss-20b", payload["model"])
         context = json.loads(payload["messages"][1]["content"])
         self.assertEqual(baseline.root_cause, context["ruleSelectedConclusion"])
         self.assertEqual(reply, result.explanation)

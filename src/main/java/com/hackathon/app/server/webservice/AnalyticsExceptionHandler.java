@@ -38,6 +38,15 @@ public class AnalyticsExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(RestClientResponseException.class)
     ResponseEntity<ApiError> upstream(RestClientResponseException error) {
         int status = error.getStatusCode().value();
+        if (status == 404) {
+            try {
+                ApiError upstream = mapper.readValue(error.getResponseBodyAsByteArray(), ApiError.class);
+                if ("DATASET_NOT_FOUND".equals(upstream.code())) {
+                    return ResponseEntity.status(404).body(new ApiError(upstream.code(),
+                            upstream.message(), upstream.details(), RequestIds.current()));
+                }
+            } catch (Exception ignored) { }
+        }
         if (status == 400 || status == 413 || status == 415 || status == 422) {
             try {
                 ApiError upstream = mapper.readValue(error.getResponseBodyAsByteArray(), ApiError.class);

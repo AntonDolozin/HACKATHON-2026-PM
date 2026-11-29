@@ -56,13 +56,15 @@ dataset catalog (`services/python-analytics/analytics_service/dataset_catalog.py
 
 The adapter selects a deterministic content-hash sample (default 300 rows,
 maximum 1000, serialized request ≤ 900 KB). A categorical outcome is sampled
-with class coverage; reordering rows does not change the selection. Original
-column values stay as scalar source-record fields, reserved contract fields are
-preserved under `column__<name>`, and a UTC timestamp is derived only when the
-table has no usable date column. The sample is recorded in `source.description`
+with class coverage (at least five rows per retained class when the budget
+allows); reordering rows does not change the selection. Original column values
+stay as scalar source-record fields, reserved contract fields are preserved
+under `column__<name>`, and a UTC timestamp is derived only when the table has
+no usable date column. The sample is recorded in `source.description`
 (`dataset:<id>;rows=<sample>/<total>;target=<column>;timestamp=<column|synthetic>;target_kind=<numeric|categorical>;sampling=content_hash_stratified`).
 `targetKind` overrides outcome-type inference for rounded numeric measures or
-integer class codes. Only files discovered in the catalog directory can be
+integer class codes; requested outcome names are matched ignoring case and
+surrounding whitespace. Only files discovered in the catalog directory can be
 read; the browser cannot supply a path. Synthetic or invalid timestamps are
 transport placeholders: statistics suppresses the timeline and temporal-change
 claims for them.
@@ -70,22 +72,40 @@ claims for them.
 `scripts/dataset_diagnosis.py` compares the chosen outcome column with the other
 columns and ranks measured associations:
 
+<<<<<<< HEAD
 - rank correlation `rho` for numeric features with a binary or numeric outcome.
   Continuous measurement pairs are rank-transformed first, so a few corrupt or
   extreme rows reduce the coefficient gracefully instead of cancelling a real
   association. Counts, class codes and group indexes keep the untransformed
   kernel because their ranks are not measurements;
+=======
+- point-biserial/Pearson `r` for a numeric feature with a binary outcome, and
+  Pearson `r` when either side is an integer count or code;
+- Spearman rank correlation `rho` for continuous numeric pairs, which limits
+  the influence of corrupt rows;
+>>>>>>> e3f3e82d0600bfefad1ee4a1793400cb02cb97f9
 - bias-corrected Cramér's V for categorical pairs;
-- correlation ratio η for a categorical feature with a numeric outcome;
+- correlation ratio η when one side is categorical and the other numeric;
 - effect-size floor 0.20 to list a candidate; a leader needs at least 0.30, at
   least 30 usable unique rows, a family-wise permutation p ≤ 0.05 (499 shared
   permutations) and a win in at least 60 of 100 within-sample bootstrap
+<<<<<<< HEAD
   resamples. Redundant encodings of the same grouping count as one candidate,
   so they cannot create a false tie. Tied proxies stay open rather than naming
   an arbitrary winner;
 - identifier-like, entity/timestamp and high-cardinality text columns are not
   ranked as drivers. Near-perfect associations are retained with an explicit
   leakage warning, not silently treated as independent drivers.
+=======
+  resamples. Identical partition encodings (for example `country`,
+  `country_code` and `country_iso2`) count as one candidate and do not create
+  false instability; a genuinely different column remains a rival in the
+  stability check;
+- identifier-like, entity/timestamp and high-cardinality text columns, plus
+  arithmetic row sequences, are not ranked as drivers. Near-perfect
+  associations are retained with an explicit leakage warning, not silently
+  treated as independent drivers.
+>>>>>>> e3f3e82d0600bfefad1ee4a1793400cb02cb97f9
 
 A completed dataset result names the strongest association, its effect size and
 the sampled row count, and states that this is an observational association, not

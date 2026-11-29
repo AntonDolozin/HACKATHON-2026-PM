@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import re
+from urllib.parse import quote, unquote
 import numpy as np
 import pandas as pd
 
@@ -67,8 +68,20 @@ def target_kind(series: pd.Series, name: str) -> str:
     return 'numeric'
 
 
+def encode_dataset_metadata(dataset_id: str, fields: dict[str, object]) -> str:
+    # Preserve the historical readable format unless a value needs escaping.
+    escaped = any(any(char in str(value) for char in ';=%') for value in fields.values())
+    values = {key: quote(str(value), safe='') if escaped else str(value) for key, value in fields.items()}
+    if escaped:
+        values['encoding'] = 'url'
+    return f"dataset:{quote(dataset_id, safe='')};" + ';'.join(f'{key}={value}' for key, value in values.items())
+
+
 def dataset_metadata(source) -> dict[str, str]:
-    return dict(part.split('=', 1) for part in (source.description or '').split(';')[1:] if '=' in part)
+    fields = dict(part.split('=', 1) for part in (source.description or '').split(';')[1:] if '=' in part)
+    if fields.get('encoding') == 'url':
+        return {key: unquote(value) for key, value in fields.items() if key != 'encoding'}
+    return fields
 
 
 def has_real_time(source) -> bool:

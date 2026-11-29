@@ -32,7 +32,7 @@ class PackagingTest(unittest.TestCase):
         path.write_text(content, encoding="utf-8")
 
     def test_excludes_tracked_secrets_and_builds_and_records_local_changes(self):
-        forbidden = ["services/python-analytics/analytics_service/datasets/unused.csv", ".env", "services/.env.local", ".aws/credentials", "secrets.json",
+        forbidden = [".env", "services/.env.local", ".aws/credentials", "secrets.json",
                      "target/app.jar", ".venv/file", "nested/__pycache__/cached.pyc",
                      "node_modules/pkg/index.js", "server.key", "old.zip"]
         for name in forbidden:
@@ -55,6 +55,14 @@ class PackagingTest(unittest.TestCase):
         self.assertEqual(40, len(manifest["sourceCommit"]))
         self.assertEqual(self.output.stat().st_size, result["sizeBytes"])
 
+    def test_runtime_datasets_survive_packaging_and_extraction(self):
+        name = "services/python-analytics/analytics_service/datasets/table.csv"
+        self.write(name, "amount,is_fraud\n10,0\n20,1\n")
+        self.git("add", name)
+        packaging.package_project(self.root, self.output)
+        with zipfile.ZipFile(self.output) as archive:
+            self.assertEqual((self.root / name).read_bytes(), archive.read(name))
+
     def test_oversize_does_not_replace_previous_archive(self):
         self.output.parent.mkdir()
         self.output.write_bytes(b"previous archive")
@@ -68,6 +76,14 @@ class PackagingTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Possible embedded credential") as error:
             packaging.package_project(self.root, self.output)
         self.assertNotIn("secret body", str(error.exception))
+        self.assertFalse(self.output.exists())
+
+    def test_groq_credential_is_rejected_without_echoing_it(self):
+        token = 'gsk_' + 'A' * 48
+        self.write('src/config.txt', 'api_key=' + token)
+        with self.assertRaisesRegex(ValueError, 'Possible embedded credential') as error:
+            packaging.package_project(self.root, self.output)
+        self.assertNotIn(token, str(error.exception))
         self.assertFalse(self.output.exists())
 
     def test_locally_deleted_tracked_file_is_omitted(self):

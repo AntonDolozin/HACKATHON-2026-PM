@@ -21,6 +21,7 @@ does not install a parquet engine.
 """
 from __future__ import annotations
 
+import csv
 import json
 import math
 import re
@@ -35,7 +36,7 @@ import pandas as pd
 
 from .models import AnalysisRequest
 from .settings import get_settings
-from .tabular import normalize, numeric_values, is_numeric, target_kind
+from .tabular import normalize, numeric_values, is_numeric, target_kind, encode_dataset_metadata
 
 DEFAULT_LIMIT = 300
 MAX_LIMIT = 1000
@@ -108,9 +109,9 @@ def _normalize(name: str) -> str:
 
 def _rows_in_csv(path: Path) -> int:
     try:
-        with path.open("rb") as handle:
-            return max(0, sum(1 for _ in handle) - 1)
-    except OSError:
+        with path.open("r", encoding="utf-8-sig", newline="") as handle:
+            return max(0, sum(1 for _ in csv.reader(handle)) - 1)
+    except (OSError, UnicodeError, csv.Error):
         return 0
 
 
@@ -129,7 +130,7 @@ def discover(root: Path | None = None) -> list[DatasetInfo]:
         return []
     entries = sorted(
         (path for path in root.iterdir()
-         if path.is_file() and path.suffix.lower() in LISTED_SUFFIXES),
+         if path.is_file() and not path.is_symlink() and path.suffix.lower() in LISTED_SUFFIXES),
         key=lambda item: item.name.lower(),
     )
     signature = tuple((path.name, path.stat().st_size, path.stat().st_mtime_ns)
@@ -139,6 +140,8 @@ def discover(root: Path | None = None) -> list[DatasetInfo]:
     if cached is not None:
         return cached
     found: list[DatasetInfo] = []
+    reserved_ids = {path.stem for path in entries}
+    used_ids = set()
     for path in entries:
         suffix = path.suffix.lower()
         supported = suffix in SUPPORTED_SUFFIXES
@@ -151,8 +154,17 @@ def discover(root: Path | None = None) -> list[DatasetInfo]:
             columns = []
             rows = 0
             reason = "Parquet is not readable in this runtime: no parquet engine is installed."
+        dataset_id = path.stem
+        if dataset_id in used_ids:
+            candidate = f"{path.stem}__{suffix.lstrip('.')}"
+            dataset_id = candidate
+            counter = 2
+            while dataset_id in used_ids or dataset_id in reserved_ids:
+                dataset_id = f"{candidate}_{counter}"
+                counter += 1
+        used_ids.add(dataset_id)
         found.append(DatasetInfo(
-            id=path.stem,
+            id=dataset_id,
             file=path.name,
             format=suffix.lstrip("."),
             supported=supported,
@@ -406,10 +418,12 @@ def _build(dataset_id: str, frame: pd.DataFrame, total_rows: int, limit: int,
     distribution = (frame[resolved_target].value_counts(dropna=False).to_dict()
                     if resolved_target and kind == 'categorical' else {})
     smallest_class = min(distribution.values()) if distribution else 0
-    description = (f"dataset:{dataset_id};rows={len(records)}/{total_rows};"
-                   f"target={resolved_target or 'none'};timestamp={timestamp_note};"
-                   f"target_kind={kind};sampling=content_hash_stratified;invalid_timestamps={invalid_times};"
-                   f"population_classes={len(distribution)};population_min_class={smallest_class}")
+    description = encode_dataset_metadata(dataset_id, {
+        'rows': f'{len(records)}/{total_rows}', 'target': resolved_target or 'none',
+        'timestamp': timestamp_note, 'target_kind': kind, 'sampling': 'content_hash_stratified',
+        'invalid_timestamps': invalid_times, 'population_classes': len(distribution),
+        'population_min_class': smallest_class,
+    })
     symptoms = [
         f"{len(records)} of {total_rows} rows sampled for tabular profiling.",
         (f"Outcome column: {resolved_target}." if resolved_target
@@ -439,7 +453,7 @@ def build_request(dataset_id: str, limit: int = DEFAULT_LIMIT,
     if not entry.supported:
         raise DatasetError(entry.reason or f"{entry.file} is not supported")
     path = root / entry.file
-    if path.parent.resolve() != root.resolve():
+    if path.is_symlink() or path.parent.resolve() != root.resolve() or not path.resolve().is_relative_to(root.resolve()):
         raise DatasetError("Dataset path escapes the catalog directory")
     try:
         frame = pd.read_csv(path, low_memory=False)

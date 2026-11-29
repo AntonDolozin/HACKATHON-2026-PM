@@ -88,4 +88,28 @@ class DatasetApiTest {
                         .content("{\"dataset\":\"claims\",\"limit\":5000}"))
                 .andExpect(status().isBadRequest());
     }
+    @Test
+    void missingDatasetKeepsNotFoundAndLocalRequestId() throws Exception {
+        python.expect(requestTo("http://127.0.0.1:8001/v1/datasets/request"))
+                .andRespond(org.springframework.test.web.client.response.MockRestResponseCreators
+                        .withStatus(org.springframework.http.HttpStatus.NOT_FOUND)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .body("{\"code\":\"DATASET_NOT_FOUND\",\"message\":\"Unknown dataset\",\"details\":[],\"requestId\":\"upstream\"}"));
+        mvc.perform(post("/api/datasets/request").header("X-Request-Id", "review-request")
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"dataset\":\"missing\"}"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("DATASET_NOT_FOUND"))
+                .andExpect(jsonPath("$.requestId").value("review-request"));
+        python.verify();
+    }
+
+    @Test
+    void unknownUpstreamRouteStillReportsGatewayFailure() throws Exception {
+        python.expect(requestTo("http://127.0.0.1:8001/v1/datasets"))
+                .andRespond(org.springframework.test.web.client.response.MockRestResponseCreators
+                        .withStatus(org.springframework.http.HttpStatus.NOT_FOUND));
+        mvc.perform(get("/api/datasets")).andExpect(status().isBadGateway());
+        python.verify();
+    }
+
 }
