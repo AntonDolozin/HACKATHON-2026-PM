@@ -70,13 +70,19 @@ claims for them.
 `scripts/dataset_diagnosis.py` compares the chosen outcome column with the other
 columns and ranks measured associations:
 
-- point-biserial/Pearson `r` for numeric features with a binary or numeric outcome;
+- rank correlation `rho` for numeric features with a binary or numeric outcome.
+  Continuous measurement pairs are rank-transformed first, so a few corrupt or
+  extreme rows reduce the coefficient gracefully instead of cancelling a real
+  association. Counts, class codes and group indexes keep the untransformed
+  kernel because their ranks are not measurements;
 - bias-corrected Cramér's V for categorical pairs;
 - correlation ratio η for a categorical feature with a numeric outcome;
 - effect-size floor 0.20 to list a candidate; a leader needs at least 0.30, at
   least 30 usable unique rows, a family-wise permutation p ≤ 0.05 (499 shared
   permutations) and a win in at least 60 of 100 within-sample bootstrap
-  resamples. Tied proxies stay open rather than naming an arbitrary winner;
+  resamples. Redundant encodings of the same grouping count as one candidate,
+  so they cannot create a false tie. Tied proxies stay open rather than naming
+  an arbitrary winner;
 - identifier-like, entity/timestamp and high-cardinality text columns are not
   ranked as drivers. Near-perfect associations are retained with an explicit
   leakage warning, not silently treated as independent drivers.

@@ -34,16 +34,27 @@ overwriting contract fields.
 - The candidate must have at least 30 unique analytic rows. Categorical groups
   require at least 5 usable rows per level. Identifier-like columns and sparse
   categories are excluded from candidate comparisons.
-- Effects are Pearson correlation, correlation ratio or bias-corrected
-  Cramer's V. A leading association needs effect >= 0.30 and a family-wise
-  permutation p <= 0.05, using 499 shared target permutations over all tested
-  columns. The p value is also not prediction accuracy.
+- Effects are a rank correlation `rho`, correlation ratio or bias-corrected
+  Cramer's V. Continuous measurement pairs are rank-transformed before the
+  coefficient is computed, so a handful of corrupt or extreme rows cannot erase
+  a real association; counts, class codes and group indexes keep the ordinary
+  kernel because their ranks are not measurements. A leading association needs
+  effect >= 0.30 and a family-wise permutation p <= 0.05, using 499 shared
+  target permutations over all tested columns. The p value is also not
+  prediction accuracy.
+- Redundant encodings of one grouping (`country`, `country_code`,
+  `country_iso2`) are recognised as a single candidate, so the bootstrap
+  stability check does not treat them as three unresolved rivals. A genuinely
+  different column that performs equally well still leaves the result open.
 - The leader must also win at least 60 of 100 within-sample bootstrap
   resamples. Its bootstrap stability and effect percentile interval appear in
   the rationale. Tied proxies may leave the result open.
 - Sampling uses content hashes and class stratification. Reordering the same
-  rows does not change which values are sampled. Full-file and sample coverage
-  are reported; small samples cannot guarantee population representativeness.
+  rows does not change which values are sampled. Stratified sampling reserves a
+  floor of 5 rows per class even when that class is rare, so a legitimate
+  0.5% positive rate still yields a usable sample. Full-file and sample
+  coverage are reported; small samples cannot guarantee population
+  representativeness.
 - Exact repeated analytic rows do not add independent support. This is a
   conservative duplicate policy, not proof that all remaining rows are
   independent. Repeated entities and time dependence need a dedicated design.
