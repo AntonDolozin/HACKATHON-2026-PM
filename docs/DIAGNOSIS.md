@@ -72,49 +72,29 @@ claims for them.
 `scripts/dataset_diagnosis.py` compares the chosen outcome column with the other
 columns and ranks measured associations:
 
-<<<<<<< HEAD
-<<<<<<< HEAD
-- rank correlation `rho` for numeric features with a binary or numeric outcome.
-  Continuous measurement pairs are rank-transformed first, so a few corrupt or
-  extreme rows reduce the coefficient gracefully instead of cancelling a real
-  association. Counts, class codes and group indexes keep the untransformed
-  kernel because their ranks are not measurements;
-=======
-- point-biserial/Pearson `r` for a numeric feature with a binary outcome, and
-  Pearson `r` when either side is an integer count or code;
-- Spearman rank correlation `rho` for continuous numeric pairs, which limits
-  the influence of corrupt rows;
->>>>>>> e3f3e82d0600bfefad1ee4a1793400cb02cb97f9
-=======
 - point-biserial/Pearson `r` when the measured side is an integer count or
   code, including a binary outcome with an integer feature;
 - Spearman rank correlation `rho` when a continuous numeric measurement is
-  paired with a continuous or binary outcome, which limits the influence of
-  corrupt rows;
->>>>>>> 31c1228610f3a4a096b5c69b64845c0872cfb056
+  paired with a continuous or binary outcome. Continuous measurement pairs are
+  rank-transformed first, so a few corrupt or extreme rows reduce the
+  coefficient gracefully instead of cancelling a real association; counts,
+  class codes and group indexes keep the untransformed kernel because their
+  ranks are not measurements;
 - bias-corrected Cramér's V for categorical pairs;
 - correlation ratio η when one side is categorical and the other numeric;
   η uses average ranks for a continuous numeric side (`eta(rank)`);
 - effect-size floor 0.20 to list a candidate; a leader needs at least 0.30, at
   least 30 usable unique rows, a family-wise permutation p ≤ 0.05 (499 shared
   permutations) and a win in at least 60 of 100 within-sample bootstrap
-<<<<<<< HEAD
-  resamples. Redundant encodings of the same grouping count as one candidate,
-  so they cannot create a false tie. Tied proxies stay open rather than naming
-  an arbitrary winner;
-- identifier-like, entity/timestamp and high-cardinality text columns are not
-  ranked as drivers. Near-perfect associations are retained with an explicit
-  leakage warning, not silently treated as independent drivers.
-=======
-  resamples. Identical partition encodings (for example `country`,
-  `country_code` and `country_iso2`) count as one candidate and do not create
-  false instability; a genuinely different column remains a rival in the
-  stability check;
+  resamples. Redundant encodings of the same grouping (for example `country`,
+  `country_code` and `country_iso2`) count as one candidate, so they cannot
+  create a false tie. A genuinely different column remains a rival in the
+  stability check and, if it performs equally well, still leaves the result
+  open;
 - identifier-like, entity/timestamp and high-cardinality text columns, plus
   arithmetic row sequences, are not ranked as drivers. Near-perfect
   associations are retained with an explicit leakage warning, not silently
   treated as independent drivers.
->>>>>>> e3f3e82d0600bfefad1ee4a1793400cb02cb97f9
 
 A completed dataset result names the strongest association, its effect size and
 the sampled row count, and states that this is an observational association, not
