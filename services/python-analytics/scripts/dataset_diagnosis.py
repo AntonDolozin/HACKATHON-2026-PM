@@ -1,47 +1,22 @@
-"""Tabular-dataset diagnosis: measured associations, never invented causes.
+"""Descriptive associations with a family-wise permutation safeguard.
 
-Business datasets are cross-sectional tables. They usually carry an outcome
-column (fraud, default, churn, price) and many candidate drivers, but no
-incident timeline and no controlled comparison. This module therefore reports
-the strongest *measured associations* between one outcome column and the other
-columns, ranks them, and states plainly that association is not causation.
-
-It never invents an IT-operations root cause and never reports a calibrated
-probability. A result is ``completed`` only when an association clears the
-documented effect-size and sample-size thresholds; otherwise it stays
-``insufficient_data`` and lists the candidates as open questions.
+Scores are effect sizes, never calibrated confidence or predictive accuracy.
+This module does not fit a predictor or infer causes.
 """
 from __future__ import annotations
-
+from dataclasses import dataclass, replace
 import math
-from dataclasses import dataclass
-
 import numpy as np
 import pandas as pd
-
-from analytics_service.dataset_catalog import (
-    MAX_TARGET_CLASSES,
-    detect_target,
-    _is_numeric,
-    _normalize,
-)
+from analytics_service.dataset_catalog import detect_target, MAX_TARGET_CLASSES
+from analytics_service.tabular import normalize, numeric_values, is_numeric, target_kind, dataset_metadata
 from analytics_service.models import AnalysisData
-from analytics_service.models.results import (
-    DiagnosisResult,
-    EvidenceStep,
-    Hypothesis,
-    ResultMeta,
-    Observation,
-)
 from analytics_service.models.request import Source
+from analytics_service.models.results import DiagnosisResult, EvidenceStep, Hypothesis, ResultMeta
 
-MIN_ROWS = 30
-MIN_EFFECT = 0.20
-CONFIRM_EFFECT = 0.30
-MAX_HYPOTHESES = 3
-MAX_SUPPORT = 8
-MAX_CHAIN = 8
-NULL_TOKENS = {"id", "index", "unnamed_0"}
+MIN_ROWS, MIN_EFFECT, CONFIRM_EFFECT = 30, .20, .30
+MIN_GROUP, MAX_HYPOTHESES, MAX_SUPPORT = 5, 3, 8
+PERMUTATIONS, ALPHA = 499, .05
 
 
 @dataclass(frozen=True)
@@ -53,361 +28,262 @@ class _Finding:
     rows: int
     direction: str
     support_ids: tuple[str, ...]
+    adjusted_p: float = 1.
+    leader_stability: float | None = None
+    effect_interval: tuple[float, float] | None = None
 
     @property
-    def strength(self) -> float:
+    def strength(self):
         return abs(self.effect)
 
     @property
-    def symbol(self) -> str:
-        return {"pearson": "r", "cramer": "V", "eta": "η"}[self.kind]
+    def symbol(self):
+        return {'pearson': 'r', 'cramer': 'V', 'eta': 'eta'}[self.kind]
 
 
-def _label(value: str) -> str:
-    normalized = _normalize(value)
-    if normalized.startswith("is_") and len(normalized) > 3:
-        value = normalized[3:]
-    spaced = pd.Series([value]).str.replace(r"(?<=[a-z0-9])(?=[A-Z])|_", " ", regex=True).iloc[0]
-    return " ".join(spaced.lower().split()) or value
+def _label(value):
+    return normalize(value).replace('_', ' ') or str(value).strip()
 
 
-def _frames(sources: list[Source]) -> tuple[pd.DataFrame, dict[int, str]]:
-    """Merge the sampled dataset source into one frame, keeping record IDs by row."""
-    rows: list[dict[str, object]] = []
-    record_ids: list[str] = []
-    for source in sources:
-        for record in source.records:
-            rows.append(record.model_extra or {})
-            record_ids.append(record.id)
-    frame = pd.DataFrame(rows)
-    return frame, dict(enumerate(record_ids))
+def _excluded(column, target):
+    name = normalize(column)
+    return (column == target or name in {'id', 'index', 'unnamed_0', 'company', 'client', 'customer'}
+            or name.startswith(('unnamed', 'column_id', 'column_entity', 'column_timestamp'))
+            or name.endswith('_id'))
 
 
-def _excluded(column: str, target: str) -> bool:
-    name = _normalize(column)
-    return (column == target or name in NULL_TOKENS or name.startswith("unnamed")
-            or name.endswith("_id"))
+def _frames(sources):
+    records = [record for source in sources for record in source.records]
+    frame = pd.DataFrame([record.model_extra or {} for record in records])
+    ids = dict(enumerate(record.id for record in records))
+    columns = [col for col in frame if not _excluded(col, '')]
+    if columns:
+        frame = frame.loc[~frame[columns].duplicated()]
+    return frame, ids
 
 
-def _numeric(series: pd.Series) -> pd.Series | None:
-    if pd.api.types.is_bool_dtype(series) or not _is_numeric(series):
+def _numeric(series):
+    if not is_numeric(series):
         return None
-    values = pd.to_numeric(series, errors="coerce")
-    if values.notna().sum() < MIN_ROWS or values.nunique() <= 1:
-        return None
-    return values.astype(float)
+    values = numeric_values(series)
+    return values if values.notna().sum() >= MIN_ROWS and values.nunique() > 1 else None
 
 
-def _categorical(series: pd.Series) -> pd.Series | None:
-    if _is_numeric(series):
-        return None
-    text = series.astype("string").str.strip().replace("", pd.NA)
-    present = int(text.notna().sum())
-    if present < MIN_ROWS:
-        return None
-    # A column with (almost) one distinct value per row is an identifier or
-    # free text, not a category. Cramér's V would report a spurious perfect
-    # association for such columns.
-    limit = max(2, min(MAX_TARGET_CLASSES, present // 5))
-    if not 2 <= text.nunique() <= limit:
+def _categorical(series):
+    text = series.astype('string').str.strip().replace('', pd.NA)
+    counts = text.value_counts()
+    if len(text.dropna()) < MIN_ROWS or not 2 <= len(counts) <= MAX_TARGET_CLASSES or counts.min() < MIN_GROUP:
         return None
     return text
 
 
-def _cramers_v(x: pd.Series, y: pd.Series) -> float | None:
-    table = pd.crosstab(x, y)
-    if table.shape[0] < 2 or table.shape[1] < 2:
-        return None
-    observed = table.to_numpy(dtype=float)
-    total = observed.sum()
-    expected = np.outer(observed.sum(axis=1), observed.sum(axis=0)) / total
-    with np.errstate(divide="ignore", invalid="ignore"):
-        chi2 = np.nansum((observed - expected) ** 2 / expected)
-    denominator = total * min(table.shape[0] - 1, table.shape[1] - 1)
-    if denominator <= 0:
-        return None
-    return float(math.sqrt(max(0.0, chi2) / denominator))
+def _effect(x, y, kind):
+    """Array-only kernels keep testing independent of optional scipy/ML."""
+    if kind == 'pearson':
+        a, b = x - x.mean(), y - y.mean()
+        denom = float(np.linalg.norm(a) * np.linalg.norm(b))
+        return min(1., max(-1., float(np.dot(a, b) / denom))) if denom > 0 else 0.
+    if kind == 'eta':
+        counts = np.bincount(y)
+        centered = x - x.mean()
+        sums = np.bincount(y, weights=centered, minlength=len(counts))
+        total = float(np.sum(centered ** 2))
+        between = float(np.sum(sums[counts > 0] ** 2 / counts[counts > 0]))
+        return math.sqrt(min(1., max(0., between / total))) if total > 0 else 0.
+    nx, ny = int(x.max()) + 1, int(y.max()) + 1
+    observed = np.bincount(x * ny + y, minlength=nx * ny).reshape(nx, ny)
+    expected = np.outer(observed.sum(axis=1), observed.sum(axis=0)) / len(x)
+    chi2 = np.divide((observed - expected) ** 2, expected, out=np.zeros_like(expected), where=expected > 0).sum()
+    phi = max(0., chi2 / len(x) - (nx - 1) * (ny - 1) / (len(x) - 1))
+    denom = min(nx - (nx - 1) ** 2 / (len(x) - 1) - 1, ny - (ny - 1) ** 2 / (len(x) - 1) - 1)
+    return math.sqrt(min(1., phi / denom)) if denom > 0 else 0.
 
 
-def _correlation_ratio(feature: pd.Series, target: pd.Series) -> float | None:
-    frame = pd.DataFrame({"x": feature, "y": target}).dropna()
-    if len(frame) < MIN_ROWS:
-        return None
-    grand = frame["x"]
-    total = float(((grand - grand.mean()) ** 2).sum())
-    if total <= 0:
-        return None
-    between = 0.0
-    for _, group in frame.groupby("y"):
-        between += len(group) * float((group["x"].mean() - grand.mean()) ** 2)
-    return float(math.sqrt(max(0.0, between / total)))
+def _cramers_v(x, y):
+    pair = pd.DataFrame({'x': x, 'y': y}).dropna()
+    return _effect(pd.factorize(pair.x)[0], pd.factorize(pair.y)[0], 'cramer') if len(pair) >= MIN_ROWS else None
 
 
-def _support_ids(frame: pd.DataFrame, ids: dict[int, str], feature: str,
-                 target: str, binary: bool) -> tuple[str, ...]:
-    """Pick up to eight records where the measured pattern is most visible."""
-    series = frame[feature]
-    numeric = _numeric(series)
-    if numeric is not None and binary:
-        values = frame[target]
-        classes = sorted(values.dropna().astype(str).unique())
-        positive = classes[-1]
-        mask = values.astype(str) == positive
-        mean = float(numeric.mean())
-        sign = 1.0
-        if mask.sum() >= 2:
-            sign = 1.0 if float(numeric[mask].mean()) >= mean else -1.0
-        ranked = ((numeric - mean) * sign).where(mask)
-        chosen = ranked.dropna().sort_values(ascending=False).head(MAX_SUPPORT)
-    elif numeric is not None:
-        ranked = (numeric - float(numeric.median())).abs()
-        chosen = ranked.dropna().sort_values(ascending=False).head(MAX_SUPPORT)
+def _correlation_ratio(feature, target):
+    pair = pd.DataFrame({'x': feature, 'y': target}).dropna()
+    return _effect(pair.x.to_numpy(dtype=float), pd.factorize(pair.y)[0], 'eta') if len(pair) >= MIN_ROWS else None
+
+
+def _findings(frame, ids, target, kind_hint=None):
+    order = np.argsort(pd.util.hash_pandas_object(frame, index=False).to_numpy(), kind='stable')
+    frame = frame.iloc[order]
+    kind = kind_hint or target_kind(frame[target], target)
+    y = numeric_values(frame[target]) if kind == 'numeric' else frame[target].astype('string').str.strip().replace('', pd.NA)
+    valid = y.notna()
+    frame, y = frame.loc[valid], y.loc[valid]
+    if len(frame) < MIN_ROWS or y.nunique() < 2:
+        return []
+    if kind == 'categorical':
+        if y.nunique() > MAX_TARGET_CLASSES or y.value_counts().min() < MIN_GROUP:
+            return []
+        global_y = pd.factorize(y, sort=True)[0]
     else:
-        values = frame[target].dropna().astype(str)
-        positive = sorted(values.unique())[-1]
-        mask = frame[target].astype(str) == positive
-        mode = frame.loc[mask, feature].astype("string").mode()
-        if not mode.empty:
-            mask = mask & (frame[feature].astype("string") == mode.iloc[0])
-        chosen = frame.loc[mask, feature].head(MAX_SUPPORT)
-    return tuple(ids[int(index)] for index in chosen.index if int(index) in ids)
-
-
-def _finding(frame: pd.DataFrame, ids: dict[int, str], feature: str,
-             target: str, target_kind: str) -> _Finding | None:
-    if _excluded(feature, target) or feature not in frame or target not in frame:
-        return None
-    series = frame[feature]
-    numeric = _numeric(series)
-    if numeric is None:
-        categorical = _categorical(series)
-        if categorical is None:
-            return None
-        paired = pd.DataFrame({"x": categorical, "y": frame[target]}).dropna()
-        if len(paired) < MIN_ROWS:
-            return None
-        y = paired["y"]
-        if target_kind == "numeric":
-            numeric_target = pd.to_numeric(y, errors="coerce").astype(float)
-            effect = _correlation_ratio(numeric_target, paired["x"])
-            kind = "eta"
-        else:
-            effect = _cramers_v(paired["x"], y.astype(str))
-            kind = "cramer"
-        if effect is None:
-            return None
-        return _Finding(feature, target, effect, kind, len(paired), "associated",
-                        _support_ids(frame, ids, feature, target, binary=False))
-
-    paired = pd.DataFrame({"x": numeric, "y": frame[target]}).dropna()
-    if len(paired) < MIN_ROWS:
-        return None
-    if target_kind == "numeric":
-        y = pd.to_numeric(paired["y"], errors="coerce").astype(float)
-        if y.nunique() <= 1:
-            return None
-        effect = float(np.corrcoef(paired["x"].to_numpy(), y.to_numpy())[0, 1])
-        if not math.isfinite(effect):
-            return None
-        direction = "moves with" if effect >= 0 else "moves opposite to"
-        return _Finding(feature, target, effect, "pearson", len(paired), direction,
-                        _support_ids(frame, ids, feature, target, binary=False))
-
-    classes = sorted(paired["y"].astype(str).unique())
-    if not 2 <= len(classes) <= MAX_TARGET_CLASSES:
-        return None
-    if len(classes) > 2:
-        effect = _correlation_ratio(paired["x"], paired["y"].astype(str))
-        if effect is None or not math.isfinite(effect):
-            return None
-        return _Finding(feature, target, effect, "eta", len(paired), "differs across",
-                        _support_ids(frame, ids, feature, target, binary=False))
-    positive = classes[-1]
-    indicator = (paired["y"].astype(str) == positive).astype(float)
-    effect = float(np.corrcoef(paired["x"].to_numpy(), indicator.to_numpy())[0, 1])
-    if not math.isfinite(effect):
-        return None
-    direction = f"higher in {target}={positive}" if effect >= 0 else f"lower in {target}={positive}"
-    return _Finding(feature, target, effect, "pearson", len(paired), direction,
-                    _support_ids(frame, ids, feature, target, binary=True))
-
-
-def _findings(frame: pd.DataFrame, ids: dict[int, str], target: str) -> list[_Finding]:
-    target_series = frame[target].dropna()
-    if _is_numeric(frame[target]) and target_series.nunique() > MAX_TARGET_CLASSES:
-        target_kind = "numeric"
-    else:
-        target_kind = "categorical"
-    found = [
-        item for column in frame.columns
-        if (item := _finding(frame, ids, column, target, target_kind)) is not None
-    ]
-    found.sort(key=lambda item: (-item.strength, item.feature))
-    # A near-perfect linear relation usually means the two columns measure the
-    # same quantity (for example Close and Adj Close), not that one is a
-    # distinct driver. Report it as a duplicate-measurement limitation by
-    # leaving it out of the ranked hypotheses.
-    return [item for item in found
-            if MIN_EFFECT <= item.strength and not (item.kind == "pearson" and item.strength >= 0.995)
-            ][:MAX_HYPOTHESES]
-
-
-def _title(item: _Finding) -> str:
-    return f"{_label(item.feature)} is associated with {_label(item.target)}"
-
-
-def _rationale(item: _Finding) -> str:
-    if item.kind == "cramer":
-        return (f"{_label(item.feature)} and {_label(item.target)} are associated across "
-                f"{item.rows} sampled records (Cramér's V={item.strength:.2f}). "
-                "The dataset is observational; this association does not show that one causes the other.")
-    if item.kind == "eta":
-        return (f"{_label(item.feature)} separates the values of {_label(item.target)} across "
-                f"{item.rows} sampled records (correlation ratio η={item.strength:.2f}). "
-                "The dataset is observational; this association does not show that one causes the other.")
-    return (f"{_label(item.feature)} {item.direction} {_label(item.target)} across "
-            f"{item.rows} sampled records (Pearson r={item.effect:+.2f}). "
-            "The dataset is observational; this association does not show that one causes the other.")
-
-
-def _profile_hypotheses(observations: list[Observation]) -> list[Hypothesis]:
-    """Fallback when no outcome column exists: report measured anomalies."""
-    grouped: dict[str, list[str]] = {}
-    for observation in observations:
-        if observation.kind != "anomaly" or not observation.metric:
+        global_y = y.to_numpy(dtype=float)
+    rng = np.random.default_rng(20261129)
+    permutations = np.array([rng.permutation(global_y) for _ in range(PERMUTATIONS)])
+    max_null = np.zeros(PERMUTATIONS)
+    found = []
+    bootstrap_inputs = {}
+    for col in frame:
+        if _excluded(col, target):
             continue
-        grouped.setdefault(observation.metric, []).extend(observation.evidence_ids)
-    hypotheses: list[Hypothesis] = []
-    for metric, refs in sorted(grouped.items(), key=lambda item: -len(item[1]))[:MAX_HYPOTHESES]:
-        unique = list(dict.fromkeys(refs))[:MAX_SUPPORT]
-        hypotheses.append(Hypothesis(
-            id=f"H{len(hypotheses) + 1}",
-            title=f"Unusual readings in {_label(metric)}",
-            verdict="open",
-            score=None,
-            rationale=(f"{len(refs)} sampled readings of {_label(metric)} fall outside the "
-                       "interquartile range. This is a data-quality finding, not an explanation "
-                       "of why the outcome happened."),
-            supporting_evidence_ids=unique,
-            missing_information=[
-                "An outcome column to test which measured factor separates the outcome",
-                "A time-ordered incident window and a non-affected control group",
-            ],
-        ))
-    return hypotheses
+        numeric = _numeric(frame[col])
+        categorical = None if numeric is not None else _categorical(frame[col])
+        if numeric is None and categorical is None:
+            continue
+        x_series = numeric if numeric is not None else categorical
+        mask = x_series.notna().to_numpy()
+        if mask.sum() < MIN_ROWS:
+            continue
+        pair_y = global_y[mask]
+        if len(np.unique(pair_y)) < 2:
+            continue
+        if kind == 'categorical' and np.unique(pair_y, return_counts=True)[1].min() < MIN_GROUP:
+            continue
+        if categorical is not None:
+            x = pd.factorize(categorical.loc[x_series.notna()], sort=True)[0]
+            if kind == 'numeric':
+                metric, a, b = 'eta', pair_y, x
+            else:
+                metric, a, b = 'cramer', x, pair_y
+        elif kind == 'categorical' and len(np.unique(pair_y)) > 2:
+            metric, a, b = 'eta', numeric.to_numpy()[mask], pair_y
+        else:
+            metric, a, b = 'pearson', numeric.to_numpy()[mask], pair_y
+        effect = _effect(a, b, metric)
+        if not math.isfinite(effect):
+            continue
+        for index, shuffled in enumerate(permutations[:, mask]):
+            null = _effect(shuffled, x, metric) if categorical is not None and kind == 'numeric' else _effect(a, shuffled, metric)
+            max_null[index] = max(max_null[index], abs(null))
+        support = tuple(ids[int(index)] for index in frame.index[mask][:MAX_SUPPORT] if int(index) in ids)
+        found.append(_Finding(col, target, effect, metric, int(mask.sum()), 'associated', support))
+        mapping = np.full(len(frame), -1, dtype=int)
+        mapping[np.flatnonzero(mask)] = np.arange(int(mask.sum()))
+        bootstrap_inputs[col] = (a, b, metric, mapping)
+    # One shared shuffle per iteration across all eligible columns controls
+    # selecting the maximum effect among multiple comparisons.
+    found = [replace(item, adjusted_p=float((1 + np.sum(max_null >= item.strength - 1e-12)) / (PERMUTATIONS + 1)))
+             for item in found if item.strength >= MIN_EFFECT]
+    found.sort(key=lambda item: (item.adjusted_p > ALPHA, -item.strength, item.feature))
+    if found and found[0].adjusted_p <= ALPHA and found[0].strength >= CONFIRM_EFFECT:
+        eligible = [item for item in found if item.adjusted_p <= ALPHA]
+        leader = found[0]
+        wins, effects = 0, []
+        for _ in range(100):
+            draw = rng.integers(0, len(frame), size=len(frame))
+            strengths = {}
+            for item in eligible:
+                a, b, metric, mapping = bootstrap_inputs[item.feature]
+                chosen = mapping[draw]
+                chosen = chosen[chosen >= 0]
+                value = abs(_effect(a[chosen], b[chosen], metric)) if len(chosen) >= MIN_ROWS else 0.
+                strengths[item.feature] = value
+            effects.append(strengths[leader.feature])
+            # Tied proxies are not a uniquely stable winner.
+            best = max(strengths.values())
+            wins += strengths[leader.feature] >= best - 1e-10 and sum(v >= best - 1e-10 for v in strengths.values()) == 1
+        found[0] = replace(leader, leader_stability=wins / 100,
+                           effect_interval=tuple(float(v) for v in np.quantile(effects, [.025, .975])))
+    return found[:MAX_HYPOTHESES]
 
 
-def run(data: AnalysisData, sources: list[Source], observations: list[Observation] | None,
-        target_hint: str | None = None) -> DiagnosisResult:
+def _title(item):
+    return f'{_label(item.feature)} is associated with {_label(item.target)}'
+
+
+def _rationale(item):
+    return (f'{_label(item.feature)} and {_label(item.target)}: {item.symbol}={item.effect:+.3f}, '
+            f'n={item.rows} usable unique rows; family-wise permutation p={item.adjusted_p:.3f} '
+            f'({PERMUTATIONS} permutations across all tested columns). '
+            'Score is absolute effect size, not predictive accuracy or a probability. '
+            'Association is not proof of causation. '
+            + ('Near-perfect association: check duplicate measurements and target leakage. ' if item.strength >= .995 else '')
+            + (f'Within-sample bootstrap: leader in {item.leader_stability:.0%} of 100 resamples; '
+               f'effect percentile interval {item.effect_interval[0]:.3f} to {item.effect_interval[1]:.3f}. '
+               'This does not measure full-population representativeness. ' if item.leader_stability is not None else '')
+            + 'Cited IDs are examples, not the complete calculation input.')
+
+
+def _profile_hypotheses(observations):
+    grouped = {}
+    for o in observations:
+        if o.kind == 'anomaly' and o.metric:
+            grouped.setdefault(o.metric, []).extend(o.evidence_ids)
+    return [Hypothesis(id=f'H{i}', title=f'Unusual readings in {_label(metric)}', verdict='open',
+                       rationale=f'{len(refs)} outlying readings; a data-quality finding, not a causal explanation.',
+                       supporting_evidence_ids=list(dict.fromkeys(refs))[:MAX_SUPPORT],
+                       missing_information=['A usable outcome column and independent validation'])
+            for i, (metric, refs) in enumerate(sorted(grouped.items(), key=lambda item: -len(item[1]))[:MAX_HYPOTHESES], 1)]
+
+
+def run(data: AnalysisData, sources: list[Source], observations, target_hint=None) -> DiagnosisResult:
     frame, ids = _frames(sources)
     observations = list(observations or ())
-    quality = [item.statement or item.description
-               for item in observations if item.kind == "data_quality" and (item.statement or item.description)]
-    sampled = len(frame)
+    total = sum(len(s.records) for s in sources)
+    meta = ResultMeta(mode='live', llm='none', generated_at=pd.Timestamp.now(tz='UTC').to_pydatetime())
     uncertainty = [
-        "This is an observational association in a tabular dataset, not a causal claim.",
-        "The analysis uses a deterministic sample of rows, not the full history or a control group.",
+        'Tabular association profiling only: no predictor was fitted and no held-out predictive accuracy was measured.',
+        'The permutation test assumes exchangeable independent cases; time dependence, repeated entities and confounding need task-specific validation.',
+        f'{total} sampled rows, {len(frame)} unique analytic rows; duplicates do not increase support.',
     ]
-
-    target = None
-    if not frame.empty and len(frame.columns) > 1:
-        try:
-            target = detect_target(frame, target_hint)
-        except ValueError as error:
-            uncertainty.append(str(error))
-
-    findings = _findings(frame, ids, target) if target else []
+    for source in sources:
+        details = dataset_metadata(source)
+        uncertainty.append(f'Source coverage: {details.get("rows", str(len(source.records)))} rows; sampling={details.get("sampling", "unspecified")}.')
+        if details.get('timestamp') == 'synthetic' or details.get('invalid_timestamps', '0') != '0':
+            uncertainty.append('Synthetic or invalid timestamps are transport placeholders, not a factual timeline.')
+    uncertainty.extend((o.statement or o.description) for o in observations if o.kind == 'data_quality' and (o.statement or o.description))
+    target = detect_target(frame, target_hint) if not frame.empty else None
+    kind_hint = next((dataset_metadata(s).get('target_kind') for s in sources
+                      if dataset_metadata(s).get('target_kind') in {'numeric', 'categorical'}), None)
+    kind = kind_hint or (target_kind(frame[target], target) if target else None)
+    if target and kind == 'categorical':
+        counts = frame[target].value_counts(dropna=False)
+        uncertainty.append('Sample outcome counts: ' + ', '.join(f'{label}={count}' for label, count in counts.items()))
+        for source in sources:
+            details = dataset_metadata(source)
+            population = details.get('population_classes', 'unknown')
+            uncertainty.append(f'Full-file outcome classes: {population}; smallest full-file class: {details.get("population_min_class", "unknown")}.')
+    findings = _findings(frame, ids, target, kind) if target else []
+    confirmed = bool(findings and findings[0].strength >= CONFIRM_EFFECT and findings[0].adjusted_p <= ALPHA
+                     and findings[0].leader_stability is not None and findings[0].leader_stability >= .6)
     if findings:
+        hypotheses = [Hypothesis(id=f'H{i}', title=_title(item), verdict='confirmed' if confirmed and i == 1 else 'open',
+                                score=round(min(1., item.strength), 3), rationale=_rationale(item),
+                                supporting_evidence_ids=list(item.support_ids),
+                                missing_information=['Independent validation before predictive or causal claims'])
+                      for i, item in enumerate(findings, 1)]
         top = findings[0]
-        confirmed = top.strength >= CONFIRM_EFFECT and top.rows >= MIN_ROWS
-        hypotheses: list[Hypothesis] = []
-        for index, item in enumerate(findings, start=1):
-            # A weaker association is still an association, so alternatives
-            # stay open rather than being "rejected". Only the strongest one
-            # can be confirmed when it clears the threshold.
-            hypotheses.append(Hypothesis(
-                id=f"H{index}",
-                title=_title(item),
-                verdict="confirmed" if confirmed and index == 1 else "open",
-                score=round(min(0.85, item.strength), 3),
-                rationale=(
-                    _rationale(item) if index == 1 else
-                    f"{_rationale(item)} The association is weaker than H1 "
-                    f"(|{item.symbol}|={item.strength:.2f} vs |{top.symbol}|={top.strength:.2f}), "
-                    "so it is reported as an open alternative, not as the leading explanation."
-                ),
-                supporting_evidence_ids=list(item.support_ids),
-                missing_information=[] if confirmed and index == 1 else [
-                    "A time-ordered incident window and a non-affected control group",
-                ],
-            ))
-        if confirmed:
-            confidence = round(min(0.85, max(0.05, top.strength)), 3)
-            explanation = (
-                f"The sampled dataset has {sampled} records and {len(frame.columns)} columns. "
-                f"The strongest measured association with {_label(target)} is "
-                f"{_label(top.feature)} ({top.symbol}={top.effect:+.2f}, n={top.rows}). "
-                "Other columns were weaker; this is an observational association, not proof of causation, "
-                "and it is not a calibrated probability.")
-            result = DiagnosisResult(
-                incident_id=data.incident_id,
-                status="completed",
-                root_cause=hypotheses[0].title,
-                hypotheses=hypotheses,
-                explanation=explanation,
-                root_cause_hypothesis_id="H1",
-                confidence=confidence,
-                evidence_chain=_chain(findings, hypotheses),
-                uncertainty=[*uncertainty, *quality[:3]],
-            )
+        explanation = (f'Tabular association profile for {target} ({kind} outcome), using {len(frame)} unique sampled rows. '
+                       f'The strongest candidate is {_label(top.feature)}: {top.symbol}={top.effect:+.3f}, '
+                       f'n={top.rows}, adjusted permutation p={top.adjusted_p:.3f}. '
+                       + ('It clears the effect-size, family-wise randomization and leader-stability checks. ' if confirmed else
+                          'No unique leading candidate clears all effect-size, family-wise randomization and leader-stability checks. ')
+                       + 'This is not proof of causation or a validated prediction for new records. No calibrated confidence is available.')
+    else:
+        hypotheses = _profile_hypotheses(observations)
+        if not target:
+            reason = 'No outcome column was detected or supplied. Choose the outcome explicitly.'
         else:
-            explanation = (
-                f"The sampled dataset has {sampled} records and {len(frame.columns)} columns. "
-                f"No column clears the effect-size threshold (|{top.symbol}|≥{CONFIRM_EFFECT:.2f}) "
-                f"for {_label(target)}; the strongest candidate is {_label(top.feature)} "
-                f"({top.symbol}={top.effect:+.2f}, n={top.rows}). Treat the candidates as open questions.")
-            result = DiagnosisResult(
-                incident_id=data.incident_id,
-                status="insufficient_data",
-                root_cause=None,
-                hypotheses=hypotheses,
-                explanation=explanation,
-                evidence_chain=_chain(findings, hypotheses),
-                uncertainty=[*uncertainty, *quality[:3]],
-            )
-        return result.model_copy(update={"meta": ResultMeta(
-            mode="live", llm="none", generated_at=pd.Timestamp.now(tz="UTC").to_pydatetime())})
-
-    hypotheses = _profile_hypotheses(observations)
-    explanation = (
-        (f"No outcome column was detected or supplied for the {sampled}-record sample. "
-         "Tabular profiling reports measured anomalies instead of a causal explanation; "
-         "choose an outcome column to compare candidate drivers.")
-        if hypotheses else
-        (f"The {sampled}-record sample was read, but no outcome column and no measurable "
-         "numeric signal were found. Choose an outcome column or supply a table with numeric columns.")
-    )
-    return DiagnosisResult(
-        incident_id=data.incident_id,
-        status="insufficient_data",
-        root_cause=None,
-        hypotheses=hypotheses,
-        explanation=explanation,
-        evidence_chain=[],
-        uncertainty=[*uncertainty, *quality[:3]],
-        meta=ResultMeta(mode="live", llm="none",
-                        generated_at=pd.Timestamp.now(tz="UTC").to_pydatetime()),
-    )
-
-
-def _chain(findings: list[_Finding], hypotheses: list[Hypothesis]) -> list[EvidenceStep]:
-    steps: list[EvidenceStep] = []
-    for index, (item, hypothesis) in enumerate(zip(findings, hypotheses), start=1):
-        steps.append(EvidenceStep(
-            step=index,
-            statement=_rationale(item),
-            evidence_ids=list(hypothesis.supporting_evidence_ids),
-        ))
-        if len(steps) >= MAX_CHAIN:
-            break
-    return steps
+            y = numeric_values(frame[target]) if kind == 'numeric' else frame[target].dropna()
+            if y.dropna().nunique() < 2:
+                reason = f'Outcome {target} is present but has fewer than two valid values/classes in this sample.'
+            elif len(frame) < MIN_ROWS or y.notna().sum() < MIN_ROWS:
+                reason = f'Outcome {target} is present, but fewer than {MIN_ROWS} usable unique rows remain.'
+            elif kind == 'categorical' and (y.nunique() > MAX_TARGET_CLASSES or y.value_counts().min() < MIN_GROUP):
+                reason = f'Outcome {target} is present, but categorical groups are too many or contain fewer than {MIN_GROUP} usable rows. Increase coverage or verify the outcome type.'
+            else:
+                reason = f'Outcome {target} is present; no supported candidate reaches the minimum measured effect {MIN_EFFECT:.2f} with enough usable pairs and group coverage.'
+        explanation = f'{reason} Read {total} rows ({len(frame)} unique analytic rows). No cause or predictive accuracy is claimed.'
+    return DiagnosisResult(incident_id=data.incident_id, status='completed' if confirmed else 'insufficient_data',
+                           root_cause=hypotheses[0].title if confirmed else None,
+                           root_cause_hypothesis_id='H1' if confirmed else None,
+                           confidence=None, hypotheses=hypotheses, explanation=explanation,
+                           evidence_chain=[EvidenceStep(step=i, statement=_rationale(item), evidence_ids=list(item.support_ids))
+                                           for i, item in enumerate(findings, 1)],
+                           uncertainty=list(dict.fromkeys(uncertainty)), meta=meta)

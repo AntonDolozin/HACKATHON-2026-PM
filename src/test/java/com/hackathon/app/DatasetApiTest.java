@@ -56,16 +56,31 @@ class DatasetApiTest {
     void datasetSampleBecomesAnAnalysisRequest() throws Exception {
         python.expect(requestTo("http://127.0.0.1:8001/v1/datasets/request"))
                 .andExpect(method(HttpMethod.POST))
+                .andExpect(org.springframework.test.web.client.match.MockRestRequestMatchers.jsonPath("$.targetKind").value("categorical"))
                 .andRespond(withSuccess(REQUEST, MediaType.APPLICATION_JSON));
         mvc.perform(post("/api/datasets/request").contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"dataset\":\"claims\",\"limit\":50,\"target\":\"is_fraud\"}"))
+                        .content("{\"dataset\":\"claims\",\"limit\":50,\"target\":\"is_fraud\",\"targetKind\":\"categorical\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.sources[0].records[0].amount").value(10.0));
         python.verify();
     }
 
     @Test
+    void omittedLimitUsesTheSameDefaultAsPython() throws Exception {
+        python.expect(requestTo("http://127.0.0.1:8001/v1/datasets/request"))
+                .andExpect(org.springframework.test.web.client.match.MockRestRequestMatchers.jsonPath("$.limit").value(300))
+                .andRespond(withSuccess(REQUEST, MediaType.APPLICATION_JSON));
+        mvc.perform(post("/api/datasets/request").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"dataset\":\"claims\"}"))
+                .andExpect(status().isOk());
+        python.verify();
+    }
+
+    @Test
     void blankDatasetAndOutOfRangeLimitAreRejectedBeforeTheGateway() throws Exception {
+        mvc.perform(post("/api/datasets/request").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"dataset\":\"claims\",\"targetKind\":\"guess\"}"))
+                .andExpect(status().isBadRequest());
         mvc.perform(post("/api/datasets/request").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"dataset\":\"  \"}"))
                 .andExpect(status().isBadRequest());

@@ -91,7 +91,8 @@ def create_application(script_service=None, settings=None):
                 try:
                     normalized = build_request(selection.dataset, selection.limit,
                                                selection.target, selection.incident_id,
-                                               config.datasets_dir)
+                                               config.datasets_dir, config.max_body_bytes,
+                                               selection.target_kind)
                 except DatasetNotFound as error:
                     return fail(HTTPStatus.NOT_FOUND, "DATASET_NOT_FOUND", str(error))
                 except DatasetError as error:

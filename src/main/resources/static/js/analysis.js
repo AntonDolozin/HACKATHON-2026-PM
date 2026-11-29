@@ -163,11 +163,17 @@
     labelMode(result);
     const box = $('diagnosis'); box.replaceChildren();
     const winner = result.rootCause || result.hypotheses?.find(h => h.id === result.rootCauseHypothesisId)?.title;
-    box.append(node('div', result.status === 'insufficient_data' ? 'More evidence is needed.' : `Best-supported explanation: ${winner || 'See hypotheses below.'}`, 'summary'), node('p', result.explanation));
+    const profile = result.uncertainty?.some(item => item.startsWith('Tabular association profiling only:'))
+      || result.explanation?.startsWith('Tabular association profile');
+    box.append(node('div', result.status === 'insufficient_data'
+      ? (profile ? 'No supported conclusion; review the limitations below.' : 'More evidence is needed.')
+      : `${profile ? 'Strongest measured association' : 'Best-supported explanation'}: ${winner || 'See hypotheses below.'}`, 'summary'), node('p', result.explanation));
+    if (profile) box.append(node('p', 'Association profile only. Predictive accuracy has not been measured.'));
     for (const hypothesis of result.hypotheses || []) {
       const item = node('article', null, 'hypothesis');
       item.append(node('h3', `${hypothesis.id} · ${hypothesis.title}`));
       if (hypothesis.rationale) item.append(node('p', hypothesis.rationale));
+      if (profile && hypothesis.score != null) item.append(node('p', `Absolute effect size: ${hypothesis.score} (not prediction accuracy)`));
       item.append(node('div', `Support: ${(hypothesis.supportingEvidenceIds || []).join(', ') || 'none'}`, 'refs'),
         node('div', `Counter-evidence: ${(hypothesis.contradictingEvidenceIds || []).join(', ') || 'none'}`, 'refs'));
       if (hypothesis.rejectionReason) item.append(node('p', hypothesis.rejectionReason));
@@ -220,6 +226,7 @@
     return `${item.id} · ${shape}${item.supported ? '' : ' · unsupported'}`;
   }
   function fillTargets() {
+    $('dataset-target-kind').value = '';
     const item = catalog.get($('dataset').value);
     const target = $('dataset-target');
     target.replaceChildren(new Option('Auto-detect', ''));
@@ -252,7 +259,8 @@
     if (!dataset) throw new Error('Choose a dataset first.');
     if (!confirmReplace('the selected dataset sample')) return;
     const target = $('dataset-target').value;
-    const body = await post('/api/datasets/request', { dataset, limit: 300, target: target || undefined });
+    const targetKind = $('dataset-target-kind').value;
+    const body = await post('/api/datasets/request', { dataset, limit: 300, target: target || undefined, targetKind: targetKind || undefined });
     fill(body.data);
     message(`Dataset ${dataset} loaded (${body.data.sources?.[0]?.records?.length || 0} sampled records). Save & analyze to profile it.`);
   }));

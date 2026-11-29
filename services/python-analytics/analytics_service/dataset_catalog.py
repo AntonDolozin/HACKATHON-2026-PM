@@ -10,10 +10,10 @@ Guarantees:
 
 * only files discovered in the configured directory can be read (no path
   traversal, no arbitrary paths from the browser);
-* the sample is deterministic (evenly spaced rows, no randomness);
-* every emitted record keeps its original column values as scalar JSON;
-* a timestamp is derived only when the table has no usable date column, and
-  that derivation is recorded in the source description;
+* content-hash sampling is deterministic and stratifies known class outcomes;
+* reserved column names are mapped, numeric formats normalized and text kept;
+* synthetic timestamps are transport placeholders; their use and invalid
+  parsed-date counts are recorded in the source description;
 * the serialized request stays under the same body limit as the HTTP API.
 
 Parquet is listed when present but reported as unsupported: the runtime image
@@ -21,6 +21,7 @@ does not install a parquet engine.
 """
 from __future__ import annotations
 
+import json
 import math
 import re
 import warnings
@@ -34,11 +35,11 @@ import pandas as pd
 
 from .models import AnalysisRequest
 from .settings import get_settings
+from .tabular import normalize, numeric_values, is_numeric, target_kind
 
 DEFAULT_LIMIT = 300
 MAX_LIMIT = 1000
 MAX_ENVELOPE_BYTES = 900_000
-MAX_TEXT_CHARS = 200
 MAX_TARGET_CLASSES = 50
 
 SUPPORTED_SUFFIXES = {".csv": "csv"}
@@ -51,7 +52,7 @@ CLASSIFICATION_TARGETS = (
     "target", "label", "class", "outcome", "is_fraud", "is_fraudulent",
     "fraud", "deposit", "loan_status", "loan_approved", "default",
     "is_default", "churn", "attrition", "converted", "purchased",
-    "survived", "financial_distress", "is_fatal", "severity", "sentiment",
+    "survived", "is_fatal", "severity", "sentiment", "exited", "travel_insurance",
 )
 REGRESSION_TARGETS = (
     "price", "salary", "cost", "charges", "sales", "revenue", "close",
@@ -98,7 +99,7 @@ def catalog_dir() -> Path:
 
 
 def _normalize(name: str) -> str:
-    return re.sub(r"[^a-z0-9]+", "_", str(name).strip().lower()).strip("_")
+    return normalize(name)
 
 
 def _rows_in_csv(path: Path) -> int:
@@ -172,7 +173,7 @@ def _clean_text(value: Any) -> str | None:
     text = str(value).strip()
     if not text:
         return None
-    return text[:MAX_TEXT_CHARS]
+    return text
 
 
 def _scalar(value: Any) -> Any:
@@ -197,14 +198,29 @@ def _scalar(value: Any) -> Any:
 
 
 def _is_numeric(series: pd.Series) -> bool:
-    if pd.api.types.is_bool_dtype(series):
-        return False
+    return is_numeric(series)
+
+
+def _parse_times(series: pd.Series) -> pd.Series:
+    text = series.astype('string').str.strip().str.replace(r'\.0$', '', regex=True)
+    quarters = text.str.fullmatch(r'\d{4}-?Q[1-4]', na=False)
+    if quarters.mean() >= .8:
+        result = pd.Series(pd.NaT, index=series.index, dtype='datetime64[ns, UTC]')
+        result.loc[quarters] = pd.PeriodIndex(text.loc[quarters].str.replace('-', '', regex=False), freq='Q').to_timestamp().tz_localize('UTC')
+        return result
+    if text.dropna().str.fullmatch(r'\d{8}').all():
+        return pd.to_datetime(text, format='%Y%m%d', errors='coerce', utc=True)
     if pd.api.types.is_numeric_dtype(series):
-        return True
-    text = series.astype("string").str.strip().replace("", pd.NA).dropna()
-    if text.empty:
-        return False
-    return float(pd.to_numeric(text, errors="coerce").notna().mean()) >= 0.9
+        values = pd.to_numeric(series, errors='coerce')
+        for unit in ('s', 'ms', 'us', 'ns'):
+            parsed = pd.to_datetime(values, unit=unit, errors='coerce', utc=True)
+            good = parsed.dt.year.between(1990, 2100)
+            if good.mean() >= .8:
+                return parsed.where(good)
+        return pd.Series(pd.NaT, index=series.index, dtype='datetime64[ns, UTC]')
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore', UserWarning)
+        return pd.to_datetime(text, errors='coerce', utc=True, format='mixed')
 
 
 def _looks_like_dates(series: pd.Series) -> bool:
@@ -231,9 +247,7 @@ def _timestamp_column(frame: pd.DataFrame) -> str | None:
             # Do not parse free text (merchant categories, descriptions) as
             # dates just to discover that it is not one.
             continue
-        with warnings.catch_warnings():
-            warnings.simplefilter("ignore", UserWarning)
-            parsed = pd.to_datetime(series, errors="coerce", utc=True)
+        parsed = _parse_times(series)
         ratio = float(parsed.notna().mean()) if len(series) else 0.0
         if ratio < 0.8:
             continue
@@ -272,17 +286,34 @@ def detect_target(frame: pd.DataFrame, requested: str | None = None) -> str | No
         column = by_name.get(name)
         if column is None or not _is_numeric(frame[column]):
             continue
-        if frame[column].nunique(dropna=True) > MAX_TARGET_CLASSES:
+        if frame[column].nunique(dropna=True) >= 2:
             return column
     return None
 
 
-def _sample(frame: pd.DataFrame, limit: int) -> pd.DataFrame:
+def _sample(frame: pd.DataFrame, limit: int, target: str | None = None,
+            requested_kind: str | None = None) -> pd.DataFrame:
     limit = max(1, min(int(limit), MAX_LIMIT, len(frame)))
     if limit >= len(frame):
         return frame
-    positions = np.linspace(0, len(frame) - 1, limit).round().astype(int)
-    return frame.iloc[sorted(set(int(position) for position in positions))]
+    # Content hashes make the choice stable under mere CSV row reordering.
+    hashes = pd.util.hash_pandas_object(frame, index=False)
+    ordered = frame.iloc[np.argsort(hashes.to_numpy(), kind='stable')]
+    if target and (requested_kind or target_kind(frame[target], target)) == 'categorical':
+        labels = ordered[target].astype('string').fillna('<missing>')
+        groups = [(str(key), group) for key, group in ordered.groupby(labels, sort=True)]
+        if len(groups) <= min(limit, MAX_TARGET_CLASSES):
+            quotas = [max(1, int(len(group) * limit / len(frame))) for _, group in groups]
+            while sum(quotas) > limit:
+                index = max((i for i, q in enumerate(quotas) if q > 1), key=lambda i: quotas[i])
+                quotas[index] -= 1
+            while sum(quotas) < limit:
+                index = max((i for i, (_, g) in enumerate(groups) if quotas[i] < len(g)),
+                            key=lambda i: len(groups[i][1]) * limit / len(frame) - quotas[i])
+                quotas[index] += 1
+            chosen = pd.concat([group.iloc[:quota] for (_, group), quota in zip(groups, quotas)])
+            return chosen.sort_index()
+    return ordered.iloc[:limit].sort_index()
 
 
 def _records(frame: pd.DataFrame, timestamp_column: str | None,
@@ -290,7 +321,7 @@ def _records(frame: pd.DataFrame, timestamp_column: str | None,
     base = datetime(2026, 1, 1, tzinfo=timezone.utc)
     parsed_times: list[datetime] | None = None
     if timestamp_column is not None:
-        parsed = pd.to_datetime(frame[timestamp_column], errors="coerce", utc=True)
+        parsed = _parse_times(frame[timestamp_column])
         parsed_times = [value.to_pydatetime() for value in parsed]
 
     records: list[dict[str, Any]] = []
@@ -299,7 +330,9 @@ def _records(frame: pd.DataFrame, timestamp_column: str | None,
         for column in frame.columns:
             if column == timestamp_column:
                 continue
-            cleaned = _scalar(row[column])
+            # iterrows can cast a mixed integer/float row to float, corrupting
+            # large integer IDs. Read each column's own scalar dtype instead.
+            cleaned = _scalar(frame[column].iloc[position])
             if cleaned is not None:
                 values[str(column)] = cleaned
         record: dict[str, Any] = {
@@ -308,8 +341,8 @@ def _records(frame: pd.DataFrame, timestamp_column: str | None,
                           else base + timedelta(seconds=position)).isoformat().replace("+00:00", "Z"),
         }
         if entity_column is not None:
-            entity = _scalar(row[entity_column])
-            if isinstance(entity, (str, int)):
+            entity = _scalar(frame[entity_column].iloc[position])
+            if isinstance(entity, (str, int, float)):
                 record["entityId"] = str(entity)
         record.update(values)
         records.append(record)
@@ -317,15 +350,22 @@ def _records(frame: pd.DataFrame, timestamp_column: str | None,
 
 
 def _build(dataset_id: str, frame: pd.DataFrame, total_rows: int, limit: int,
-           target: str | None) -> dict[str, Any]:
-    sample = _sample(frame, limit)
+           target: str | None, requested_kind: str | None = None) -> dict[str, Any]:
+    resolved_target = detect_target(frame, target)
+    sample = _sample(frame, limit, resolved_target, requested_kind)
     timestamp_column = _timestamp_column(sample)
     entity_column = _entity_column(sample, timestamp_column)
-    resolved_target = detect_target(sample, target)
     records = _records(sample, timestamp_column, entity_column)
     timestamp_note = timestamp_column or "synthetic"
+    invalid_times = int(_parse_times(sample[timestamp_column]).isna().sum()) if timestamp_column else 0
+    kind = (requested_kind or target_kind(frame[resolved_target], resolved_target)) if resolved_target else 'none'
+    distribution = (frame[resolved_target].value_counts(dropna=False).to_dict()
+                    if resolved_target and kind == 'categorical' else {})
+    smallest_class = min(distribution.values()) if distribution else 0
     description = (f"dataset:{dataset_id};rows={len(records)}/{total_rows};"
-                   f"target={resolved_target or 'none'};timestamp={timestamp_note}")
+                   f"target={resolved_target or 'none'};timestamp={timestamp_note};"
+                   f"target_kind={kind};sampling=content_hash_stratified;invalid_timestamps={invalid_times};"
+                   f"population_classes={len(distribution)};population_min_class={smallest_class}")
     symptoms = [
         f"{len(records)} of {total_rows} rows sampled for tabular profiling.",
         (f"Outcome column: {resolved_target}." if resolved_target
@@ -347,7 +387,8 @@ def _build(dataset_id: str, frame: pd.DataFrame, total_rows: int, limit: int,
 
 def build_request(dataset_id: str, limit: int = DEFAULT_LIMIT,
                   target: str | None = None, incident_id: str | None = None,
-                  root: Path | None = None) -> dict[str, Any]:
+                  root: Path | None = None, max_body_bytes: int | None = None,
+                  requested_kind: str | None = None) -> dict[str, Any]:
     """Sample a dataset into the shared analysis request contract."""
     root = Path(root) if root is not None else catalog_dir()
     entry = _entry(dataset_id, root)
@@ -364,17 +405,45 @@ def build_request(dataset_id: str, limit: int = DEFAULT_LIMIT,
         raise DatasetError(f"{entry.file} has no data rows")
     if target is not None and target not in frame.columns:
         raise DatasetError(f"Unknown outcome column: {target}")
+    if requested_kind not in {None, 'numeric', 'categorical'}:
+        raise DatasetError('Outcome type must be numeric or categorical')
+    selected = detect_target(frame, target)
+    if requested_kind and not selected:
+        raise DatasetError('Choose an outcome column before selecting its type')
+    if requested_kind == 'numeric' and not _is_numeric(frame[selected]):
+        raise DatasetError('The selected numeric outcome cannot be parsed as numbers')
+
+    # Never overwrite contract fields with same-named input columns. Preserve
+    # their values under an unambiguous name and remap explicit targets too.
+    for column in list(frame.columns):
+        if column in {'id', 'timestamp', 'entityId', 'entity_id'}:
+            renamed = f'column__{column}'
+            while renamed in frame.columns:
+                renamed = 'column__' + renamed
+            frame = frame.rename(columns={column: renamed})
+            if target == column:
+                target = renamed
+    # Parse only columns with a high conversion rate; missing/invalid values
+    # stay missing. Raw CSVs are never rewritten.
+    date_column = _timestamp_column(frame)
+    for column in frame.columns:
+        identifier = (_normalize(column) in ID_TOKENS | ENTITY_TOKENS
+                      or _normalize(column).endswith('_id') or column.startswith('column__'))
+        if column != date_column and not identifier and _is_numeric(frame[column]):
+            frame[column] = numeric_values(frame[column])
 
     current = max(1, min(int(limit), MAX_LIMIT, len(frame)))
     payload: dict[str, Any] | None = None
-    for _ in range(8):
-        payload = _build(dataset_id, frame, len(frame), current, target)
-        if len(AnalysisRequest.model_validate(payload).model_dump_json(by_alias=True)) <= MAX_ENVELOPE_BYTES:
+    body_limit = min(MAX_ENVELOPE_BYTES, max_body_bytes or get_settings().max_body_bytes)
+    while True:
+        payload = _build(dataset_id, frame, len(frame), current, target, requested_kind)
+        if incident_id:
+            payload['data']['incidentId'] = incident_id
+        normalized = AnalysisRequest.model_validate(payload).model_dump(mode='json', by_alias=True, exclude_none=True)
+        byte_count = len(json.dumps(normalized, ensure_ascii=False, allow_nan=False).encode('utf-8'))
+        if byte_count <= body_limit:
             break
-        if current <= 50:
+        if current <= 1:
             raise DatasetError("The sampled dataset is too large for the request body limit")
-        current = max(50, int(current * 0.7))
-    assert payload is not None
-    if incident_id:
-        payload["data"]["incidentId"] = incident_id
-    return AnalysisRequest.model_validate(payload).model_dump(mode="json", by_alias=True, exclude_none=True)
+        current = max(1, int(current * 0.7))
+    return normalized

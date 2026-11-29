@@ -79,13 +79,21 @@ async function verifyMichaelaUi(fs, vm, root) {
   vm.runInContext(source, context);
   await context.startup;
   const ui = context.ui;
+  ui.renderDiagnosis({ ...diagnosis, status: 'completed', rootCause: 'mileage is associated with price',
+    explanation: 'Provider wording can differ.', uncertainty: ['Tabular association profiling only: no predictor fitted.'],
+    hypotheses: [{ id: 'H1', title: 'mileage is associated with price', score: .65 }] });
+  assert('Dataset profiles keep association wording even with provider explanations', element('diagnosis').children.some(item => item.textContent.includes('Strongest measured association')));
+  assert('Dataset profiles disclose that predictive accuracy was not measured', element('diagnosis').children.some(item => item.textContent.includes('Predictive accuracy has not been measured')));
+  ui.clearResults();
   assert('Readiness reports the live mode', element('service-state').textContent.includes('live computed analysis'));
   assert('Unavailable browser storage does not interrupt server-backed workflow', ui.storage.get() === null && ui.storage.set('INC-1') === undefined);
   assert('Dataset catalog is offered with supported files', element('dataset').children.some(item => item.value === 'claims'));
   element('dataset').value = 'claims';
   element('dataset').handlers.change();
   assert('Outcome columns follow the selected dataset', element('dataset-target').children.some(item => item.value === 'is_fraud'));
+  element('dataset-target-kind').value = 'categorical';
   await element('load-dataset').handlers.click();
+  assert('Explicit outcome type is sent to Java', requestLog.some(request => request.path === '/api/datasets/request' && JSON.parse(request.options.body).targetKind === 'categorical'));
   assert('Dataset sample is loaded through Java and fills the editor', requestLog.some(request => request.path === '/api/datasets/request') && element('title').value === 'Dataset review: claims');
   assert('Startup loads incident list from Java', requestLog.some(request => request.path === '/api/incidents'));
   assert('More incidents control is visible when the API offers another page', !element('more-incidents').hidden);

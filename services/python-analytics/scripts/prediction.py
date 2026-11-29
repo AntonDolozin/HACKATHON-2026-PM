@@ -1157,7 +1157,7 @@ def run(data: AnalysisData, observations: Sequence[Observation] | None = None,
     """Compare candidate hypotheses for the supplied incident data."""
     if use_llm is None:
         use_llm = use_ml
-    if is_finance_input(data):
+    if is_finance_input(data) and not _dataset_sources(data):
         from .finance import run as diagnose_finance
         result = diagnose_finance(data)
         if use_ml:
@@ -1174,8 +1174,8 @@ def run(data: AnalysisData, observations: Sequence[Observation] | None = None,
         result = validate_result(result, data)
         return (_llm_conclusion(
             result, data, observations, llm_client,
-            confidence_basis="absolute effect size of the strongest measured association; "
-                              "not a calibrated probability")
+            confidence_basis="no calibrated confidence available; hypothesis scores are absolute effect sizes; "
+                              "permutation p values are randomization checks, not prediction accuracy")
             if use_llm else result)
     structured_generic = bool(data.sources)
     data = generic_input(data)

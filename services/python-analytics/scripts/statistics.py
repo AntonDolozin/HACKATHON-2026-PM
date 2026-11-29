@@ -32,6 +32,7 @@ from analytics_service.models.results import (
 )
 from .finance import facts
 from .quality import duplicate_ids as content_duplicate_ids
+from analytics_service.tabular import has_real_time, normalize
 
 logger = logging.getLogger(__name__)
 
@@ -666,6 +667,11 @@ def _metric_frame(data: AnalysisData) -> tuple[pd.DataFrame, dict[str, _MetricPo
         records = source.records
         by_id = {record.id: record for record in records}
         for record_id, values in _record_metrics(records).items():
+            if (source.description or '').startswith('dataset:'):
+                values = {key: value for key, value in values.items()
+                          if normalize(key) not in {'id', 'company', 'index', 'client', 'customer'}
+                          and not normalize(key).startswith(('column_id', 'column_entity', 'column_timestamp', 'unnamed'))
+                          and not normalize(key).endswith('_id')}
             rows[record_id] = values
             component = by_id[record_id].model_extra.get("component")
             points[record_id] = _MetricPoint(
@@ -832,11 +838,14 @@ def calculate_anomalies(data: AnalysisData) -> list[Observation]:
 def calculate_temporal_changes(data: AnalysisData) -> list[Observation]:
     """Compare each metric's earliest and latest readings within a source/entity."""
     frame, points = _metric_frame(data)
+    non_temporal = {source.id for source in data.sources if not has_real_time(source)}
     observations: list[Observation] = []
     for label in sorted(frame.columns):
         groups: dict[tuple[str, str | None], list[tuple[datetime, str, float]]] = {}
         for evidence_id, value in frame[label].dropna().items():
             point = points[evidence_id]
+            if point.source in non_temporal:
+                continue
             key = (point.source, point.entity_id)
             groups.setdefault(key, []).append((point.timestamp, evidence_id, float(value)))
 
@@ -1000,6 +1009,10 @@ def run(data: AnalysisData) -> StatisticsResult:
 
     for source in data.sources:
         source_report, source_missing, missing_rate = _source_quality_report(source)
+        real_time = has_real_time(source)
+        if not real_time:
+            issues.append(QualityIssue(source_id=source.id, severity='medium',
+                description='Synthetic or invalid timestamps are contract placeholders. Timeline and temporal changes are suppressed for this source.'))
         missing_fields.extend(f"{source.id}.{field}" for field in source_missing)
         report["imputed"].update(
             {
@@ -1056,7 +1069,7 @@ def run(data: AnalysisData) -> StatisticsResult:
                 description="Repeated content under distinct IDs: " + ", ".join(source_duplicates)
                 + ". Records are retained; they are not independent corroboration.",
             ))
-        timestamps = [record.timestamp for record in source.records]
+        timestamps = [record.timestamp for record in source.records] if real_time else []
         source_summaries.append(
             SourceSummary(
                 id=source.id,
@@ -1070,6 +1083,8 @@ def run(data: AnalysisData) -> StatisticsResult:
             )
         )
         for record in source.records:
+            if not real_time:
+                continue
             observation = (record.model_extra or {}).get("observation")
             timeline.append(
                 TimelineEntry(

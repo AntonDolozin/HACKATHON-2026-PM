@@ -89,8 +89,9 @@ class DatasetTestCase(unittest.TestCase):
         self.assertIn("timestamp=submitted", source.description)
         self.assertEqual(25, len(source.records))
         record = source.records[0]
-        self.assertEqual("2026-01-01T00:00:00Z", record.timestamp.isoformat().replace("+00:00", "Z"))
-        self.assertEqual("C-000", record.model_extra["claim_id"])
+        original_index = int(record.model_extra['claim_id'].split('-')[1])
+        self.assertEqual(f"2026-01-{(original_index % 28) + 1:02d}T00:00:00Z",
+                         record.timestamp.isoformat().replace("+00:00", "Z"))
         self.assertNotIn("submitted", record.model_extra)
 
     def test_explicit_target_and_bad_inputs_are_rejected(self):
@@ -134,8 +135,9 @@ class DatasetTestCase(unittest.TestCase):
         diagnosis = service.run(Operation.PREDICTION, data)
         self.assertEqual("completed", diagnosis.status)
         self.assertIn("amount", diagnosis.root_cause.lower())
-        self.assertIsNotNone(diagnosis.confidence)
-        self.assertLessEqual(diagnosis.confidence, 0.85)
+        self.assertIsNone(diagnosis.confidence)
+        self.assertIn('permutation p=', diagnosis.hypotheses[0].rationale)
+        self.assertGreater(diagnosis.hypotheses[0].score, .3)
         self.assertIn("not proof of causation", diagnosis.explanation)
         self.assertTrue(diagnosis.evidence_chain)
         known = {record.id for source in data.sources for record in source.records}
@@ -153,7 +155,7 @@ class DatasetTestCase(unittest.TestCase):
         self.assertIsNone(diagnosis.root_cause)
         self.assertTrue(any("Unusual readings" in hypothesis.title
                             for hypothesis in diagnosis.hypotheses))
-        self.assertIn("No outcome column", diagnosis.explanation)
+        self.assertIn("Outcome value is present", diagnosis.explanation)
 
     def test_empty_catalog_directory_is_not_an_error(self):
         with tempfile.TemporaryDirectory() as empty:

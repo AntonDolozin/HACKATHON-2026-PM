@@ -1,0 +1,75 @@
+"""Shared, conservative typing for tabular profiling (no imputation)."""
+from __future__ import annotations
+
+import re
+import numpy as np
+import pandas as pd
+
+
+def normalize(name: str) -> str:
+    name = re.sub(r'(?<=[a-z0-9])(?=[A-Z])', '_', str(name).strip())
+    return re.sub(r'[^a-z0-9]+', '_', name.lower()).strip('_')
+
+
+def numeric_values(series: pd.Series) -> pd.Series:
+    """Accept ordinary numbers, currency and explicit mi/km suffixes.
+
+    Commas must be thousands separators; ambiguous decimal-comma strings are
+    left missing. Do not extract arbitrary digits from IDs or free text.
+    Values remain in the column's original units (percent stays percent).
+    """
+    if pd.api.types.is_bool_dtype(series):
+        return pd.Series(np.nan, index=series.index, dtype=float)
+    if pd.api.types.is_numeric_dtype(series):
+        return pd.to_numeric(series, errors='coerce').astype(float).replace([np.inf, -np.inf], np.nan)
+    text = series.astype('string').str.strip()
+    text = text.str.replace(r'^\((.*)\)$', r'-\1', regex=True)
+    text = text.str.replace(r'^([+-]?)\s*[$€£¥]\s*', r'\1', regex=True)
+    text = text.str.replace(r'\s*(?:USD|EUR|GBP|mi\.?|miles?|km|%)$', '', regex=True, flags=re.I)
+    valid = text.str.fullmatch(r'[+-]?(?:\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?', na=False)
+    return pd.to_numeric(text.where(valid).str.replace(',', '', regex=False), errors='coerce').astype(float).replace([np.inf, -np.inf], np.nan)
+
+
+def is_numeric(series: pd.Series) -> bool:
+    if pd.api.types.is_bool_dtype(series):
+        return False
+    present = series.notna() & series.astype('string').str.strip().ne('')
+    return bool(present.any() and numeric_values(series)[present].notna().mean() >= .9)
+
+
+CLASSIFICATION_NAMES = {
+    'target', 'label', 'class', 'outcome', 'is_fraud', 'is_fraudulent', 'fraud',
+    'deposit', 'loan_status', 'loan_approved', 'default', 'is_default', 'churn',
+    'attrition', 'converted', 'purchased', 'survived', 'is_fatal', 'severity',
+    'sentiment', 'exited', 'travel_insurance',
+}
+REGRESSION_NAMES = {'price', 'salary', 'cost', 'charges', 'sales', 'revenue', 'close', 'value', 'financial_distress'}
+
+
+def target_kind(series: pd.Series, name: str) -> str:
+    """Numeric measures stay numeric even on samples with 30/50 values."""
+    if pd.api.types.is_bool_dtype(series):
+        return 'categorical'
+    if not is_numeric(series):
+        return 'categorical'
+    values = numeric_values(series).dropna()
+    key = normalize(name)
+    if key in REGRESSION_NAMES:
+        return 'numeric'
+    if values.nunique() <= 2:
+        return 'categorical'
+    # Recognized class labels can use integer codes. Arbitrary continuous
+    # targets are never converted to categories just because n <= 50.
+    if key in CLASSIFICATION_NAMES and values.nunique() <= 50 and (values % 1 == 0).all():
+        return 'categorical'
+    return 'numeric'
+
+
+def dataset_metadata(source) -> dict[str, str]:
+    return dict(part.split('=', 1) for part in (source.description or '').split(';')[1:] if '=' in part)
+
+
+def has_real_time(source) -> bool:
+    meta = dataset_metadata(source)
+    return not (source.description or '').startswith('dataset:') or (
+        meta.get('timestamp', 'synthetic') != 'synthetic' and meta.get('invalid_timestamps', '0') == '0')

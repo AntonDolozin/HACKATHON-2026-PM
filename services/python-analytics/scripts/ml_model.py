@@ -478,7 +478,7 @@ def _generate_case(rng: random.Random) -> SimulatedCase:
 
 
 def build_dataset(samples: int = DEFAULT_SAMPLES,
-                  seed: int = DEFAULT_SEED) -> tuple[list[list[float]], list[int]]:
+                  seed: int = DEFAULT_SEED, *, with_groups: bool = False):
     """Simulated data labelled by the latent cause, not by the rule engine.
 
     A hypothesis is positive when its failure mode is the cause drawn for the
@@ -490,7 +490,8 @@ def build_dataset(samples: int = DEFAULT_SAMPLES,
     rng = random.Random(seed)
     rows: list[list[float]] = []
     labels: list[int] = []
-    for _ in range(samples):
+    groups: list[int] = []
+    for case_id in range(samples):
         case = _generate_case(rng)
         try:
             result = prediction.run(case.data, case.observations, use_ml=False)
@@ -500,21 +501,26 @@ def build_dataset(samples: int = DEFAULT_SAMPLES,
                                    case_rows(result, case.data, case.observations)):
             rows.append(row)
             labels.append(1 if family_of(hypothesis.title) == case.cause else 0)
-    return rows, labels
+            groups.append(case_id)
+    return (rows, labels, groups) if with_groups else (rows, labels)
 
 
 def train(samples: int = DEFAULT_SAMPLES, seed: int = DEFAULT_SEED):
     """Fit the classifier on synthetic data and return ``(model, metrics)``."""
     _require_sklearn()
     from sklearn.metrics import brier_score_loss, roc_auc_score
-    from sklearn.model_selection import cross_val_predict
+    from sklearn.model_selection import cross_val_predict, GroupKFold
 
-    rows, labels = build_dataset(samples, seed)
+    rows, labels, groups = build_dataset(samples, seed, with_groups=True)
     if len(set(labels)) < 2:
         raise RuntimeError("Training data contains a single class; increase --samples")
 
     model = build_model(seed)
-    probabilities = cross_val_predict(model, rows, labels, cv=5, method="predict_proba")[:, 1]
+    folds = min(5, len(set(groups)))
+    if folds < 2:
+        raise RuntimeError('At least two independent cases are required for grouped validation')
+    probabilities = cross_val_predict(model, rows, labels, groups=groups,
+                                     cv=GroupKFold(n_splits=folds), method="predict_proba")[:, 1]
     predicted = [1 if value >= 0.5 else 0 for value in probabilities]
     accuracy = sum(int(p == y) for p, y in zip(predicted, labels)) / len(labels)
     metrics = {
@@ -527,6 +533,9 @@ def train(samples: int = DEFAULT_SAMPLES, seed: int = DEFAULT_SEED):
         "cv_brier": round(float(brier_score_loss(labels, probabilities)), 3),
         "features": len(feature_names()),
         "seed": seed,
+        "cv_split": "GroupKFold by generated case",
+        "cases": len(set(groups)),
+        "training_data": "synthetic incidents; not real-dataset prediction accuracy",
     }
     model.fit(rows, labels)
     return model, metrics

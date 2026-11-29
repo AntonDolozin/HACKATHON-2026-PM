@@ -14,4 +14,5 @@ class DatasetSelection(ContractModel):
     dataset: NonBlank
     limit: int = Field(default=300, ge=1, le=1000)
     target: NonBlank | None = None
+    target_kind: Literal['numeric', 'categorical'] | None = None
     incident_id: NonBlank | None = None
