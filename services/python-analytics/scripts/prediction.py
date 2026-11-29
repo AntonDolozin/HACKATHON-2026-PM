@@ -81,6 +81,21 @@ CONTESTED_PENALTY = 0.05
 MAX_CHAIN_STEPS = 8
 SNIPPET_CHARS = 200
 
+# The explanation is rendered as plain text, so light markdown emphasis that an
+# LLM may still emit is flattened instead of being shown as literal asterisks.
+_EMPHASIS = re.compile(r"(\*{1,3}|_{2,3})(?=\S)(.+?)(?<=\S)\1")
+_HEADING = re.compile(r"^\s{0,3}#{1,6}\s+", re.MULTILINE)
+_BULLET = re.compile(r"^\s*[-*+]\s+", re.MULTILINE)
+
+
+def plain_text(value: str) -> str:
+    """Strip markdown emphasis, headings and bullet markers from free text."""
+    text = _EMPHASIS.sub(r"\2", value)
+    text = _HEADING.sub("", text)
+    text = _BULLET.sub("", text)
+    text = text.replace("`", "")
+    return re.sub(r"[ \t]{2,}", " ", text).strip()
+
 
 def _terms(*values: str) -> re.Pattern[str]:
     """Compile a whole-term regex; longer terms win over their prefixes."""
@@ -941,7 +956,7 @@ def _llm_conclusion(result: DiagnosisResult, data: AnalysisData,
         return result
     if not conclusion:
         return result
-    return result.model_copy(update={"explanation": conclusion[:2000],
+    return result.model_copy(update={"explanation": plain_text(conclusion)[:2000],
         "meta": ResultMeta(mode="live", llm=client.name, generated_at=datetime.now(timezone.utc))})
 
 
