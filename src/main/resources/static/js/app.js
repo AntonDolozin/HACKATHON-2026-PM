@@ -95,7 +95,6 @@
     const loaded=list(), sources=sourceGroups();
     $('metric-cases').textContent=listReady?String(loaded.length):'—';$('metric-records').textContent=listReady?String(loaded.reduce((sum,c)=>sum+records(c),0)):'—';$('metric-sources').textContent=listReady?String(sources.length):'—';
     $('metric-page-note').textContent=!listReady?'Waiting for the saved-case list':nextCursor?'Loaded cases only · more pages available':'All listed cases loaded';
-    $('metric-selected').textContent=selected?.title||'No case selected';$('metric-revision').textContent=selected?'Revision '+selected.revision+' · '+selected.id:'Load a saved case to inspect its revision';
     $('loaded-case-count').textContent=loaded.length;
     const matching=loaded.filter(c=>(c.title+' '+c.id+' '+(c.symptoms||[]).join(' ')).toLowerCase().includes(query)&&(kind==='all'||kind==='sources'&&(c.sources||[]).length||kind==='evidence'&&!(c.sources||[]).length));
     $('case-count').textContent=matching.length;
@@ -158,7 +157,7 @@
   $('search').addEventListener('input',e=>{query=e.target.value.toLowerCase();render();});$('case-kind').addEventListener('change',e=>{kind=e.target.value;render();});
   $('dataset-search').addEventListener('input',e=>{datasetSearch=e.target.value.toLowerCase();renderDatasets();});
   $('dataset-sort').addEventListener('change',e=>{datasetSort=e.target.value;renderDatasets();});
-  $('help').addEventListener('click',method);$('sidebar-method').addEventListener('click',method);document.querySelector('.close-dialog').addEventListener('click',()=>$('dialog').close());
+  $('help').addEventListener('click',method);document.querySelector('.close-dialog').addEventListener('click',()=>$('dialog').close());
   document.addEventListener('signal:incident',event=>{selected=event.detail.incident||null;if(selected)cases.set(selected.id,selected);render();});
   document.addEventListener('signal:service',event=>{const target=$('connection-status');target.querySelector('span').textContent=event.detail.label;target.classList.toggle('unavailable',!event.detail.ready);});
   window.addEventListener('popstate',()=>navigate(route(),false));window.addEventListener('hashchange',()=>navigate(route(),false));

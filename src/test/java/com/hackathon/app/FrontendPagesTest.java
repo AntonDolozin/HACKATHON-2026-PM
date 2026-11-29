@@ -85,4 +85,16 @@ class FrontendPagesTest {
         mvc.perform(get("/samples/finance-scenarios.json")).andExpect(status().isOk())
                 .andExpect(content().string(containsString("premium-churn")))
                 .andExpect(content().string(containsString("missing-evidence")));
+    }    @Test
+    void requestedLayoutCleanupKeepsAccessibleIconNavigation() throws Exception {
+        String html = mvc.perform(get("/")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        org.junit.jupiter.api.Assertions.assertFalse(html.contains("Current case"));
+        org.junit.jupiter.api.Assertions.assertFalse(html.contains("id=\"metric-selected\""));
+        org.junit.jupiter.api.Assertions.assertFalse(html.contains("Our methodology"));
+        org.junit.jupiter.api.Assertions.assertTrue(html.contains("class=\"nav-icon\""));
+        org.junit.jupiter.api.Assertions.assertTrue(html.contains("title=\"Analyze incident\""));
+        java.util.regex.Matcher header = java.util.regex.Pattern.compile("<header\\b.*?</header>", java.util.regex.Pattern.DOTALL).matcher(html);
+        org.junit.jupiter.api.Assertions.assertTrue(header.find());
+        org.junit.jupiter.api.Assertions.assertFalse(header.group().contains("data-refresh-cases"));
+        org.junit.jupiter.api.Assertions.assertFalse(html.contains("<h2 id=\"incident-analysis-title\">From an incident to an explanation.</h2>"));
     }}

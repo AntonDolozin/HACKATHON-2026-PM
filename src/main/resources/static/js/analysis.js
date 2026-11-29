@@ -223,7 +223,7 @@
     const groups = new Map();
     for (const item of result.observations || []) {
       const group = /^E\d+$/.test(item.id || '') ? 'Preliminary relationships · small sample'
-        : /^P\d+$/.test(item.id || '') ? 'Relationships between columns'
+        : /^[PC]\d+$/.test(item.id || '') ? 'Relationships between columns'
         : item.kind === 'anomaly' ? 'Unusual readings'
         : /^S\d+$/.test(item.id || '') ? 'Numeric summaries'
         : item.kind === 'data_quality' ? 'Data quality details' : 'Other measured observations';
@@ -235,6 +235,7 @@
       const count = current.sources.reduce((total, source) => total + source.records.length, 0);
       groups.set(count < 60 ? 'Preliminary relationships · small sample' : 'Relationships between columns', []);
     }
+    const relationships = [];
     for (const [title, items] of groups) {
       const details = disclosure(`${title} · ${items.length}`);
       if (title === 'Preliminary relationships · small sample') {
@@ -255,8 +256,12 @@
         references(row, item.evidenceIds);
         content.append(row);
       }
-      details.append(content); box.append(details);
+      details.append(content);
+      if (title === 'Relationships between columns' || title === 'Preliminary relationships · small sample') relationships.push(details);
+      else box.append(details);
     }
+    // Put measured relationships first, including their explicit empty state.
+    box.prepend(...relationships);
     list(box, 'Data limitations', [...(result.dataQuality?.missingFields || []), ...(result.dataQuality?.issues || []).map(issue => `${issue.sourceId}: ${issue.description}`)]);
     $('timeline').replaceChildren();
     for (const item of result.timeline || []) {

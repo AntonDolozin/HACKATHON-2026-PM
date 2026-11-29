@@ -9,6 +9,7 @@ async function runChecks(fs, vm, projectRoot) {
     get firstChild(){return this.children[0];}
     set className(v){this.classes=new Set(v.split(' '));}get className(){return [...this.classes].join(' ');}
     append(...values){for(const value of values){this.children.push(value);if(value instanceof Element)value.parent=this;}}
+    prepend(...values){this.children.unshift(...values);for(const value of values)if(value instanceof Element)value.parent=this;}
     replaceChildren(...values){this.children=[];this._text='';this.append(...values);}
     setAttribute(k,v){this.attributes[k]=String(v);}getAttribute(k){return this.attributes[k];}removeAttribute(k){delete this.attributes[k];}
     hasAttribute(k){return Object.hasOwn(this.attributes,k);}
@@ -86,7 +87,7 @@ async function runChecks(fs, vm, projectRoot) {
   await context.window.dashboard.loadCases(true);
   check('Next cursor loads the next API page',requests.some(r=>r.path==='/api/incidents?after=page-2')&&ids.get('metric-cases').textContent==='2');
   await context.window.SignalSenseAnalysis.load('INC-1');
-  check('A selected case loads stored revision and informs the overview',ids.get('metric-selected').textContent==='Stored finance case'&&ids.get('revision').textContent.includes('revision 1'));
+  check('A selected case loads its stored revision',ids.get('revision').textContent.includes('revision 1'));
   await ids.get('analyze').fire('click');
   check('Both calculations use stored IDs rather than a demo payload',requests.filter(r=>['/api/statistics','/api/predictions'].includes(r.path)).every(r=>r.payload.data.incidentId==='INC-1'&&!r.payload.data.sources));
   check('Current-revision results are rendered with explicit live mode',ids.get('mode').textContent.includes('Computed')&&ids.get('diagnosis').textContent.includes('More evidence'));
@@ -97,7 +98,7 @@ async function runChecks(fs, vm, projectRoot) {
   ids.get('source-id').value='structured';ids.get('source-records').value='[{"id":"R1","timestamp":"2026-11-29T13:00:00Z","amount":10}]';
   await ids.get('append-source-form').fire('submit');
   check('Structured sources use their own backend endpoint',requests.some(r=>r.path==='/api/incidents/INC-1/sources'&&r.payload.records[0].id==='R1')&&ids.get('revision').textContent.includes('revision 3'));
-  check('Server revisions update the connected overview immediately',ids.get('metric-revision').textContent.includes('Revision 3'));
+  check('Server revisions update the active case immediately',ids.get('revision').textContent.includes('revision 3'));
   failStats=true;await ids.get('analyze').fire('click');
   check('Partial failure keeps the real error and request ID visible',ids.get('notice').textContent.includes('Statistics failed')&&ids.get('notice').textContent.includes('REQ-1'));
   failStats=false;changeRevision=true;await ids.get('analyze').fire('click');changeRevision=false;
@@ -122,9 +123,12 @@ async function runChecks(fs, vm, projectRoot) {
   check('Small samples retain their warning',ids.get('diagnosis').textContent.includes('Small sample: preliminary evidence.'));
   check('Provider formatting is rendered as text nodes and preserves the payload',!ids.get('diagnosis').textContent.includes('**measured**')&&JSON.stringify(rich)===original);
   check('Evidence references expose original record IDs as buttons',ids.get('diagnosis').walk().some(el=>el.dataset.evidenceRef==='E1'&&el.tagName==='BUTTON'));
-  ui.clearResults();ui.renderStatistics({...stats(),observations:[{id:'P1',description:'Independent association.',evidenceIds:['E1'],metric:'amount~outcome'}]});
+  ui.clearResults();ui.renderStatistics({...stats(),observations:[{id:'A1',kind:'anomaly',description:'Unusual amount.',evidenceIds:['E1']},{id:'P1',description:'Independent association.',evidenceIds:['E1'],metric:'amount~outcome'}]});
   check('Measured relationships keep their dedicated result section',ids.get('statistics').textContent.includes('Relationships between columns'));
   check('Measured relationships retain their causal limitation',ids.get('statistics').textContent.includes('do not establish a cause'));
+  check('Correlations appear before counts, source tables and anomalies',ids.get('statistics').children[0].textContent.includes('Relationships between columns'));
+  ui.clearResults();ui.renderStatistics({...stats(),observations:[{id:'C1',description:'Legacy correlation.',evidenceIds:['E1'],metric:'amount~outcome'}]});
+  check('Legacy correlation identifiers also appear first',ids.get('statistics').children[0].textContent.includes('Relationships between columns'));
   const originalGet=context.localStorage.getItem;context.localStorage.getItem=()=>{throw Error('denied');};
   check('Unavailable browser storage does not break server-backed input',ui.storage.get()===null);context.localStorage.getItem=originalGet;
   ids.get('title').value='Unsaved changes';await ids.get('title').fire('input');context.window.confirm=()=>false;
