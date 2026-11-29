@@ -272,15 +272,30 @@
     // Put measured relationships first, including their explicit empty state.
     box.prepend(...relationships);
     list(box, 'Data limitations', [...(result.dataQuality?.missingFields || []), ...(result.dataQuality?.issues || []).map(issue => `${issue.sourceId}: ${issue.description}`)]);
+    const timeline = result.timeline || [];
     $('timeline').replaceChildren();
-    for (const item of result.timeline || []) {
+    const timelineEntry = item => {
       const entry = node('div', null, 'timeline-item');
       const date = new Date(item.timestamp);
       entry.append(node('time', Number.isNaN(date.getTime()) ? item.timestamp : date.toLocaleString()),
         node('div', item.label || item.description), node('div', (item.evidenceIds || []).join(' · '), 'refs'));
-      $('timeline').append(entry);
+      return entry;
+    };
+    if (timeline.length >= 6) {
+      // Keep chronological order down each column; an odd count leaves the
+      // extra entry in the left column.
+      const split = Math.ceil(timeline.length / 2);
+      const columns = node('div', null, 'timeline-columns');
+      for (const items of [timeline.slice(0, split), timeline.slice(split)]) {
+        const column = node('div', null, 'timeline-column');
+        for (const item of items) column.append(timelineEntry(item));
+        columns.append(column);
+      }
+      $('timeline').append(columns);
+    } else {
+      for (const item of timeline) $('timeline').append(timelineEntry(item));
     }
-    if (!result.timeline?.length) $('timeline').append(node('p', 'No timestamped evidence.', 'empty'));
+    if (!timeline.length) $('timeline').append(node('p', 'No timestamped evidence.', 'empty'));
   }
   function renderDiagnosis(result) {
     if (!result) return;

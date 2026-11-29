@@ -2354,9 +2354,25 @@ dialog p {
     font-size: 11px
 }
 
+#timeline .timeline-columns {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 28px;
+    align-items: start
+}
+
+#timeline .timeline-column {
+    min-width: 0
+}
+
 @media(max-width:900px) {
     .incident-workspace {
         grid-template-columns: 1fr
+    }
+
+    #timeline .timeline-columns {
+        grid-template-columns: 1fr;
+        gap: 0
     }
 
     .incident-analysis-heading {
