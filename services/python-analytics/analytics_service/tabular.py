@@ -88,3 +88,56 @@ def has_real_time(source) -> bool:
     meta = dataset_metadata(source)
     return not (source.description or '').startswith('dataset:') or (
         meta.get('timestamp', 'synthetic') != 'synthetic' and meta.get('invalid_timestamps', '0') == '0')
+
+
+def is_calendar_context(column: str) -> bool:
+    """Calendar coordinates are context; model_year and experience stay features."""
+    name = normalize(column)
+    units = {'year', 'month', 'day', 'quarter', 'date', 'datetime', 'timestamp', 'period'}
+    if name in units:
+        return True
+    return any(name == f'{prefix}_{unit}' for prefix in
+               ('event', 'incident', 'record', 'report', 'calendar', 'observation', 'fiscal')
+               for unit in units)
+
+
+def binary_values(series: pd.Series) -> pd.Series:
+    if is_numeric(series):
+        values = numeric_values(series)
+        return values.where(values.isin([0, 1]))
+    return series.astype('string').str.strip().str.lower().map({
+        'true': 1., 'yes': 1., '1': 1., 'false': 0., 'no': 0., '0': 0.})
+
+
+def outcome_linked_fields(frame: pd.DataFrame, target: str) -> dict[str, str]:
+    """Recognize definition-equivalent flag/count pairs, not arbitrary correlations."""
+    name = normalize(target)
+    if not name.startswith(('is_', 'has_')):
+        return {}
+    concept = name.split('_', 1)[1]
+    names = {concept, concept + '_count', 'number_of_' + concept, 'num_' + concept}
+    if concept == 'fatal':
+        names.update({'fatalities', 'fatality_count', 'deaths', 'death_count', 'number_of_fatalities'})
+    flag = binary_values(frame[target])
+    linked = {}
+    for column in frame:
+        if column == target:
+            continue
+        if normalize(column) in names and is_numeric(frame[column]):
+            counts = numeric_values(frame[column])
+            mask = flag.notna() & counts.notna()
+            valid_count = int(mask.sum())
+            agrees = (counts[mask] > 0).astype(float) == flag[mask]
+            if valid_count >= 30 and flag[mask].nunique() == 2 and (counts[mask] >= 0).all() and agrees.all():
+                linked[column] = (f'Outcome-linked field: {target} equals ({column} > 0) in every comparable row. '
+                                  'This describes the outcome itself and is excluded from explanatory candidates.')
+            elif concept == 'fatal' and valid_count:
+                mismatches = int((~agrees).sum())
+                linked[column] = (f'Outcome-linked field: {column} counts fatalities in the recorded outcome, '
+                                  'so it is excluded from explanatory candidates. '
+                                  f'The count and flag disagree on {mismatches} comparable rows; verify the input encoding.')
+        if (concept == 'fatal' and normalize(column) in {'severity', 'incident_severity', 'accident_severity'}
+                and frame[column].astype('string').str.lower().str.contains('fatal', na=False).any()):
+            linked[column] = (f'Outcome-linked field: {column} contains fatal-outcome labels. '
+                              'It describes recorded severity and is excluded from explanatory candidates.')
+    return linked

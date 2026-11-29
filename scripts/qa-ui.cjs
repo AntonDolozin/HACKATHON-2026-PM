@@ -79,6 +79,10 @@ async function verifyMichaelaUi(fs, vm, root) {
   vm.runInContext(source, context);
   await context.startup;
   const ui = context.ui;
+  ui.renderStatistics({ ...stats, observations: [{ id: 'P1', metric: 'height~weight', description: 'Replicated association: height and weight', evidenceIds: ['ROW-1'] }] });
+  const relationshipGroup = element('statistics').children.find(item => item.tag === 'details');
+  assert('Relationships have a distinct visible section', relationshipGroup && relationshipGroup.open && relationshipGroup.children[0].textContent.includes('Relationships between columns'));
+  assert('Relationships disclose independent checking and avoid causal claims', relationshipGroup.children.some(item => item.className === 'hint' && item.textContent.includes('do not establish a cause')));
   const longRefs = Array.from({ length: 300 }, (_, i) => `ROW-${i + 1}`);
   ui.renderStatistics({ ...stats, observations: [{ id: 'S1', description: 'Age summary', evidenceIds: longRefs }] });
   const summaryGroup = element('statistics').children.find(item => item.tag === 'details');
@@ -90,6 +94,16 @@ async function verifyMichaelaUi(fs, vm, root) {
     hypotheses: [{ id: 'H1', title: 'mileage is associated with price', score: .65 }] });
   assert('Dataset profiles keep association wording even with provider explanations', element('diagnosis').children.some(item => item.textContent.includes('Strongest measured association')));
   assert('Dataset profiles disclose that predictive accuracy was not measured', element('diagnosis').children.some(item => item.textContent.includes('Predictive accuracy has not been measured')));
+  ui.renderDiagnosis({ ...diagnosis, status: 'insufficient_data', rootCause: null, hypotheses: [],
+    explanation: 'No independent explanatory attribute cleared the checks.',
+    uncertainty: ['Tabular association profiling only: no predictor fitted.',
+      'Outcome summary: 29 of 40 recorded incidents were fatal; 11 were non-fatal.',
+      'Calendar context: year is a time coordinate.',
+      'Outcome-linked field: fatalities describes the outcome.'] });
+  assert('Outcome-linked inputs get a concrete conclusion instead of a generic placeholder', element('diagnosis').children[0].textContent.includes('no independent explanatory factor'));
+  assert('Dataset outcome counts are visible without opening technical details', element('diagnosis').children.some(item => item.className === 'result-context' && item.textContent.includes('29 of 40')));
+  const roles = element('diagnosis').children.find(item => item.tag === 'details' && item.children[0].textContent.includes('input fields'));
+  assert('Calendar context and outcome-linked fields have a visible interpretation', roles && roles.open && roles.children.some(item => item.textContent.includes('fatalities')));
   const profile = { ...diagnosis, status: 'completed', rootCause: 'duration is associated with deposit',
     uncertainty: ['Tabular association profiling only: no predictor fitted.', 'Prediction timing: duration is unavailable before a call.'],
     hypotheses: [{ id: 'H1', title: 'duration is associated with deposit', rationale: 'Measured relation.', score: .45, supportingEvidenceIds: ['A'] }],
@@ -128,6 +142,10 @@ async function verifyMichaelaUi(fs, vm, root) {
   await element('load-dataset').handlers.click();
   assert('Explicit outcome type is sent to Java', requestLog.some(request => request.path === '/api/datasets/request' && JSON.parse(request.options.body).targetKind === 'categorical'));
   assert('Dataset sample is loaded through Java and fills the editor', requestLog.some(request => request.path === '/api/datasets/request') && element('title').value === 'Dataset review: claims');
+  ui.renderStatistics({ ...stats, observations: [] });
+  const emptyRelationships = element('statistics').children.find(item => item.tag === 'details' && item.children[0].textContent.includes('Relationships between columns'));
+  assert('Empty relationship results explain the sample requirement and saved-result refresh', emptyRelationships && emptyRelationships.open && emptyRelationships.children.some(item => item.textContent.includes('Re-analyze')));
+
   assert('Startup loads incident list from Java', requestLog.some(request => request.path === '/api/incidents'));
   assert('More incidents control is visible when the API offers another page', !element('more-incidents').hidden);
   await element('more-incidents').handlers.click();

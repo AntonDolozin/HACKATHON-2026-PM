@@ -31,6 +31,7 @@ class LlmClientTest(unittest.TestCase):
         )
         messages = chat.invoke.call_args.args[0]
         self.assertIn("confidence", messages[1][1])
+        self.assertIn("field-role exclusions", messages[0][1])
 
     def test_gpt_oss_reserves_budget_for_the_final_answer(self):
         chat = Mock()
@@ -164,6 +165,25 @@ class PredictionConclusionTest(unittest.TestCase):
         self.assertNotIn("SECRET-SENTINEL-DO-NOT-LOG", " ".join(logs.output))
         self.assertEqual(baseline.explanation, result.explanation)
         self.assertEqual(baseline.root_cause, result.root_cause)
+
+    def test_extra_relationships_reach_explanation_without_changing_the_verdict(self):
+        class Client:
+            name = 'test-llm'
+            def explain(self, context):
+                self.context = context
+                return 'The selected conclusion is unchanged; other measured relationships are context.'
+        client = Client()
+        baseline = prediction.run(self.data, use_ml=False, use_llm=False)
+        anomalies = [Observation(id=f'A{i}',kind='anomaly',statement='Unusual reading',
+                                 evidence_ids=['E1']) for i in range(12)]
+        pair = Observation(id='P1',description='Replicated association: height and weight; not a causal claim.',
+                           metric='height~weight',value=.8,evidence_ids=['E1'])
+        result = prediction._llm_conclusion(baseline,self.data,[*anomalies,pair],client)
+        supplied = client.context['statisticalObservations']
+        self.assertTrue(any(o.get('metric') == 'height~weight' for o in supplied))
+        self.assertLessEqual(len(supplied),10)
+        self.assertEqual(baseline.root_cause,result.root_cause)
+        self.assertEqual(baseline.status,result.status)
 
 
 if __name__ == "__main__":

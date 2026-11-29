@@ -844,6 +844,14 @@ def calculate_correlation(
     """
     if method != "pearson":
         raise ValueError(f"Unsupported correlation method: {method}")
+    datasets = [source for source in data.sources if (source.description or '').startswith('dataset:')]
+    if datasets:
+        from .pairwise import dataset_correlations
+        measured = dataset_correlations(datasets)
+        remaining = [source for source in data.sources if source not in datasets]
+        if remaining or data.evidence:
+            measured.extend(calculate_correlation(data.model_copy(update={'sources': remaining}), method))
+        return measured
     frame, points, textual = _metric_tables(data)
     if textual.empty or textual.shape[1] < 2:
         return []

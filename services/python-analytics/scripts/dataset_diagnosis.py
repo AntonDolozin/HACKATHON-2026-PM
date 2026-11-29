@@ -9,7 +9,7 @@ import math
 import numpy as np
 import pandas as pd
 from analytics_service.dataset_catalog import detect_target, MAX_TARGET_CLASSES
-from analytics_service.tabular import normalize, numeric_values, is_numeric, target_kind, dataset_metadata
+from analytics_service.tabular import normalize, numeric_values, is_numeric, target_kind, dataset_metadata, is_calendar_context, outcome_linked_fields, binary_values
 from analytics_service.models import AnalysisData
 from analytics_service.models.request import Source
 from analytics_service.models.results import DiagnosisResult, EvidenceStep, Hypothesis, ResultMeta
@@ -187,8 +187,9 @@ def _findings(frame, ids, target, kind_hint=None):
     max_null = np.zeros(PERMUTATIONS)
     found = []
     bootstrap_inputs = {}
+    linked_fields = outcome_linked_fields(frame, target)
     for col in frame:
-        if _excluded(col, target):
+        if _excluded(col, target) or is_calendar_context(col) or col in linked_fields:
             continue
         numeric = _numeric(frame[col])
         categorical = None if numeric is not None else _categorical(frame[col])
@@ -270,7 +271,15 @@ def _findings(frame, ids, target, kind_hint=None):
             wins += all(strengths[leader.feature] >= value - 1e-10 for value in rivals)
         found[0] = replace(leader, leader_stability=wins / 100,
                            effect_interval=tuple(float(v) for v in np.quantile(effects, [.025, .975])))
-    return found[:MAX_HYPOTHESES]
+    # Show distinct candidates rather than spending every visible slot on
+    # alternative encodings of the same categorical grouping.
+    distinct, fingerprints = [], set()
+    for item in found:
+        if item.fingerprint in fingerprints:
+            continue
+        fingerprints.add(item.fingerprint)
+        distinct.append(item)
+    return distinct[:MAX_HYPOTHESES]
 
 
 def _title(item):
@@ -342,6 +351,22 @@ def run(data: AnalysisData, sources: list[Source], observations, target_hint=Non
         unit_note = (f'Mixed measurement scales: {_label(target)} is pooled across {unit_columns[0]} ({units}). '
                      'Overall associations can reflect different units or measures. Compare records within the same measurement scale before interpreting a substantive driver.')
         uncertainty.append(unit_note)
+    linked_fields = outcome_linked_fields(frame, target) if target else {}
+    calendar_fields = [col for col in frame if col != target and is_calendar_context(col)]
+    if calendar_fields:
+        uncertainty.append('Calendar context: ' + ', '.join(calendar_fields) +
+                           ' describe recording time and are excluded from explanatory hypotheses. '
+                           'Temporal differences can reflect reporting or sample composition; they are not a causal explanation.')
+    uncertainty.extend(linked_fields.values())
+    outcome_summary = None
+    if target and normalize(target) == 'is_fatal':
+        flags = binary_values(frame[target]).dropna()
+        fatal = int((flags == 1).sum())
+        if len(flags):
+            outcome_summary = (f'Outcome summary: {fatal} of {len(flags)} recorded incidents were fatal '
+                               f'({100 * fatal / len(flags):.1f}% of these incident records); '
+                               f'{len(flags) - fatal} were non-fatal. This is not fatality risk per flight.')
+            uncertainty.append(outcome_summary)
     findings = _findings(frame, ids, target, kind) if target else []
     confirmed = bool(findings and findings[0].strength >= CONFIRM_EFFECT and findings[0].adjusted_p <= ALPHA
                      and findings[0].leader_stability is not None and findings[0].leader_stability >= .6)
@@ -361,7 +386,7 @@ def run(data: AnalysisData, sources: list[Source], observations, target_hint=Non
                            'Conclusion: the measured candidates do not clear the required effect-size or randomization checks. '))
                        + 'This is not proof of causation or a validated prediction for new records. No calibrated confidence is available.')
     else:
-        hypotheses = _profile_hypotheses(observations)
+        hypotheses = [] if linked_fields else _profile_hypotheses(observations)
         if not target:
             reason = 'No outcome column was detected or supplied. Choose the outcome explicitly.'
         else:
@@ -375,6 +400,11 @@ def run(data: AnalysisData, sources: list[Source], observations, target_hint=Non
             else:
                 reason = f'Outcome {_label(target)} is present; no supported candidate reaches the minimum measured effect {MIN_EFFECT:.2f} with enough usable pairs and group coverage.'
         explanation = f'{reason} Read {total} rows ({len(frame)} unique analytic rows). No cause or predictive accuracy is claimed.'
+    if linked_fields and not findings:
+        explanation = ((outcome_summary + ' ') if outcome_summary else '') + (
+            'No independent explanatory attribute cleared the checks. Outcome-linked fields describe the label itself; '
+            'calendar fields supply time context. These fields are not promoted to explanatory hypotheses. '
+            + explanation)
     if unit_note:
         explanation += ' ' + unit_note
     return DiagnosisResult(incident_id=data.incident_id, status='completed' if confirmed else 'insufficient_data',

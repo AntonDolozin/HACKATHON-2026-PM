@@ -192,14 +192,22 @@
     }
     const groups = new Map();
     for (const item of result.observations || []) {
-      const group = item.kind === 'anomaly' ? 'Unusual readings'
+      const group = /^P\d+$/.test(item.id || '') ? 'Relationships between columns'
+        : item.kind === 'anomaly' ? 'Unusual readings'
         : /^S\d+$/.test(item.id || '') ? 'Numeric summaries'
         : item.kind === 'data_quality' ? 'Data quality details' : 'Other measured observations';
       if (!groups.has(group)) groups.set(group, []);
       groups.get(group).push(item);
     }
+    if (current?.sources?.some(source => source.description?.startsWith('dataset:'))
+        && !groups.has('Relationships between columns')) groups.set('Relationships between columns', []);
     for (const [title, items] of groups) {
       const details = disclosure(`${title} · ${items.length}`);
+      if (title === 'Relationships between columns') {
+        details.open = true;
+        if (!items.length) details.append(node('p', 'No independently checked pairs are included in this result. The search needs at least 30 usable rows in each of two separate splits and filters weak or inconsistent relationships. Re-analyze to refresh saved results.', 'hint'));
+        details.append(node('p', 'Pairs across all eligible columns, checked on separate rows with a correction for multiple tests. These relationships do not establish a cause or explain the selected outcome by themselves.', 'hint'));
+      }
       if (title === 'Unusual readings') details.append(node('p', 'Values outside a statistical range are unusual readings, not automatically errors or causes.', 'hint'));
       const content = node('div', null, 'observation-list');
       for (const item of items) {
@@ -230,9 +238,21 @@
       || result.explanation?.startsWith('Tabular association profile');
     box.append(node('div', result.status === 'insufficient_data'
       ? (profile ? (result.hypotheses?.some(h => h.score != null)
-          ? 'Measured associations found; no single stable leader.' : 'Conclusion: more information is needed for the selected outcome.') : 'More evidence is needed.')
+          ? 'Measured associations found; no single stable leader.'
+          : result.uncertainty?.some(item => item.startsWith('Outcome-linked field:'))
+            ? 'Conclusion: no independent explanatory factor passed the checks.'
+            : 'Conclusion: more information is needed for the selected outcome.') : 'More evidence is needed.')
       : `${profile ? 'Strongest measured association' : 'Best-supported explanation'}: ${featureLabel(winner) || 'See hypotheses below.'}`, 'summary'));
     if (profile) box.append(node('p', 'Association profile only. Predictive accuracy has not been measured.', 'result-context'));
+    const outcomeSummary = result.uncertainty?.find(item => item.startsWith('Outcome summary:'));
+    if (outcomeSummary) box.append(node('p', outcomeSummary, 'result-context'));
+    const roles = (result.uncertainty || []).filter(item => item.startsWith('Calendar context:') || item.startsWith('Outcome-linked field:'));
+    if (roles.length) {
+      const interpretation = disclosure('How the input fields were interpreted');
+      interpretation.open = true;
+      for (const role of roles) interpretation.append(node('p', role));
+      box.append(interpretation);
+    }
     const anonymous = profile ? [...new Set((result.hypotheses || []).flatMap(h => h.title?.match(/\bx\d+\b/gi) || []))] : [];
     if (anonymous.length) {
       const key = node('aside', null, 'feature-key');

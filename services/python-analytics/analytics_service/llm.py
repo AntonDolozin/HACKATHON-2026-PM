@@ -74,7 +74,10 @@ class GroqLlmClient:
                     "rule-selected status and root cause unchanged. Describe confidence "
                     "only with the supplied confidenceBasis field; never claim a "
                     "verified real-world probability or invent a different method. Correlation "
-                    "and temporal order alone do not prove causation. Do not invent "
+                    "and temporal order alone do not prove causation. Additional pairwise "
+                    "relationships are context, not causes of the selected outcome. Respect "
+                    "field-role exclusions in uncertainty: calendar coordinates and outcome-linked "
+                    "fields must not be promoted to explanatory causes. Do not invent "
                     "facts, metrics, sources, or evidence IDs. Return plain text only.",
                 ),
                 ("human", json.dumps(context, ensure_ascii=False, default=str)),

@@ -363,3 +363,80 @@ outliers, distinct continuous rivals, independent-noise negative controls and
 the bundled government-debt sample. The browser regression
 `scripts/browser_dataset_conclusions.cjs` checks the real debt conclusion and
 an expanded explanation for independent noise against a dedicated QA stack.
+
+### Additional relationships across dataset columns
+
+For dataset sources, statistics searches every eligible within-source column
+pair, independently of the selected outcome. Exact categorical aliases share a
+single discovery candidate. Numeric pairs use Spearman rho; mixed pairs use
+eta on numeric ranks; categorical pairs use bias-corrected Cramer's V. Missing
+cells are excluded pairwise and never imputed for these tests. Repeated full
+rows cannot create additional sample support.
+
+Each source is split deterministically into disjoint discovery/confirmation
+rows. Discovery needs at least 30 usable pairs, effect size 0.30 and usable
+category counts. The shortlist contains at most 20 pairs: a disjoint-pair pass
+first covers separate features, then a limit of three pairs per column prevents
+one hub from filling the display. Confirmation requires another 30 usable
+pairs, effect size 0.30, the same numeric direction and 499 permutation checks.
+Holm correction covers every shortlisted pair, including failed confirmation
+tests. At least 60 unique rows are consequently needed; small samples can
+still show descriptive statistics and the existing outcome profile.
+
+The new `P` observations cite confirmation rows. The UI opens a separate
+**Relationships between columns** section. A bounded selection also reaches
+the optional LLM explanation, explicitly as contextual relationships. They do
+not change the rule-selected outcome, establish causation, control confounding
+or validate a prediction model. A category such as colour is neither arbitrarily
+banned nor automatically treated as a cause of income. As with the existing
+permutation tests, rows must be exchangeable/independent; repeated entities and
+time-dependent records require task-specific validation. Legacy small incident
+and evidence-only correlations retain their current behaviour.
+
+Reference: [statsmodels multiple-testing methods](https://www.statsmodels.org/stable/generated/statsmodels.stats.multitest.multipletests.html).
+
+Verification on 2026-11-29: 148 Python tests (one optional sklearn test skipped),
+three optional SDK/ML tests, 57 UI checks, 60 end-to-end checks and 24 frozen
+full-input benchmark cases. Browser checks confirm two independent numeric
+pairs, rejection of unrelated random colour, Redis persistence, and no mobile
+horizontal overflow. Full financial statistics (86 columns, 300-row sample)
+completed through Java in about 1.8 seconds on the test machine. One benchmark
+request returned 503 during simultaneous browser/benchmark runs; the separate
+benchmark passed. This is not a concurrency/load certification.
+
+### Explanatory candidates versus calendar and outcome fields
+
+Calendar coordinates (`year`, `month`, incident/event dates and their explicit
+calendar variants) remain in input, descriptive summaries and timelines, but
+are excluded from default explanatory hypotheses and the additional pairwise
+shortlist. This does not exclude semantic measurements such as `model_year`,
+`years_of_experience` or `age`.
+
+For a named binary flag, a same-concept count that exactly reproduces that flag
+as `count > 0` across at least 30 comparable rows is labelled outcome-linked,
+not explanatory. For example, the bundled aviation incidents have
+`is_fatal == (fatalities > 0)`. Recorded severity labels containing fatal
+outcomes are also explicitly labelled as outcome-linked for this target.
+Arbitrary correlated or perfect proxy columns are not silently blacklisted;
+this rule uses the field's meaning plus the observed definition consistency.
+Known current fatality counts remain outcome-linked even when noisy labels
+disagree; those disagreements are reported instead of promoting the count to
+a driver.
+It is not a universal detector of target leakage or causal relevance.
+
+The aviation example contains 40 incident records: 29 fatal and 11 non-fatal.
+The UI shows that factual sample summary and the field-role interpretation.
+Those counts are not a fatality probability per flight. If no independent
+attribute clears the existing checks, the analyzer states that directly rather
+than promoting calendar time, outcome definitions or anomaly placeholders.
+Selected outcome metadata may exclude its definition-linked columns from the
+additional pair search, but does not otherwise anchor that search to one
+selected feature. Saved snapshots retain their old results until re-analysis.
+
+The optional wording provider is instructed to respect the same field-role
+exclusions. Verification: 155 Python tests (one optional sklearn test skipped),
+three SDK/ML tests, 60 UI checks, 60 end-to-end checks and 24 frozen benchmark
+cases. The browser regression `scripts/browser_feature_roles.cjs` reproduces
+the exact aviation table and checks its counts, absent circular hypotheses,
+visible field interpretation, original columns and mobile layout. The earlier
+independent-pair browser test still passes.
