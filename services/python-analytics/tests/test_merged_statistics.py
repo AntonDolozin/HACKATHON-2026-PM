@@ -44,3 +44,38 @@ class MergedStatisticsTest(unittest.TestCase):
         self.assertEqual(1, result.data_quality.input_count)
         self.assertFalse(any(item.description and "population standard deviation=" in item.description
                              for item in result.observations))
+
+
+def labelled_data():
+    """Thirty records whose only signal lives in text columns, not numbers."""
+    categories = ["groceries", "travel", "utilities"]
+    return AnalysisData.model_validate({"incidentId": "LABELS", "sources": [{
+        "id": "ledger", "records": [
+            {"id": f"L{index}", "timestamp": f"2026-11-28T12:{index:02d}:00Z",
+             "category": categories[index % 3],
+             "channel": "card" if index % 3 else "cash",
+             "amount": float(index + 1) * (10 if index % 3 == 0 else 1)}
+            for index in range(30)]}]})
+
+
+class CategoricalCorrelationTest(unittest.TestCase):
+    def test_text_columns_are_measured_instead_of_dropped(self):
+        observations = calculate_correlation(labelled_data())
+        metrics = {item.metric for item in observations}
+        self.assertIn("category~channel", metrics)
+        self.assertIn("category~amount", metrics)
+
+    def test_category_pair_uses_cramers_v_and_category_number_uses_eta(self):
+        observations = {item.metric: item for item in calculate_correlation(labelled_data())}
+        pair = observations["category~channel"]
+        self.assertIn("(V=", pair.description)
+        # This synthetic table encodes the category in the amount, so the
+        # correlation ratio must see it while a linear coefficient would not.
+        spread = observations["category~amount"]
+        self.assertIn("(eta=", spread.description)
+        self.assertGreater(spread.strength, 0.3)
+
+    def test_identifier_and_free_text_columns_are_not_profiled(self):
+        data = labelled_data()
+        metrics = {item.metric for item in calculate_correlation(data)}
+        self.assertFalse(any("timestamp" in metric for metric in metrics))

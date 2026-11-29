@@ -65,6 +65,11 @@ WINSOR_LIMITS: tuple[float, float] = (0.005, 0.995)
 MIN_PAIRS = 5
 MIN_STRENGTH = 0.3
 MAX_CORRELATIONS = 20
+# Categorical columns carry signal that Pearson's r cannot express, so they are
+# measured with Cramer's V. A level seen fewer than this often is merged into
+# "_other"; below it a level's mean is noise and V would reward the noise.
+MIN_V_LEVEL = 5
+MAX_V_LEVELS = 50
 MIN_ANOMALY_POINTS = 5
 IQR_OUTLIER_MULTIPLIER = 1.5
 MAX_ANOMALIES = 20
@@ -656,24 +661,46 @@ def _observation_metrics(observations: Sequence[Any]) -> dict[str, dict[str, flo
 
 def _metric_frame(data: AnalysisData) -> tuple[pd.DataFrame, dict[str, _MetricPoint]]:
     """Build a metric-per-column frame plus a citation map for every record."""
+    frame, points, _ = _metric_tables(data)
+    return frame, points
+
+
+def _metric_tables(
+    data: AnalysisData,
+) -> tuple[pd.DataFrame, dict[str, _MetricPoint], pd.DataFrame]:
+    """Numeric and text views of the same records, sharing rows and columns.
+
+    ``tabular`` holds only the parsed numbers, which is what descriptive
+    summaries, anomalies and temporal changes need. ``textual`` repeats those
+    numeric cells and adds every non-numeric column, so a category such as
+    ``Category`` is measured instead of silently dropped: row order is
+    identical in both frames, so column labels can be compared across them.
+    """
     rows: dict[str, dict[str, float]] = {}
+    text: dict[str, dict[str, Any]] = {}
     points: dict[str, _MetricPoint] = {}
     for item in data.evidence:
-        rows[item.id] = _observation_metrics([item]).get(item.id, {})
+        numbers = _observation_metrics([item]).get(item.id, {})
+        rows[item.id] = numbers
+        text[item.id] = dict(numbers)
         points[item.id] = _MetricPoint(
             item.id, item.source, item.component, item.timestamp
         )
     for source in data.sources:
         records = source.records
         by_id = {record.id: record for record in records}
+        dataset = (source.description or "").startswith("dataset:")
         for record_id, values in _record_metrics(records).items():
-            if (source.description or '').startswith('dataset:'):
-                values = {key: value for key, value in values.items()
-                          if normalize(key) not in {'id', 'company', 'index', 'client', 'customer'}
-                          and not normalize(key).startswith(('column_id', 'column_entity', 'column_timestamp', 'unnamed'))
-                          and not normalize(key).endswith('_id')}
+            if dataset:
+                values = _without_identifiers(values)
             rows[record_id] = values
-            component = by_id[record_id].model_extra.get("component")
+            extra = by_id[record_id].model_extra or {}
+            text[record_id] = {
+                **values,
+                **{key: value for key, value in extra.items()
+                   if _column_label(key) not in values and _is_label_value(value)},
+            }
+            component = extra.get("component")
             points[record_id] = _MetricPoint(
                 record_id,
                 source.id,
@@ -681,37 +708,131 @@ def _metric_frame(data: AnalysisData) -> tuple[pd.DataFrame, dict[str, _MetricPo
                 by_id[record_id].timestamp,
                 by_id[record_id].entity_id,
             )
-    keep = [key for key, values in rows.items() if values]
-    return pd.DataFrame([rows[key] for key in keep], index=keep), {
-        key: points[key] for key in keep
-    }
+    keys = [key for key, values in text.items() if values]
+    tabular = pd.DataFrame([rows.get(key, {}) for key in keys], index=keys)
+    return tabular, {key: points[key] for key in keys}, pd.DataFrame(
+        [text[key] for key in keys], index=keys
+    )
 
 
-def _describe(label_x: str, label_y: str, coefficient: float, pairs: int) -> str:
+def _is_identifier(name: str) -> bool:
+    """True for a column that names a row instead of measuring it."""
+    key = normalize(name)
+    return (key in {"id", "company", "index", "client", "customer"}
+            or key.startswith(("column_id", "column_entity", "column_timestamp", "unnamed"))
+            or key.endswith("_id"))
+
+
+def _without_identifiers(values: Mapping[str, float]) -> dict[str, float]:
+    """Drop columns that name a row instead of measuring it."""
+    return {key: value for key, value in values.items() if not _is_identifier(key)}
+
+
+def _is_label_value(value: Any) -> bool:
+    """True for a value that can be read as a category label."""
+    if isinstance(value, bool) or value is None:
+        return False
+    if isinstance(value, (list, dict, tuple, set)):
+        return False
+    if isinstance(value, float) and not math.isfinite(value):
+        return False
+    return str(value).strip() != ""
+
+
+def _labels(series: pd.Series) -> pd.Series | None:
+    """Category labels, or ``None`` when the column is not a usable grouping.
+
+    Numeric columns reaching this point are class codes, counts or measurements
+    already handled by the numeric pass, so only genuine text is grouped.
+    """
+    text = series.astype("string").str.strip().replace("", pd.NA).dropna()
+    if len(text) < MIN_PAIRS:
+        return None
+    counts = text.value_counts()
+    if not 2 <= len(counts) <= MAX_V_LEVELS:
+        return None
+    return text.where(text.map(counts) >= MIN_V_LEVEL, "_other")
+
+
+def _cramers_v(x: pd.Series, y: pd.Series) -> tuple[float, int, bool]:
+    """Bias-corrected Cramer's V plus the pair count and whether a merge happened."""
+    pair = pd.DataFrame({"x": x, "y": y}).dropna()
+    rows = len(pair)
+    if rows < MIN_PAIRS:
+        return 0.0, rows, False
+    codes_x, uniques_x = pd.factorize(pair["x"], sort=True)
+    codes_y, uniques_y = pd.factorize(pair["y"], sort=True)
+    nx, ny = len(uniques_x), len(uniques_y)
+    if nx < 2 or ny < 2:
+        return 0.0, rows, False
+    observed = pd.crosstab(codes_x, codes_y).to_numpy(dtype=float)
+    expected = np.outer(observed.sum(axis=1), observed.sum(axis=0)) / rows
+    chi2 = float(
+        np.divide((observed - expected) ** 2, expected,
+                  out=np.zeros_like(expected), where=expected > 0).sum()
+    )
+    # Bergsma's bias correction: without it V is inflated for small tables.
+    phi2 = max(0.0, chi2 / rows - (nx - 1) * (ny - 1) / max(1, rows - 1))
+    denominator = min(nx - 1, ny - 1)
+    merged = bool((x.dropna() == "_other").any() or (y.dropna() == "_other").any())
+    return math.sqrt(phi2 / denominator), rows, merged
+
+
+def _correlation_ratio(groups: pd.Series, values: pd.Series) -> tuple[float, int]:
+    """Eta: how much of a measurement's spread a category accounts for.
+
+    A category pairs with a number without any hand-picked ordering, so eta is
+    the right measure for "does ``Category`` explain ``amount``". Eta is a
+    magnitude only, so it carries no direction of its own.
+    """
+    pair = pd.DataFrame({"group": groups, "value": values}).dropna()
+    rows = len(pair)
+    if rows < MIN_PAIRS:
+        return 0.0, rows
+    overall = float(pair["value"].var(ddof=0))
+    if not math.isfinite(overall) or overall <= 0:
+        return 0.0, rows
+    means = pair.groupby("group", observed=True)["value"].agg(["size", "mean"])
+    between = float((means["size"] / rows * (means["mean"] - pair["value"].mean()) ** 2).sum())
+    return math.sqrt(min(1.0, max(0.0, between / overall))), rows
+
+
+def _describe(label_x: str, label_y: str, symbol: str, coefficient: float,
+              pairs: int, merged: bool) -> str:
     direction = "moves with" if coefficient > 0 else "moves opposite to"
     relation = "strongly" if abs(coefficient) >= 0.7 else "moderately"
-    return (
-        f"{label_x} {relation} {direction} {label_y} "
-        f"across {pairs} records (Pearson r={coefficient:+.2f}); "
-        f"this is correlation, not causation."
-    )
+    if symbol == "V":
+        link = "is associated with"
+    elif symbol == "eta":
+        link = "accounts for part of the spread in"
+    else:
+        link = f"{relation} {direction}"
+    note = " Rare levels were merged as _other." if merged else ""
+    if symbol == "eta":
+        # Eta is a magnitude; a sign would claim a direction it cannot have.
+        return (f"{label_x} {link} {label_y} across {pairs} records "
+                f"(eta={coefficient:.2f}); this is an association, not causation.{note}")
+    return (f"{label_x} {link} {label_y} across {pairs} records "
+            f"({symbol}={coefficient:+.2f}); this is correlation, not causation.{note}")
 
 
 def calculate_correlation(
     data: AnalysisData, method: str = "pearson"
 ) -> list[Observation]:
-    """Report metric co-movement in ``data`` as evidence-backed observations.
+    """Report associations between columns in ``data`` as cited observations.
 
-    Every metric becomes a column keyed by metric label (a record field, or a
-    number parsed from an evidence observation), and every row keeps the ID of
-    the evidence that supplied it. Pairwise coefficients above ``MIN_STRENGTH``
-    become ``Observation`` objects, so each citation still points at real
-    evidence rather than an opaque matrix.
+    Every column becomes either a numeric metric (a record field, or a number
+    parsed from an evidence observation) or a category label, and every row
+    keeps the ID of the evidence that supplied it. Numeric pairs are measured
+    with Pearson's linear coefficient; a pair involving a category is measured
+    with Cramer's V, because a text column has no linear coefficient at all.
+    Reading only the numbers would drop whole columns: a table whose signal
+    lives in ``Category`` or ``Type`` would look like it had a single
+    characteristic to explain.
 
-    Only Pearson's linear coefficient is reported. Kendall and Spearman
-    require rank ordering that needs far more data than the incident-sized
-    requests this service receives, and would produce confident-looking
-    numbers from a handful of rows.
+    Kendall and Spearman are not offered: they rank-order values and would
+    produce confident-looking numbers from the handful of rows the
+    incident-sized requests carry.
 
     Args:
         data: Typed request holding evidence and source records.
@@ -719,32 +840,57 @@ def calculate_correlation(
 
     Returns:
         Up to ``MAX_CORRELATIONS`` observations ordered by descending strength.
-        Empty when there is not enough numeric data to measure anything.
+        Empty when there is not enough data to measure anything.
     """
     if method != "pearson":
         raise ValueError(f"Unsupported correlation method: {method}")
-    frame, points = _metric_frame(data)
-    if frame.empty or frame.shape[1] < 2:
+    frame, points, textual = _metric_tables(data)
+    if textual.empty or textual.shape[1] < 2:
         return []
 
     correlation = frame.corr(method="pearson", min_periods=MIN_PAIRS)
-    candidates: list[tuple[float, str, str, int]] = []
-    for label_x, label_y in combinations(frame.columns, 2):
-        coefficient = correlation.at[label_x, label_y]
-        if coefficient is None or not np.isfinite(coefficient):
+    labels = {
+        column: grouped
+        for column in textual.columns
+        if column not in frame.columns
+        and not _is_identifier(column)
+        and (grouped := _labels(textual[column])) is not None
+    }
+    measured: dict[tuple[str, str], tuple[float, int, bool]] = {}
+    for label_x, label_y in combinations(textual.columns, 2):
+        if label_x in labels and label_y in labels:
+            coefficient, pairs, merged = _cramers_v(labels[label_x], labels[label_y])
+        elif label_x in labels or label_y in labels:
+            category, number = (
+                (label_x, label_y) if label_x in labels else (label_y, label_x))
+            if number not in frame.columns:
+                continue
+            coefficient, pairs = _correlation_ratio(
+                labels[category], frame[number].reindex(textual.index))
+            merged = False
+            # Read the explainer first: a category accounts for a number's spread.
+            label_x, label_y = category, number
+        else:
+            if label_x not in frame.columns or label_y not in frame.columns:
+                continue
+            coefficient = correlation.at[label_x, label_y]
+            if coefficient is None or not np.isfinite(coefficient):
+                continue
+            pairs, merged = int(frame[[label_x, label_y]].dropna().shape[0]), False
+        if pairs < MIN_PAIRS or abs(coefficient) < MIN_STRENGTH:
             continue
-        if abs(coefficient) < MIN_STRENGTH:
-            continue
-        pairs = int(frame[[label_x, label_y]].dropna().shape[0])
-        if pairs < MIN_PAIRS:
-            continue
-        candidates.append((abs(coefficient), label_x, label_y, pairs))
+        measured[(label_x, label_y)] = (float(coefficient), pairs, merged)
 
-    candidates.sort(reverse=True)
+    candidates = sorted(
+        ((abs(coefficient), label_x, label_y) for (label_x, label_y), (coefficient, _, _) in measured.items()),
+        reverse=True,
+    )
     observations = []
-    for strength, label_x, label_y, pairs in candidates[:MAX_CORRELATIONS]:
-        coefficient = float(correlation.at[label_x, label_y])
-        cited = frame[[label_x, label_y]].dropna().index
+    for _, label_x, label_y in candidates[:MAX_CORRELATIONS]:
+        coefficient, pairs, merged = measured[(label_x, label_y)]
+        symbol = ("V" if label_x in labels and label_y in labels
+                  else "eta" if label_x in labels or label_y in labels else "r")
+        cited = textual[[label_x, label_y]].dropna().index
         evidence_ids = list(dict.fromkeys(cited))
         components = {
             points[evidence_id].component
@@ -754,7 +900,7 @@ def calculate_correlation(
         observations.append(
             Observation(
                 id=f"C{len(observations) + 1}",
-                description=_describe(label_x, label_y, coefficient, pairs),
+                description=_describe(label_x, label_y, symbol, coefficient, pairs, merged),
                 metric=f"{label_x}~{label_y}",
                 value=round(coefficient, 3),
                 strength=round(abs(coefficient), 3),
