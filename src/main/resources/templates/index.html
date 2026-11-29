@@ -40,11 +40,10 @@
                     class="amp">&</span>sense<small>CONNECTED INTELLIGENCE</small></span></a>
         <nav aria-label="Workspace">
   <a class="nav-item active" href="/" th:href="@{/}" data-nav="overview" aria-label="Overview" title="Overview"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#grid" /></svg><span class="nav-text">Overview</span></a>
-  <a class="nav-item" href="/#investigations" th:href="@{/#investigations}" data-nav="investigations" aria-label="Investigations" title="Investigations"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#network" /></svg><span class="nav-text">Investigations</span><b class="nav-count" id="loaded-case-count">0</b></a>
+  <a class="nav-item" href="/#investigations" th:href="@{/#investigations}" data-nav="investigations" title="Investigations"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#network" /></svg><span class="nav-text">Investigations</span><b class="nav-count" id="loaded-case-count">0</b></a>
   <a class="nav-item" href="/statistics" th:href="@{/statistics}" data-nav="statistics" aria-label="Statistics" title="Statistics"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 20h16M7 16v-5m5 5V5m5 11V8" /></svg><span class="nav-text">Statistics</span></a>
-  <a class="nav-item" href="/predictions" th:href="@{/predictions}" data-nav="predictions" aria-label="Predictions" title="Predictions"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m4 17 6-6 4 3 6-9M15 5h5v5" /></svg><span class="nav-text">Predictions</span></a>
   <a class="nav-item" href="/#sources" th:href="@{/#sources}" data-nav="sources" aria-label="Data sources" title="Data sources"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#layers" /></svg><span class="nav-text">Data sources</span></a>
-  <a class="nav-item" href="/#incident-analysis" th:href="@{/#incident-analysis}" data-nav="incident-analysis" aria-label="Analyze incident" title="Analyze incident"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14" /></svg><span class="nav-text">Analyze incident</span></a>
+  <a class="nav-item" href="/predictions" th:href="@{/predictions}" data-nav="predictions" aria-label="Predictions" title="Predictions"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m4 17 6-6 4 3 6-9M15 5h5v5" /></svg><span class="nav-text">Predictions</span></a>
 </nav>
         <div class="sidebar-bottom">
             <div class="research-note"><span>✳</span><strong>See beyond the headline.</strong>
@@ -61,7 +60,7 @@
         <main id="workspace-main">
             <section class="page-heading">
                 <div class="eyebrow" id="page-eyebrow">CONNECTED WORKSPACE</div>
-                <div class="heading-row"><div><h1 id="page-title">Your evidence. A clearer explanation.</h1><p id="page-subtitle">Saved investigations and analysis from your project backend.</p></div><button class="primary" id="new-investigation" type="button">＋ New incident</button></div>
+                <div class="heading-row"><div><h1 id="page-title" tabindex="-1">Your evidence. A clearer explanation.</h1><p id="page-subtitle">Saved investigations and analysis from your project backend.</p></div><button class="primary" id="new-investigation" type="button">＋ New incident</button></div>
             </section>
             <div id="workspace-notice" class="incident-notice" role="status" aria-live="polite" hidden></div>
             <section id="overview-view">
@@ -77,7 +76,7 @@
                     <article><span>Source labels</span><div id="metric-sources">—</div><p>From loaded cases · not an independence score</p></article>
 
                 </section>
-                <section class="panel overview-start"><div class="panel-heading"><div><h3>Continue an investigation</h3><p>Each card opens the actual saved input and current-revision results.</p></div></div><div id="recent-cases" class="investigation-cards connected-cards"></div><div class="overview-actions"><button class="secondary" type="button" data-nav="investigations">Browse loaded investigations</button><button class="secondary" type="button" data-open-incident-analysis>Analyze incident →</button></div></section>
+                <section class="panel overview-start"><div class="panel-heading"><div><h3>Continue an investigation</h3><p>Each card opens the actual saved input and current-revision results.</p></div></div><div id="recent-cases" class="investigation-cards connected-cards"></div><div class="overview-actions"><button class="secondary" type="button" data-nav="investigations">Browse loaded investigations</button><button class="secondary" type="button" data-open-incident-analysis>Open predictions →</button></div></section>
             </section>
             <section id="investigations-view" hidden>
                 <div class="analysis-top"><div><h2>Saved investigations <span class="count-pill" id="case-count">0</span></h2><p>Data returned by the incident API.</p></div><div class="section-tools"><label class="search-box"><span aria-hidden="true">⌕</span><input id="search" type="search" placeholder="Find a case by title or ID…" aria-label="Search saved cases"></label><select id="case-kind" aria-label="Filter saved cases"><option value="all">All cases</option><option value="sources">With structured sources</option><option value="evidence">Evidence only</option></select><button class="secondary" type="button" data-refresh-cases>Refresh</button></div></div>

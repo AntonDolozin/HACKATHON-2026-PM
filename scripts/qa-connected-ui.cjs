@@ -31,7 +31,7 @@ async function runChecks(fs, vm, projectRoot) {
   analysisRoot.querySelectorAll=s=>[...ids.values()].filter(el=>s.split(',').includes(el.tagName.toLowerCase()));
   const close=new Element('button');close.className='close-dialog';main.append(close);
   const status=ids.get('connection-status');status.append(new Element('span'));
-  const nav=['overview','investigations','statistics','predictions','sources','incident-analysis'].map(v=>{const el=new Element('a');el.dataset.nav=v;return el;});
+  const nav=[...new Set([...markup.matchAll(/data-nav="([^"]+)"/g)].map(match=>match[1]))].map(v=>{const el=new Element('a');el.dataset.nav=v;return el;});
   const source=await fs.readFile(projectRoot+'/src/main/resources/static/js/app.js','utf8');
   const engine=await fs.readFile(projectRoot+'/src/main/resources/static/js/analysis.js','utf8');
   const starterPayload=JSON.parse((await fs.readFile(projectRoot+'/src/main/resources/static/samples/finance-scenarios.json','utf8')).trim());
@@ -136,6 +136,9 @@ async function runChecks(fs, vm, projectRoot) {
   check('Unsaved edits are preserved when replacement is cancelled',ids.get('title').value==='Unsaved changes');context.window.confirm=()=>true;
   await context.window.SignalSenseAnalysis.loadInput(starterPayload.scenarios[0].data,'synthetic input');
   check('A starter case loads actual unsaved evidence without inventing results',ids.get('title').value===starterPayload.scenarios[0].data.title&&ids.get('mode').textContent==='No analysis yet');
+  context.window.dashboard.navigate('incident-analysis',false);
+  check('Old analysis links select the single Predictions destination',ids.get('breadcrumb').textContent==='Predictions'&&nav.find(el=>el.dataset.nav==='predictions').getAttribute('aria-current')==='page');
+  check('Navigation no longer offers a duplicate analysis destination',nav.filter(el=>el.dataset.nav==='predictions').length===1&&!nav.some(el=>el.dataset.nav==='incident-analysis'));
   for(const page of ['statistics','predictions','sources','overview'])context.window.dashboard.navigate(page,false);
   check('All navigation views share the same backend workflow',ids.get('breadcrumb').textContent==='Overview');
   return {passed:results.length,checks:results};

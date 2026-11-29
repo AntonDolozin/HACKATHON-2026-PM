@@ -386,7 +386,7 @@
     }
     renderStatistics(result.statistics); renderDiagnosis(result.diagnosis);
     if (!result.statistics && !result.diagnosis) {
-      message(`Loaded ${incident.id} · revision ${incident.revision}. No current-revision analysis is stored; it may be outdated or not yet run. Use Save & analyze to re-analyze.`);
+      message(`Loaded ${incident.id} · revision ${incident.revision}. No current-revision analysis is stored; it may be outdated or not yet run. Use Save & run to re-analyze.`);
     } else {
       message(`Saved incident ${incident.id} · revision ${incident.revision} loaded. Showing only results stored for this revision.`);
     }
@@ -394,7 +394,7 @@
   $('sample').addEventListener('click', () => task(async () => {
     if (!confirmReplace('the sample')) return;
     fill((await request('/api/samples/vip-churn')).data);
-    message('Synthetic VIP churn sample loaded. Save & analyze to calculate its result.');
+    message('Synthetic VIP churn sample loaded. Save & run to calculate its result.');
   }));
   function datasetLabel(item) {
     const shape = `${item.rows ?? 0} rows · ${(item.columns || []).length} columns`;
@@ -447,7 +447,7 @@
     const targetKind = $('dataset-target-kind').value;
     const body = await post('/api/datasets/request', { dataset, limit: 300, target: target || undefined, targetKind: targetKind || undefined });
     fill(body.data);
-    message(`Dataset ${dataset} loaded (${body.data.sources?.[0]?.records?.length || 0} sampled records). Save & analyze to profile it.`);
+    message(`Dataset ${dataset} loaded (${body.data.sources?.[0]?.records?.length || 0} sampled records). Save & run to profile it.`);
   }));
   $('file').addEventListener('change', event => {
     const file = event.target.files[0]; if (!file) return;
@@ -571,7 +571,7 @@
     // The append response is authoritative. Old results are cleared even if reloading the list fails.
     storage.set(updated.id);
     try { await refreshIncidents(updated.id); } catch { /* The append has already succeeded. */ }
-    message(`Records appended to ${updated.id} · revision ${updated.revision}. Previous analysis was cleared. Run Save & analyze for this revision.`);
+    message(`Records appended to ${updated.id} · revision ${updated.revision}. Previous analysis was cleared. Run Save & run for this revision.`);
     return updated;
   }
   $('append-evidence-form')?.addEventListener('submit', event => {
@@ -654,7 +654,7 @@
     loadInput: (data, label='the selected input') => task(async () => {
       if (!confirmReplace(label)) return;
       fill(JSON.parse(JSON.stringify(data)));
-      message('Synthetic scenario loaded as unsaved input. Inspect the records, then choose Save & analyze to calculate its result.');
+      message('Synthetic scenario loaded as unsaved input. Inspect the records, then choose Save & run to calculate its result.');
     }),
     loadDataset: id => task(async () => {
       if (!catalog.has(id)) await loadDatasetCatalog();
@@ -664,7 +664,7 @@
       $('dataset').value=id;fillTargets();
       const response=await post('/api/datasets/request',{dataset:id,limit:300});
       fill(response.data);
-      message(`Dataset ${item.file || id} loaded. Review the outcome column or choose Save & analyze to continue.`);
+      message(`Dataset ${item.file || id} loaded. Review the outcome column or choose Save & run to continue.`);
     }),
     refresh: () => task(async () => {
       await loadDatasetCatalog();

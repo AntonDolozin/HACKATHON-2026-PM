@@ -38,7 +38,7 @@ class FrontendPagesTest {
         mvc.perform(get("/")).andExpect(status().isOk())
                 .andExpect(content().string(containsString("id=\"metric-cases\">—")))
                 .andExpect(content().string(containsString("id=\"more-cases\"")))
-                .andExpect(content().string(containsString("data-nav=\"incident-analysis\"")))
+                .andExpect(content().string(containsString("data-nav=\"predictions\"")))
                 .andExpect(content().string(not(containsString("Retail is slowing"))))
                 .andExpect(content().string(not(containsString("Mean reliability"))))
                 .andExpect(content().string(not(containsString("const cases ="))));
@@ -92,7 +92,9 @@ class FrontendPagesTest {
         org.junit.jupiter.api.Assertions.assertFalse(html.contains("id=\"metric-selected\""));
         org.junit.jupiter.api.Assertions.assertFalse(html.contains("Our methodology"));
         org.junit.jupiter.api.Assertions.assertTrue(html.contains("class=\"nav-icon\""));
-        org.junit.jupiter.api.Assertions.assertTrue(html.contains("title=\"Analyze incident\""));
+        org.junit.jupiter.api.Assertions.assertTrue(html.contains("title=\"Predictions\""));
+        assertEquals(1, html.split("data-nav=\"predictions\"", -1).length - 1);
+        org.junit.jupiter.api.Assertions.assertFalse(html.contains("data-nav=\"incident-analysis\""));
         java.util.regex.Matcher header = java.util.regex.Pattern.compile("<header\\b.*?</header>", java.util.regex.Pattern.DOTALL).matcher(html);
         org.junit.jupiter.api.Assertions.assertTrue(header.find());
         org.junit.jupiter.api.Assertions.assertFalse(header.group().contains("data-refresh-cases"));

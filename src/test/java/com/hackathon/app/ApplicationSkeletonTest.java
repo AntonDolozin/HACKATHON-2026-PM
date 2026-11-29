@@ -63,7 +63,7 @@ class ApplicationSkeletonTest {
     void browserWorkspaceAndSyntheticSampleAreAvailable() throws Exception {
         mvc.perform(get("/predictions")).andExpect(status().isOk())
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("/js/analysis.js")))
-                .andExpect(content().string(org.hamcrest.Matchers.containsString("Save &amp; analyze")));
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Save &amp; run")));
         mvc.perform(get("/api/samples/vip-churn")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.sources.length()").value(5))
                 .andExpect(jsonPath("$.data.sources[0].records.length()").value(8))
