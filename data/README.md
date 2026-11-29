@@ -1,6 +1,6 @@
 # Údaje a pôvod
 
-Aktuálny submission je **synthetic-only**. Nepoužíva verejný dataset ani netvrdí presnosť na reálnych uzavretých incidentoch. Nevyužité CSV/parquet súbory z analytics_service/datasets boli odstránené, pretože nemali doložený pôvod/licenciu ani cestu do runtime. Skript balenia tento priečinok vylučuje aj pri náhodnom opätovnom pridaní.
+Benchmark a demo fixtures sú **synthetic-only**. Verejný dataset sa nepoužíva na meranie presnosti a projekt netvrdí presnosť na reálnych uzavretých incidentoch. Priečinok `services/python-analytics/analytics_service/datasets/` však obsahuje 37 tabuľkových súborov vrátených do repozitára commitom `6d9c58d`; ich pôvod a licencia nie sú doložené. Preto sú dostupné len lokálne cez dataset catalog a nie sú súčasťou submission ZIP-u. Skript balenia tento priečinok vylučuje.
 
 | Súbory | Pôvod a použitie |
 | --- | --- |
@@ -24,3 +24,31 @@ Výsledky a definície metrík sú v [BENCHMARK_EN.md](../docs/BENCHMARK_EN.md);
 CSV vyžaduje `id,source,timestamp,observation`; `component` je voliteľný. JSON používa spoločný AnalysisRequest kontrakt. Pre ľubovoľné finančné CSV treba mapovanie stĺpcov. `POST /api/imports` iba normalizuje obsah, nič neukladá. Predvolene povoľuje 1 000 záznamov a 1 MiB tela. Uloženie incidentu navyše kontroluje celkovú veľkosť a limity v [BACKEND_STORAGE_SK.md](../docs/BACKEND_STORAGE_SK.md).
 
 ID, source a timestamp sa nevymýšľajú. Časy musia obsahovať zónu a identifikátory evidence/records musia byť jedinečné. Viac obchodne rovnakých udalostí s rôznymi ID sa môže označiť ako obsahová duplicita. Nesú to isté ako neplatné opakované ID.
+
+## Local dataset catalog
+
+`services/python-analytics/analytics_service/datasets/` contains 37 restored
+tabular files (36 CSV and one parquet). Their provenance and licence are **not**
+recorded in the repository. They are therefore:
+
+- excluded from `data/benchmark` and from `benchmark/expected`;
+- excluded from the submission archive by `scripts/package_submission.py`;
+- available only through the local dataset catalog for profiling and demos.
+
+The catalog exposes `GET /v1/datasets` (Java: `/api/datasets`) and
+`POST /v1/datasets/request` (Java: `/api/datasets/request`):
+
+```json
+{"dataset": "diamonds", "limit": 300, "target": "price"}
+```
+
+The adapter takes a deterministic evenly spaced sample (default 300, maximum
+1000), keeps the original columns as scalar source-record fields, derives a UTC
+timestamp only when the table has no usable date column, and marks the result in
+`source.description` so diagnosis routes it to the tabular engine. Parquet is
+listed as unsupported because the runtime image has no parquet engine.
+
+Dataset diagnosis reports the strongest measured association with the chosen
+outcome column and labels it as observational. It does not claim a causal root
+cause, a calibrated probability or real-world accuracy. If no outcome column is
+found, the result stays `insufficient_data` and reports measured anomalies.

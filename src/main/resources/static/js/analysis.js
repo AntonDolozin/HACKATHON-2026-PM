@@ -8,6 +8,7 @@
   let dirty = false;
   let busy = false;
   let incidentCursor = null;
+  const catalog = new Map();
   const incidentIds = new Set();
   const displayedModes = new Set();
   const storage = {
@@ -214,6 +215,47 @@
     fill((await request('/api/samples/vip-churn')).data);
     message('Synthetic VIP churn sample loaded. Save & analyze to calculate its result.');
   }));
+  function datasetLabel(item) {
+    const shape = `${item.rows ?? 0} rows · ${(item.columns || []).length} columns`;
+    return `${item.id} · ${shape}${item.supported ? '' : ' · unsupported'}`;
+  }
+  function fillTargets() {
+    const item = catalog.get($('dataset').value);
+    const target = $('dataset-target');
+    target.replaceChildren(new Option('Auto-detect', ''));
+    for (const column of item?.columns || []) target.add(new Option(column, column));
+  }
+  async function loadDatasetCatalog() {
+    try {
+      const body = await request('/api/datasets');
+      catalog.clear();
+      const select = $('dataset');
+      select.replaceChildren(new Option('Choose a dataset…', ''));
+      for (const item of body.datasets || []) {
+        catalog.set(item.id, item);
+        const option = new Option(datasetLabel(item), item.id);
+        option.disabled = !item.supported;
+        if (item.reason) option.title = item.reason;
+        select.add(option);
+      }
+      if (!catalog.size) select.replaceChildren(new Option('No datasets found in the analytics folder', ''));
+      fillTargets();
+    } catch (error) {
+      $('dataset').replaceChildren(new Option('Dataset catalog unavailable', ''));
+      $('dataset').disabled = true;
+      $('load-dataset').disabled = true;
+    }
+  }
+  $('dataset').addEventListener('change', fillTargets);
+  $('load-dataset').addEventListener('click', () => task(async () => {
+    const dataset = $('dataset').value;
+    if (!dataset) throw new Error('Choose a dataset first.');
+    if (!confirmReplace('the selected dataset sample')) return;
+    const target = $('dataset-target').value;
+    const body = await post('/api/datasets/request', { dataset, limit: 300, target: target || undefined });
+    fill(body.data);
+    message(`Dataset ${dataset} loaded (${body.data.sources?.[0]?.records?.length || 0} sampled records). Save & analyze to profile it.`);
+  }));
   $('file').addEventListener('change', event => {
     const file = event.target.files[0]; if (!file) return;
     return task(async () => {
@@ -311,6 +353,7 @@
       $('service-state').textContent = 'Services not ready';
       readinessMessage = 'Readiness check failed: ' + (error.message || 'Service unavailable.');
     }
+    await loadDatasetCatalog();
     const selected = storage.get();
     await refreshIncidents(selected);
     let restored = false;

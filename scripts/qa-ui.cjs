@@ -61,6 +61,12 @@ async function verifyMichaelaUi(fs, vm, root) {
       if (path === '/api/incidents/INC-2' && !path.endsWith('/analysis')) return bodyResponse({ id: 'INC-2', revision: simulateRevisionRace ? 2 : 1, title: 'Synthetic churn sample', symptoms: ['Closures increased'], initialHypothesis: { title: 'Gateway disruption' }, evidence: [], sources: [] });
       if (path === '/api/incidents/INC-2/analysis') return bodyResponse({ incidentId: 'INC-2', revision: 1, statistics: simulateMissingAnalysis ? null : stats, diagnosis: simulateMissingAnalysis ? null : diagnosis });
       if (path === '/api/samples/vip-churn') return bodyResponse(sample);
+      if (path === '/api/datasets') return bodyResponse({ datasets: [{ id: 'claims', file: 'claims.csv', format: 'csv',
+        supported: true, reason: null, sizeBytes: 100, rows: 60, columns: ['amount', 'is_fraud'] }] });
+      if (path === '/api/datasets/request') return bodyResponse({ data: { title: 'Dataset review: claims',
+        symptoms: ['60 of 60 rows sampled for tabular profiling.', 'Outcome column: is_fraud.'], evidence: [],
+        sources: [{ id: 'dataset', name: 'claims', description: 'dataset:claims;rows=1/60;target=is_fraud;timestamp=synthetic',
+          records: [{ id: 'S-0001', timestamp: '2026-01-01T00:00:00Z', amount: 10, is_fraud: 0 }] }] } });
       if (path === '/api/imports') return bodyResponse(sample);
       if (path === '/api/statistics') return bodyResponse(stats);
       if (path === '/api/predictions') return bodyResponse(diagnosis);
@@ -75,6 +81,12 @@ async function verifyMichaelaUi(fs, vm, root) {
   const ui = context.ui;
   assert('Readiness reports the live mode', element('service-state').textContent.includes('live computed analysis'));
   assert('Unavailable browser storage does not interrupt server-backed workflow', ui.storage.get() === null && ui.storage.set('INC-1') === undefined);
+  assert('Dataset catalog is offered with supported files', element('dataset').children.some(item => item.value === 'claims'));
+  element('dataset').value = 'claims';
+  element('dataset').handlers.change();
+  assert('Outcome columns follow the selected dataset', element('dataset-target').children.some(item => item.value === 'is_fraud'));
+  await element('load-dataset').handlers.click();
+  assert('Dataset sample is loaded through Java and fills the editor', requestLog.some(request => request.path === '/api/datasets/request') && element('title').value === 'Dataset review: claims');
   assert('Startup loads incident list from Java', requestLog.some(request => request.path === '/api/incidents'));
   assert('More incidents control is visible when the API offers another page', !element('more-incidents').hidden);
   await element('more-incidents').handlers.click();

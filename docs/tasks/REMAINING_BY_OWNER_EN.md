@@ -5,6 +5,13 @@
 
 The current product is deterministic and synthetic-only by default. Optional ML confidence and Groq explanations are experimental and disabled unless explicitly enabled. No measured real-world accuracy is claimed.
 
+> **Dataset follow-up (2026-11-29):** `GET /api/datasets` and
+> `POST /api/datasets/request` now sample the 36 readable CSV files restored
+> under `services/python-analytics/analytics_service/datasets/` into the shared
+> analysis contract, and tabular diagnosis reports measured associations.
+> Provenance/licence is still unrecorded and these files remain outside the
+> submission ZIP. The list below is updated for this state.
+
 ---
 
 ## Vlad — Integration Lead
@@ -18,7 +25,9 @@ The current product is deterministic and synthetic-only by default. Optional ML 
   `BUILD_COMMIT=$(git rev-parse HEAD) BUILD_SOURCE_STATE=clean docker compose up -d --build`
 - [ ] Confirm `/api/health/ready` shows `mode=live`, `contractStatus=MATCH` and the real commit, not `unknown`.
 - [ ] Check the local `.env`: it currently sets `ANALYTICS_MODE=mock`, which overrides Compose. Set it to `live` (or remove the override) before the demo.
-- [ ] Refresh the test counts in `README.md` / `docs/TEST_RESULTS_EN.md` after the diagnosis change: Python is now **95 tests**.
+- [ ] Refresh the test counts in `README.md` / `docs/TEST_RESULTS_EN.md` after the dataset change: Python is now **102 tests**, Java **82**, JS UI **39**.
+- [ ] Decide whether the restored third-party datasets stay in the repository or are removed before freeze; if they stay, keep them out of the ZIP until provenance/licence is recorded.
+- [ ] Confirm the dataset catalog works from a clean Compose stack: `GET /api/datasets` lists files and `POST /api/datasets/request` returns a sample.
 - [ ] Run `python3 scripts/package_submission.py` and confirm the archive is below the form's 35 MB limit.
 - [ ] Final integration smoke: Java + Python + Redis from a clean volume, then one real incident end to end.
 
@@ -30,7 +39,7 @@ The current product is deterministic and synthetic-only by default. Optional ML 
 
 **Remaining:**
 
-- [ ] Run the real Redis suite on the final commit: `RUN_REDIS_TESTS=true mvn -B -ntp verify` and confirm all 79 tests pass with none skipped.
+- [ ] Run the real Redis suite on the final commit: `RUN_REDIS_TESTS=true mvn -B -ntp verify` and confirm all 82 tests pass with none skipped.
 - [ ] Confirm pagination headers and revision invalidation still work on the final build (`/api/incidents?limit=2`, add evidence, reload analysis).
 - [ ] No new backend feature is required; avoid changing the contract during the freeze.
 
@@ -38,7 +47,7 @@ The current product is deterministic and synthetic-only by default. Optional ML 
 
 ## Yehor — Diagnosis and Java Backend
 
-**Done in this change:** exact duplicate evidence is collapsed before scoring, so a copied record cannot create a support lead; identical text from independent sources still counts; tests cover both cases; `docs/DIAGNOSIS.md` now documents routing, duplicate handling and current confidence behaviour.
+**Done in this change:** exact duplicate evidence is collapsed before scoring, so a copied record cannot create a support lead; identical text from independent sources still counts; tests cover both cases; `docs/DIAGNOSIS.md` now documents routing, duplicate handling and current confidence behaviour. **Dataset follow-up:** the tabular adapter and `scripts/dataset_diagnosis.py` rank measured associations for any readable CSV, keep identifier/high-cardinality/near-duplicate columns out of the ranking, and never claim causation; tests cover completed, insufficient and no-outcome results.
 
 **Remaining:**
 
@@ -69,7 +78,8 @@ The current product is deterministic and synthetic-only by default. Optional ML 
 
 **Remaining:**
 
-- [ ] Confirm `data/README.md` is the final statement of origin, scope and licensing; the project intentionally ships no foreign dataset.
+- [ ] Record provenance and licence (or a removal decision) for the 36 CSV files restored under `services/python-analytics/analytics_service/datasets/`; `data/README.md` now states the current unverified status.
+- [ ] Confirm `data/README.md` remains the final statement of origin, scope and licensing for both the synthetic benchmark and the restored tables.
 - [ ] Keep expected labels outside analyzer inputs; do not add labels to request payloads.
 - [ ] If the team still wants a public dataset, treat it as a scope decision with a license review, not a last-minute demo change.
 
@@ -84,7 +94,7 @@ The current product is deterministic and synthetic-only by default. Optional ML 
 - [ ] Review the generated screenshots and browser report in `docs/demo` and fix any visual defect before recording.
 - [ ] Final pass at 1440, 1024 and 390 px: no horizontal scroll, no dead controls, no console errors.
 - [ ] Confirm the first screen makes the connected workflow obvious and the branding is consistent (`Signal & Sense`, not an unrelated dashboard name).
-- [ ] Re-run `node scripts/qa-ui.cjs` (currently 36 checks) after the freeze.
+- [ ] Re-run `node scripts/qa-ui.cjs` (currently 39 checks) after the freeze, including the dataset catalog and outcome-column controls.
 
 ---
 
@@ -95,6 +105,7 @@ The current product is deterministic and synthetic-only by default. Optional ML 
 **Remaining:**
 
 - [ ] Clean rehearsal: `docker compose down -v`, start in `live` mode with the final SHA, load the VIP sample, save and analyze, show counter-evidence `CR-001`, evidence chain, uncertainty, revision invalidation and one `insufficient_data` case.
+- [ ] Add one dataset demo: select `diamonds`, outcome `price`, load, save and analyze, then state that the result is an observational association (`carat`, r=+0.91), not a causal root cause.
 - [ ] Record a 2–3 minute backup video. This is human-only and was explicitly excluded from automated work.
 - [ ] Review screenshots and approve the final media set.
 - [ ] Submit on Devpost as **2 - Diamond Dogs** with the final SHA, repository link, ZIP, screenshots and video; confirm the team roster and deadline/timezone; keep the accepted-submission receipt.
@@ -105,12 +116,12 @@ The current product is deterministic and synthetic-only by default. Optional ML 
 ## Cross-team freeze checklist
 
 - [ ] Final `main` SHA recorded; working tree clean.
-- [ ] Java 79/79, Python 95/95, JS 36/36, packaging 4/4, regression 60/60, benchmark 24/24.
+- [ ] Java 82/82 (6 Redis tests need `RUN_REDIS_TESTS=true`), Python 102/102, JS 39/39, packaging 4/4, regression 60/60, benchmark 24/24.
 - [ ] CI green on the final SHA, including the optional-inference job.
 - [ ] Live mode, clean Redis, real build metadata.
 - [ ] ZIP below 35 MB; video separate.
 - [ ] Devpost entry submitted with receipt.
-- [ ] Claims match reality: synthetic data, deterministic default, experimental ML, no invented accuracy.
+- [ ] Claims match reality: synthetic benchmark, restored third-party tables used only for local profiling, deterministic default, experimental ML, no invented accuracy.
 
 ---
 

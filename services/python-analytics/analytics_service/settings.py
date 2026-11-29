@@ -1,4 +1,5 @@
 from functools import cache
+from pathlib import Path
 from typing import Literal
 
 from pydantic import Field, SecretStr
@@ -20,6 +21,9 @@ class Settings(BaseSettings):
     ml_enabled: bool = False
     groq_api_key: SecretStr | None = Field(default=None, validation_alias="GROQ_API_KEY")
     groq_model: str = Field(default="qwen/qwen3-32b", validation_alias="GROQ_MODEL")
+    # Local tabular datasets available to the dataset catalog. The container
+    # ships them with the analytics package; deployments may point elsewhere.
+    datasets_dir: Path | None = None
 
 
 @cache

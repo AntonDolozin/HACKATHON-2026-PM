@@ -8,8 +8,9 @@ from pydantic import ValidationError
 from .build_info import BUILD, CONTRACT_VERSION
 from .adapters import ImportFailure, normalize_import
 from .correlation import HEADER, normalize_request_id, request_id_context
+from .dataset_catalog import DatasetError, DatasetNotFound, build_request, discover
 from .errors import error_payload, validation_details
-from .models import AnalysisRequest, DiagnosisResult, StatisticsResult
+from .models import AnalysisRequest, DatasetSelection, DiagnosisResult, StatisticsResult
 from .models.ingestion import ImportRequest
 from .service import Operation, ScriptService
 from .settings import get_settings
@@ -55,8 +56,14 @@ def create_application(script_service=None, settings=None):
                     return fail(HTTPStatus.METHOD_NOT_ALLOWED, "METHOD_NOT_ALLOWED", "HTTP method is not supported.", extra_headers=[("Allow", "GET")])
                 return reply(HTTPStatus.OK, {"status": "ok", "service": "python-analytics", "mode": config.mode, "llm": config.llm_provider, "contractVersion": CONTRACT_VERSION, "build": BUILD,
                     "mlEnabled": config.ml_enabled})
-            if path not in ROUTES and path != "/v1/imports":
+            if path not in ROUTES and path not in ("/v1/imports", "/v1/datasets", "/v1/datasets/request"):
                 return fail(HTTPStatus.NOT_FOUND, "NOT_FOUND", "Endpoint not found.")
+            if path == "/v1/datasets":
+                if method != "GET":
+                    return fail(HTTPStatus.METHOD_NOT_ALLOWED, "METHOD_NOT_ALLOWED",
+                                "HTTP method is not supported.", extra_headers=[("Allow", "GET")])
+                return reply(HTTPStatus.OK, {"datasets": [
+                    item.payload() for item in discover(config.datasets_dir)]})
             if method != "POST":
                 return fail(HTTPStatus.METHOD_NOT_ALLOWED, "METHOD_NOT_ALLOWED", "HTTP method is not supported.", extra_headers=[("Allow", "POST")])
             if environ.get("CONTENT_TYPE", "").split(";", 1)[0].strip().lower() != "application/json":
@@ -76,6 +83,20 @@ def create_application(script_service=None, settings=None):
                 payload = json.loads(raw, parse_constant=_reject_constant)
             except (ValueError, UnicodeError):
                 return fail(HTTPStatus.BAD_REQUEST, "INVALID_JSON", "Malformed JSON request.")
+            if path == "/v1/datasets/request":
+                try:
+                    selection = DatasetSelection.model_validate(payload)
+                except ValidationError as error:
+                    return fail(HTTPStatus.BAD_REQUEST, "INVALID_DATA", "Request does not match the contract.", validation_details(error))
+                try:
+                    normalized = build_request(selection.dataset, selection.limit,
+                                               selection.target, selection.incident_id,
+                                               config.datasets_dir)
+                except DatasetNotFound as error:
+                    return fail(HTTPStatus.NOT_FOUND, "DATASET_NOT_FOUND", str(error))
+                except DatasetError as error:
+                    return fail(HTTPStatus.BAD_REQUEST, "INVALID_DATASET", str(error))
+                return reply(HTTPStatus.OK, normalized)
             try:
                 model = ImportRequest if path == "/v1/imports" else AnalysisRequest
                 request = model.model_validate(payload)

@@ -1,5 +1,29 @@
 # Verification results — 2026-11-28
 
+## Dataset catalog follow-up — 2026-11-29
+
+Measured on the working tree after adding the local dataset catalog, tabular
+diagnosis and the dataset controls. The historical results below are unchanged.
+
+| Check | Fresh result | Evidence and limits |
+| --- | --- | --- |
+| Python default dependency set | **102 tests passed** | `uv run --locked python -m unittest discover -s tests -q`; includes seven new dataset tests (catalog, sampling, target selection, HTTP errors, association diagnosis, no-outcome profile, empty directory). |
+| Java, JDK 25 | **82 passed, 6 skipped** | `mvn -B -ntp test` in the Maven container. The new `DatasetApiTest` covers catalog proxying, sample proxying and input validation. The six skips are the Redis-gated tests; `RUN_REDIS_TESTS=true` was not set for this run. |
+| Simulated-DOM frontend | **39 checks passed** | `node scripts/qa-ui.cjs`; three new checks cover catalog population, outcome-column selection and loading a dataset sample through Java. |
+| Dataset catalog over HTTP | **37 listed, 36 supported** | `GET /api/datasets`; the only unsupported file is `european_government_debt.parquet` because the runtime has no parquet engine. |
+| Dataset request over HTTP | **300 records, 57,702 bytes** | `POST /api/datasets/request {"dataset":"diamonds","limit":300,"target":"price"}`; deterministic sample, provenance marker `dataset:diamonds;rows=300/53940;target=price;timestamp=synthetic`. |
+| Dataset diagnosis end to end | **completed, confidence 0.85** | Saved as `INC-010`, then statistics + predictions through Java; root cause `carat is associated with price` (r=+0.91); both results stored for revision 1. |
+| Optional Groq paraphrase | **HTTP 200 OK** | `meta.llm=groq`; prompt trimming keeps the statistical context below the provider's input-token limit. Failure still falls back to the rule explanation. |
+| Synthetic benchmark | **24/24 exact full-input matches** | `evaluate_diagnosis.py --check`; symptoms-only is 8/24. The dataset branch does not alter these cases. |
+| Packaging | **4 tests passed** | Dataset files remain excluded from the submission archive because provenance/licence is not recorded. |
+
+Limits: dataset diagnosis reports an observational association, not a causal
+root cause; the sample is deterministic and bounded, not the full table. The
+restored datasets have no recorded provenance or licence, so they are not part of
+the submission ZIP and no real-world accuracy is claimed.
+
+---
+
 The original gap-resolution checks below tested a working tree based on commit `69ef3d5`. Those changes were later published in `516f1c7`; the optional-inference follow-up is described separately below. Earlier audits and their counts are historical. The original tests ran in an isolated source copy; application E2E used a dedicated Compose project `diamond-gap-qa` at ports 28380/28301/28379. The team's main Redis volume was not reset.
 
 | Check | Fresh result | Evidence and limits |

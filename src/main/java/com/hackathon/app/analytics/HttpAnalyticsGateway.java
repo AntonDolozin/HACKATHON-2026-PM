@@ -1,6 +1,8 @@
 package com.hackathon.app.analytics;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.hackathon.app.analytics.model.DatasetRequest;
 import com.hackathon.app.analytics.model.ImportRequest;
 import com.hackathon.app.server.RequestIds;
 import com.hackathon.app.analytics.model.DiagnosisResult;
@@ -8,6 +10,7 @@ import com.hackathon.app.analytics.model.StatisticsResult;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestTemplate;
@@ -40,6 +43,19 @@ public class HttpAnalyticsGateway implements AnalyticsGateway {
     @Override
     public DiagnosisResult predict(AnalysisRequest request) {
         return post("/v1/predictions", request, DiagnosisResult.class);
+    }
+
+    @Override
+    public JsonNode datasets() {
+        HttpHeaders headers = new HttpHeaders();
+        headers.set(RequestIds.HEADER, RequestIds.current());
+        return restTemplate.exchange("/v1/datasets", HttpMethod.GET,
+                new HttpEntity<>(headers), JsonNode.class).getBody();
+    }
+
+    @Override
+    public AnalysisRequest datasetRequest(DatasetRequest request) {
+        return post("/v1/datasets/request", request, AnalysisRequest.class);
     }
 
     private <T> T post(String path, Object request, Class<T> responseType) {

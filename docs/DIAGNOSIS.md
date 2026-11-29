@@ -42,6 +42,50 @@ engine still require a domain adapter; they are not silently treated as finance
 data. See [FINANCE_WORKFLOW.md](FINANCE_WORKFLOW.md) for the finance schema and
 its limits.
 
+## Tabular dataset mode
+
+Requests whose source description starts with `dataset:` come from the local
+dataset catalog (`services/python-analytics/analytics_service/dataset_catalog.py`):
+
+- `GET /v1/datasets` lists CSV/parquet files found in
+  `analytics_service/datasets/` (overridable with `ANALYTICS_DATASETS_DIR`);
+- `POST /v1/datasets/request` accepts `{dataset, limit?, target?, incidentId?}`
+  and returns the normal `AnalysisRequest` envelope;
+- Java proxies both at `GET /api/datasets` and `POST /api/datasets/request`.
+
+The adapter samples up to 300 evenly spaced rows (maximum 1000, serialized
+request ≤ 900 KB), keeps original column values as scalar source-record fields,
+derives a UTC timestamp only when no usable date column exists, and records the
+sample in `source.description`
+(`dataset:<id>;rows=<sample>/<total>;target=<column>;timestamp=<column|synthetic>`).
+Only files discovered in the catalog directory can be read; the browser cannot
+supply a path.
+
+`scripts/dataset_diagnosis.py` compares the chosen outcome column with the other
+columns and ranks measured associations:
+
+- point-biserial/Pearson `r` for numeric features with a binary or numeric outcome;
+- Cramér's V for categorical pairs;
+- correlation ratio η for a categorical feature with a numeric outcome;
+- effect-size floor 0.20 to list a candidate, 0.30 with at least 30 paired rows
+  to confirm the strongest one;
+- identifier-like columns, text columns with almost one value per row, and
+  near-duplicate numeric columns (`|r| ≥ 0.995`) are not ranked as drivers.
+
+A completed dataset result names the strongest association, its effect size and
+the sampled row count, and states that this is an observational association, not
+proof of causation or a calibrated probability. If no column clears the
+threshold, or no outcome column exists, the result stays `insufficient_data`;
+without an outcome the engine reports interquartile anomalies from statistics
+instead of inventing a cause. The generic IT-operation families are not applied
+to dataset mode.
+
+Limits: the sample is deterministic and bounded, parquet is listed but
+unsupported because the runtime has no parquet engine, and third-party datasets
+are not included in the submission package. Provenance and licensing are still a
+data-owner decision; the catalog works locally without claiming a public
+benchmark.
+
 ## What the engine does
 
 1. **Extracts signals from each evidence observation.** Evidence is split into

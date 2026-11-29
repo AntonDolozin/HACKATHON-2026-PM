@@ -54,7 +54,7 @@ import logging
 import re
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
-from typing import Callable, Mapping, Sequence
+from typing import Any, Callable, Mapping, Sequence
 
 from analytics_service.llm import LlmClient, get_llm_client
 from analytics_service.models import AnalysisData, DiagnosisResult, Evidence
@@ -859,7 +859,8 @@ def _learned_confidence(result: DiagnosisResult, data: AnalysisData,
 
 def _llm_conclusion(result: DiagnosisResult, data: AnalysisData,
                     observations: Sequence[Observation] | None,
-                    client: LlmClient | None) -> DiagnosisResult:
+                    client: LlmClient | None,
+                    confidence_basis: str | None = None) -> DiagnosisResult:
     client = client if client is not None else get_llm_client()
     if client.name == "stub":
         return result
@@ -881,11 +882,11 @@ def _llm_conclusion(result: DiagnosisResult, data: AnalysisData,
             "source": item.source,
             "component": item.component,
             "timestamp": item.timestamp.isoformat(),
-            "observation": item.observation,
+            "observation": item.observation[:200],
         }
         for item in data.evidence
         if item.id in cited_ids
-    ][:30]
+    ][:10]
     records = [
         {
             "id": record.id,
@@ -896,28 +897,39 @@ def _llm_conclusion(result: DiagnosisResult, data: AnalysisData,
         for source in data.sources
         for record in source.records
         if record.id in cited_ids
-    ][:30]
+    ][:10]
+    # Keep the optional prompt small enough for hosted models: observation
+    # citations can list hundreds of record IDs and repeated prose, which
+    # otherwise triggers provider input-token limits. The rule result itself is
+    # never truncated.
+    statistical = []
+    for item in (observations or ())[:10]:
+        payload = item.model_dump(mode="json", by_alias=True, exclude_none=True)
+        payload["evidenceIds"] = payload.get("evidenceIds", [])[:3]
+        for key in ("description", "statement"):
+            if payload.get(key):
+                payload[key] = payload[key][:200]
+        statistical.append(payload)
     context = {
         "incidentId": result.incident_id,
         "status": result.status,
         "ruleSelectedConclusion": result.root_cause,
         "confidence": result.confidence,
-        "ruleExplanation": result.explanation,
+        "confidenceBasis": confidence_basis or (
+            "deterministic rule score; optional ML confidence is trained on simulated labels"),
+        "ruleExplanation": result.explanation[:1000],
         "hypotheses": [
             {
                 "title": item.title,
                 "verdict": item.verdict,
                 "score": item.score,
-                "rationale": item.rationale,
+                "rationale": (item.rationale or "")[:300],
                 "supportingEvidenceIds": item.supporting_evidence_ids,
                 "contradictingEvidenceIds": item.contradicting_evidence_ids,
             }
             for item in result.hypotheses
         ],
-        "statisticalObservations": [
-            item.model_dump(mode="json", by_alias=True, exclude_none=True)
-            for item in (observations or ())
-        ][:30],
+        "statisticalObservations": statistical,
         "evidence": evidence,
         "sourceRecords": records,
         "uncertainty": result.uncertainty,
@@ -1106,6 +1118,21 @@ def is_finance_input(data: AnalysisData) -> bool:
     return False
 
 
+def _dataset_sources(data: AnalysisData) -> list[Any]:
+    return [source for source in data.sources
+            if (source.description or "").startswith("dataset:")]
+
+
+def _dataset_target(sources: Sequence[Any]) -> str | None:
+    for source in sources:
+        for part in (source.description or "").split(";"):
+            if part.startswith("target="):
+                value = part.split("=", 1)[1].strip()
+                if value and value != "none":
+                    return value
+    return None
+
+
 def generic_input(data: AnalysisData) -> AnalysisData:
     """Expose structured non-finance records to the generic engine with their original IDs."""
     if not data.sources:
@@ -1136,6 +1163,20 @@ def run(data: AnalysisData, observations: Sequence[Observation] | None = None,
         if use_ml:
             result = _learned_confidence(result, data, observations)
         return _llm_conclusion(result, data, observations, llm_client) if use_llm else result
+    dataset_sources = _dataset_sources(data)
+    if dataset_sources:
+        target = _dataset_target(dataset_sources)
+        data = generic_input(data)
+        from .dataset_diagnosis import run as diagnose_dataset
+        result = diagnose_dataset(data, dataset_sources, observations, target)
+        result = result.model_copy(update={"meta": ResultMeta(
+            mode="live", llm="none", generated_at=datetime.now(timezone.utc))})
+        result = validate_result(result, data)
+        return (_llm_conclusion(
+            result, data, observations, llm_client,
+            confidence_basis="absolute effect size of the strongest measured association; "
+                              "not a calibrated probability")
+            if use_llm else result)
     structured_generic = bool(data.sources)
     data = generic_input(data)
     drafts, onset, onset_id, _, by_id, quality = _build_drafts(data, observations or ())

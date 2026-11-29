@@ -150,6 +150,8 @@ Docker predvolene používa `ANALYTICS_MODE=live`: obe operácie vracajú vypoč
 | Java API | Python API | Aktuálny výsledok pre platný vstup |
 | --- | --- | --- |
 | `POST /api/imports` | `POST /v1/imports` | `200` – normalizovaný vstup |
+| `GET /api/datasets` | `GET /v1/datasets` | `200` – zoznam CSV/parquet súborov v `services/python-analytics/analytics_service/datasets/`; nepodporované formáty majú `supported=false` a dôvod |
+| `POST /api/datasets/request` | `POST /v1/datasets/request` | `200` – deterministická vzorka datasetu vo formáte `AnalysisRequest`; vstup `{"dataset":"diamonds","limit":300,"target":"price"}` |
 | `POST /api/statistics` | `POST /v1/statistics` | `200` – vypočítané počty, kvalita a časová os v live režime |
 | `POST /api/predictions` | `POST /v1/predictions` | `200` v mock režime (demo fixtures); v live režime `200` s hypotézami alebo `insufficient_data` |
 
@@ -162,6 +164,12 @@ Invoke-WebRequest -Method Post -Uri http://localhost:18080/api/statistics -Conte
 ```
 
 Obe operácie v live režime vracajú 200. Finančné pravidlá a obmedzenia sú v [docs/FINANCE_WORKFLOW.md](docs/FINANCE_WORKFLOW.md); pravidlá pre textové IT incidenty sú v [docs/DIAGNOSIS.md](docs/DIAGNOSIS.md). Neplatný vstup vracia 400. Java zachováva chyby vstupu 400 a 413 z Pythonu, vracia 503 pri nedostupnom spojení a 502 pri ostatných chybových odpovediach; výsledok, ktorý odkazuje na neexistujúce evidence ID alebo porušuje kontrakt, vracia 502 `ANALYTICS_INVALID_RESULT`. Časové limity pripojenia a odpovede sú 2 a 60 sekúnd.
+
+### Tabuľkové datasety
+
+UI na `/predictions` ponúka výber lokálneho datasetu a cieľového stĺpca. Adapter vyberie deterministickú vzorku (predvolene 300, max 1000 riadkov), zachová pôvodné stĺpce ako records a označí zdroj `dataset:<id>;rows=...;target=...;timestamp=...`. Diagnostika potom zmeria, ktorý stĺpec najviac súvisí s cieľom (Pearson/point-biserial, Cramér's V alebo correlation ratio), a výsledok označí ako observačnú asociáciu, nie kauzálnu príčinu.
+
+36 CSV súborov je čitateľných; `european_government_debt.parquet` je uvedený ako nepodporovaný, pretože runtime nemá parquet engine. Pôvod a licencia týchto súborov nie sú doložené, preto nie sú súčasťou submission ZIP-u. Podrobnosti a limity: [data/README.md](data/README.md) a [docs/DIAGNOSIS.md](docs/DIAGNOSIS.md).
 
 ### Incidenty (Redis)
 

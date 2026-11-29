@@ -23,6 +23,12 @@
             <h2>1. Choose your input</h2>
             <div class="actions"><button id="sample" type="button">Load VIP churn sample</button><label class="file-button">Import JSON / CSV<input id="file" type="file" accept=".json,.csv,application/json,text/csv"></label></div>
             <p class="hint">The sample is synthetic. JSON accepts the shared analysis format. CSV needs id, source, timestamp and observation columns.</p>
+            <label for="dataset">Local dataset</label>
+            <select id="dataset"><option value="">Loading datasets…</option></select>
+            <label for="dataset-target">Outcome column <span class="hint">optional · auto-detected from the file</span></label>
+            <select id="dataset-target"><option value="">Auto-detect</option></select>
+            <div class="actions"><button id="load-dataset" type="button">Load dataset</button></div>
+            <p class="hint">Samples up to 300 rows from a CSV in the analytics dataset folder. Diagnosis measures which column best separates the chosen outcome; it reports an observational association, not proof of causation.</p>
             <label for="incident">Saved incidents</label>
             <div class="row"><select id="incident"><option value="">Choose an incident…</option></select><button id="load" type="button">Load</button></div>
             <button id="more-incidents" type="button" hidden>Load more incidents</button>
