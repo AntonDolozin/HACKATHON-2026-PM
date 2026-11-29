@@ -61,10 +61,11 @@ class NoisyConclusionTest(unittest.TestCase):
                               and found[0].adjusted_p <= dd.ALPHA and (found[0].leader_stability or 0) >= .6)
         self.assertEqual(0, confirmed)
 
-    def test_real_debt_sample_has_a_conclusion_and_mixed_scale_explanation(self):
-        from analytics_service.dataset_catalog import build_request
+    def test_mixed_unit_fixture_has_an_explicit_scale_explanation(self):
+        import json
+        from pathlib import Path
         from analytics_service.models import AnalysisRequest
-        data = AnalysisRequest.model_validate(build_request('european_government_debt')).data
+        data = AnalysisRequest.model_validate(json.loads((Path(__file__).parent/'fixtures/mixed-units.json').read_text(encoding='utf-8'))).data
         result = dd.run(data, data.sources, [], 'value')
         self.assertEqual('completed', result.status)
         self.assertIsNotNone(result.root_cause)

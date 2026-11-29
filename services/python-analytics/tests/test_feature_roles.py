@@ -1,7 +1,8 @@
 import unittest
 import numpy as np
 import pandas as pd
-from analytics_service.dataset_catalog import build_request
+import json
+from pathlib import Path
 from analytics_service.models import AnalysisRequest
 from analytics_service.tabular import is_calendar_context, outcome_linked_fields
 from scripts import dataset_diagnosis as dd
@@ -53,7 +54,7 @@ class FeatureRolesTest(unittest.TestCase):
         self.assertIn('disagree on 1',linked['fatalities'])
 
     def test_real_aviation_incidents_have_a_factual_summary_not_circular_hypotheses(self):
-        data=AnalysisRequest.model_validate(build_request('global_aviation_industry_2010-2026-aviation_incidents')).data
+        data=AnalysisRequest.model_validate(json.loads((Path(__file__).parent/'fixtures/aviation-incidents.json').read_text(encoding='utf-8'))).data
         result=dd.run(data,data.sources,[],'is_fatal')
         self.assertEqual('insufficient_data',result.status)
         self.assertIsNone(result.root_cause)

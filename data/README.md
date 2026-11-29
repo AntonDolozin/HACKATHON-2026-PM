@@ -1,6 +1,6 @@
 # Údaje a pôvod
 
-Benchmark a demo fixtures sú **synthetic-only**. Verejný dataset sa nepoužíva na meranie presnosti a projekt netvrdí presnosť na reálnych uzavretých incidentoch. Priečinok `services/python-analytics/analytics_service/datasets/` však obsahuje 37 tabuľkových súborov vrátených do repozitára commitom `6d9c58d`; ich pôvod a licencia nie sú doložené. Sú dostupné cez lokálny dataset catalog a zdrojový ZIP ich zachováva, aby po rozbalení fungoval rovnaký katalóg. Ich pôvod a licenciu treba doložiť pred verejnou distribúciou.
+Benchmark a VIP demo vzorka sú **synthetic-only**. Verejný dataset sa nepoužíva na meranie presnosti a projekt netvrdí presnosť na reálnych uzavretých incidentoch. Priečinok `services/python-analytics/analytics_service/datasets/` obsahuje 25 CSV súborov pre aktuálne demo. Z pôvodných 37 súborov bolo 12 vyradených z aktívneho katalógu; dôvody sú v [DATASET_CURATION_SK.md](../docs/DATASET_CURATION_SK.md). Pôvod a licencia ponechaných aj vyradených verejných dát nie sú doložené. Ponechané dáta sú dostupné cez lokálny dataset catalog a zdrojový ZIP ich zachováva, aby po rozbalení fungoval rovnaký katalóg. Ich pôvod a licenciu treba doložiť pred verejnou distribúciou.
 
 | Súbory | Pôvod a použitie |
 | --- | --- |
@@ -25,30 +25,41 @@ CSV vyžaduje `id,source,timestamp,observation`; `component` je voliteľný. JSO
 
 ID, source a timestamp sa nevymýšľajú. Časy musia obsahovať zónu a identifikátory evidence/records musia byť jedinečné. Viac obchodne rovnakých udalostí s rôznymi ID sa môže označiť ako obsahová duplicita. Nesú to isté ako neplatné opakované ID.
 
-## Local dataset catalog
+## Lokálny katalóg datasetov
 
-`services/python-analytics/analytics_service/datasets/` contains 37 restored
-tabular files (36 CSV and one parquet). Their provenance and licence are **not**
-recorded in the repository. They are therefore:
+Aktívny katalóg obsahuje **25 CSV súborov**. Dvanásť pôvodných súborov bolo
+vyradených z predvoleného dema: číselníky, slovník, nepodporovaný Parquet,
+nevhodné časové rady, zmiešané jednotky a slabé/príliš výsledkové príklady.
+Podrobnosti a hranice výberu sú v [DATASET_CURATION_SK.md](../docs/DATASET_CURATION_SK.md).
+Žiadny ponechaný súbor nebol prepísaný. Výber nie je benchmark ani dôkaz presnosti.
 
-- excluded from `data/benchmark` and from `benchmark/expected`;
-- included in the source archive to preserve the local catalog; provenance and redistribution rights still need verification;
-- available only through the local dataset catalog for profiling and demos.
+- Datasety sa nepoužívajú ako nezávislé testovacie dáta v `data/benchmark`.
+- Zdrojový ZIP zachováva aktuálny katalóg; práva na redistribúciu treba doložiť.
+- Archív vyradených originálov sa uchováva mimo projektu; zvyšné súbory sú
+  naďalej dostupné aj z histórie Gitu.
+- `european_government_debt_quickstart.csv` zostáva: jednotlivé veličiny majú
+  samostatné stĺpce, napríklad `debt_pct_gdp`.
 
-The catalog exposes `GET /v1/datasets` (Java: `/api/datasets`) and
+Katalóg používa `GET /v1/datasets` (Java: `/api/datasets`) a
 `POST /v1/datasets/request` (Java: `/api/datasets/request`):
 
 ```json
 {"dataset": "diamonds", "limit": 300, "target": "price"}
 ```
 
-The adapter takes a deterministic content-hash sample, stratified for recognized class outcomes (default 300, maximum
-1000), keeps the original columns as scalar source-record fields, derives a UTC
-timestamp only when the table has no usable date column, and marks the result in
-`source.description` so diagnosis routes it to the tabular engine. Parquet is
-listed as unsupported because the runtime image has no parquet engine.
+Adapter vyberie deterministickú vzorku pomocou content-hash, pri známych
+triedach so stratifikáciou (predvolene 300, najviac 1000 riadkov). Pôvodné
+stĺpce zostávajú v záznamoch. Syntetické časy sú označené ako transportné
+placeholdery. Parquet nie je súčasťou aktívneho katalógu; runtime ho zatiaľ nevie čítať.
 
-Dataset diagnosis reports the strongest measured association with the chosen
-outcome column and labels it as observational. It does not claim a causal root
-cause, a calibrated probability or real-world accuracy. If no outcome column is
-found, the result stays `insufficient_data` and reports measured anomalies.
+Analýza opisuje merané asociácie s vybraným výsledkom alebo medzi stĺpcami.
+Neurčuje kauzálnu príčinu, kalibrovanú pravdepodobnosť ani overenú presnosť
+predikcie. Niektoré ponechané tabuľky vyžadujú ručný výber cieľového stĺpca.
+
+## Regresné fikstúry
+
+`services/python-analytics/tests/fixtures/aviation-incidents.json` je vstup
+pre test interpretácie výsledkov, odvodený z vyradeného leteckého súboru.
+Nie je súčasťou aktívneho katalógu a jeho pôvod/licencia ostávajú nedoložené.
+`mixed-units.json` v rovnakom priečinku je ručne vytvorená syntetická fikstúra.
+Obe zachovávajú ochranné testy po vyčistení dema; nemenia syntetický benchmark.

@@ -91,7 +91,7 @@ async function main() {
     const datasets = (await (await browser.newContext()).request.get(base + '/api/datasets')).json();
     const catalog = (await datasets).datasets;
     assert.equal(new Set(catalog.map(item => item.id)).size, catalog.length);
-    assert(catalog.find(item => item.id === 'european_government_debt').supported);
+    assert(catalog.find(item => item.id === 'european_government_debt_quickstart').supported);
     report.recovery = { staleIncident: true, unavailableCatalog: true, uniqueDatasetIds: true, datasets: catalog.length };
     assert.deepEqual(report.errors, [], 'Browser errors');
     report.passed = true;

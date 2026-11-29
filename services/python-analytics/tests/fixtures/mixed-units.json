@@ -1,0 +1,2113 @@
+{
+  "data": {
+    "title": "Synthetic mixed measurement scales regression",
+    "sources": [
+      {
+        "id": "mixed",
+        "description": "dataset:synthetic-mixed;rows=300/300;target=value;timestamp=synthetic;target_kind=numeric",
+        "records": [
+          {
+            "id": "MIX-000",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "EUR",
+            "value": 99333.56305988893,
+            "country": "A"
+          },
+          {
+            "id": "MIX-001",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "national currency",
+            "value": 1991994.112790165,
+            "country": "A"
+          },
+          {
+            "id": "MIX-002",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "percent GDP",
+            "value": 45.62514094962583,
+            "country": "B"
+          },
+          {
+            "id": "MIX-003",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "EUR",
+            "value": 100592.9142852396,
+            "country": "D"
+          },
+          {
+            "id": "MIX-004",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "national currency",
+            "value": 1993704.6324733547,
+            "country": "B"
+          },
+          {
+            "id": "MIX-005",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "percent GDP",
+            "value": 56.82746130775398,
+            "country": "C"
+          },
+          {
+            "id": "MIX-006",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "EUR",
+            "value": 100689.34180057603,
+            "country": "B"
+          },
+          {
+            "id": "MIX-007",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "national currency",
+            "value": 1993089.1523866372,
+            "country": "D"
+          },
+          {
+            "id": "MIX-008",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "percent GDP",
+            "value": 53.30322523828725,
+            "country": "C"
+          },
+          {
+            "id": "MIX-009",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "EUR",
+            "value": 99351.72519285862,
+            "country": "B"
+          },
+          {
+            "id": "MIX-010",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "national currency",
+            "value": 1995374.4169418793,
+            "country": "C"
+          },
+          {
+            "id": "MIX-011",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "percent GDP",
+            "value": 54.24665620199257,
+            "country": "C"
+          },
+          {
+            "id": "MIX-012",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "EUR",
+            "value": 100144.6217253011,
+            "country": "D"
+          },
+          {
+            "id": "MIX-013",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "national currency",
+            "value": 2018389.5710096443,
+            "country": "A"
+          },
+          {
+            "id": "MIX-014",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "percent GDP",
+            "value": 44.437019201235834,
+            "country": "A"
+          },
+          {
+            "id": "MIX-015",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "EUR",
+            "value": 100302.93778636146,
+            "country": "C"
+          },
+          {
+            "id": "MIX-016",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "national currency",
+            "value": 1987821.2297427002,
+            "country": "A"
+          },
+          {
+            "id": "MIX-017",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "percent GDP",
+            "value": 44.37844584856964,
+            "country": "D"
+          },
+          {
+            "id": "MIX-018",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "EUR",
+            "value": 100554.38390230831,
+            "country": "C"
+          },
+          {
+            "id": "MIX-019",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "national currency",
+            "value": 1996735.6804410615,
+            "country": "D"
+          },
+          {
+            "id": "MIX-020",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "percent GDP",
+            "value": 49.508914693168414,
+            "country": "C"
+          },
+          {
+            "id": "MIX-021",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "EUR",
+            "value": 100256.38274774661,
+            "country": "C"
+          },
+          {
+            "id": "MIX-022",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "national currency",
+            "value": 2005872.4229107816,
+            "country": "A"
+          },
+          {
+            "id": "MIX-023",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "percent GDP",
+            "value": 61.549262272046306,
+            "country": "C"
+          },
+          {
+            "id": "MIX-024",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "EUR",
+            "value": 99223.59061196406,
+            "country": "B"
+          },
+          {
+            "id": "MIX-025",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "national currency",
+            "value": 1987599.8839063668,
+            "country": "C"
+          },
+          {
+            "id": "MIX-026",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "percent GDP",
+            "value": 48.81037533346829,
+            "country": "C"
+          },
+          {
+            "id": "MIX-027",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "EUR",
+            "value": 101059.05368963353,
+            "country": "C"
+          },
+          {
+            "id": "MIX-028",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "national currency",
+            "value": 1998191.0333864214,
+            "country": "D"
+          },
+          {
+            "id": "MIX-029",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "percent GDP",
+            "value": 45.84389011781563,
+            "country": "D"
+          },
+          {
+            "id": "MIX-030",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "EUR",
+            "value": 100366.68647728296,
+            "country": "C"
+          },
+          {
+            "id": "MIX-031",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "national currency",
+            "value": 1985222.6405492648,
+            "country": "C"
+          },
+          {
+            "id": "MIX-032",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "percent GDP",
+            "value": 58.04368004014998,
+            "country": "D"
+          },
+          {
+            "id": "MIX-033",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "EUR",
+            "value": 100193.78238783473,
+            "country": "A"
+          },
+          {
+            "id": "MIX-034",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "national currency",
+            "value": 2000480.0829615828,
+            "country": "A"
+          },
+          {
+            "id": "MIX-035",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "percent GDP",
+            "value": 51.18243836908824,
+            "country": "C"
+          },
+          {
+            "id": "MIX-036",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "EUR",
+            "value": 98677.12945519538,
+            "country": "C"
+          },
+          {
+            "id": "MIX-037",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "national currency",
+            "value": 1982637.1014822712,
+            "country": "A"
+          },
+          {
+            "id": "MIX-038",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "percent GDP",
+            "value": 44.93155693263954,
+            "country": "B"
+          },
+          {
+            "id": "MIX-039",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "EUR",
+            "value": 101646.75928994289,
+            "country": "C"
+          },
+          {
+            "id": "MIX-040",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "national currency",
+            "value": 1988756.989694423,
+            "country": "A"
+          },
+          {
+            "id": "MIX-041",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "percent GDP",
+            "value": 51.353614407800436,
+            "country": "D"
+          },
+          {
+            "id": "MIX-042",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "EUR",
+            "value": 99988.64159562183,
+            "country": "C"
+          },
+          {
+            "id": "MIX-043",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "national currency",
+            "value": 2001635.3433587274,
+            "country": "D"
+          },
+          {
+            "id": "MIX-044",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "percent GDP",
+            "value": 44.405213534945474,
+            "country": "B"
+          },
+          {
+            "id": "MIX-045",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "EUR",
+            "value": 99732.67954270545,
+            "country": "C"
+          },
+          {
+            "id": "MIX-046",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "national currency",
+            "value": 1999049.5379112072,
+            "country": "A"
+          },
+          {
+            "id": "MIX-047",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "percent GDP",
+            "value": 52.46097287923891,
+            "country": "A"
+          },
+          {
+            "id": "MIX-048",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "EUR",
+            "value": 98823.47541039578,
+            "country": "C"
+          },
+          {
+            "id": "MIX-049",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "national currency",
+            "value": 2019693.487700615,
+            "country": "C"
+          },
+          {
+            "id": "MIX-050",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "percent GDP",
+            "value": 45.16499691336977,
+            "country": "A"
+          },
+          {
+            "id": "MIX-051",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "EUR",
+            "value": 99170.10580293303,
+            "country": "A"
+          },
+          {
+            "id": "MIX-052",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "national currency",
+            "value": 2004206.8355104816,
+            "country": "C"
+          },
+          {
+            "id": "MIX-053",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "percent GDP",
+            "value": 47.22677112684949,
+            "country": "D"
+          },
+          {
+            "id": "MIX-054",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "EUR",
+            "value": 100724.89343114011,
+            "country": "D"
+          },
+          {
+            "id": "MIX-055",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "national currency",
+            "value": 1994976.42261767,
+            "country": "B"
+          },
+          {
+            "id": "MIX-056",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "percent GDP",
+            "value": 50.179596752381386,
+            "country": "A"
+          },
+          {
+            "id": "MIX-057",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "EUR",
+            "value": 99328.07256476024,
+            "country": "B"
+          },
+          {
+            "id": "MIX-058",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "national currency",
+            "value": 2023331.5600843572,
+            "country": "B"
+          },
+          {
+            "id": "MIX-059",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "percent GDP",
+            "value": 49.85224727323057,
+            "country": "A"
+          },
+          {
+            "id": "MIX-060",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "EUR",
+            "value": 100170.51446046898,
+            "country": "B"
+          },
+          {
+            "id": "MIX-061",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "national currency",
+            "value": 2001797.4333681592,
+            "country": "C"
+          },
+          {
+            "id": "MIX-062",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "percent GDP",
+            "value": 50.30789986601041,
+            "country": "C"
+          },
+          {
+            "id": "MIX-063",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "EUR",
+            "value": 101081.9267308458,
+            "country": "B"
+          },
+          {
+            "id": "MIX-064",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "national currency",
+            "value": 1999309.0807381887,
+            "country": "A"
+          },
+          {
+            "id": "MIX-065",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "percent GDP",
+            "value": 49.075692734156455,
+            "country": "A"
+          },
+          {
+            "id": "MIX-066",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "EUR",
+            "value": 100573.73393827706,
+            "country": "A"
+          },
+          {
+            "id": "MIX-067",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "national currency",
+            "value": 1995033.0017873207,
+            "country": "C"
+          },
+          {
+            "id": "MIX-068",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "percent GDP",
+            "value": 49.79696052114582,
+            "country": "C"
+          },
+          {
+            "id": "MIX-069",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "EUR",
+            "value": 99156.47554223894,
+            "country": "A"
+          },
+          {
+            "id": "MIX-070",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "national currency",
+            "value": 1984187.6734191745,
+            "country": "D"
+          },
+          {
+            "id": "MIX-071",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "percent GDP",
+            "value": 50.0679445538011,
+            "country": "A"
+          },
+          {
+            "id": "MIX-072",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "EUR",
+            "value": 98860.52499064124,
+            "country": "A"
+          },
+          {
+            "id": "MIX-073",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "national currency",
+            "value": 1993853.5875526664,
+            "country": "A"
+          },
+          {
+            "id": "MIX-074",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "percent GDP",
+            "value": 56.25125044294832,
+            "country": "C"
+          },
+          {
+            "id": "MIX-075",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "EUR",
+            "value": 100161.18519066369,
+            "country": "C"
+          },
+          {
+            "id": "MIX-076",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "national currency",
+            "value": 1992954.3149786354,
+            "country": "C"
+          },
+          {
+            "id": "MIX-077",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "percent GDP",
+            "value": 43.17824149677156,
+            "country": "A"
+          },
+          {
+            "id": "MIX-078",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "EUR",
+            "value": 101115.66624504977,
+            "country": "B"
+          },
+          {
+            "id": "MIX-079",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "national currency",
+            "value": 1989446.1574525742,
+            "country": "D"
+          },
+          {
+            "id": "MIX-080",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "percent GDP",
+            "value": 51.637364273280774,
+            "country": "C"
+          },
+          {
+            "id": "MIX-081",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "EUR",
+            "value": 99419.63485011985,
+            "country": "D"
+          },
+          {
+            "id": "MIX-082",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "national currency",
+            "value": 1993793.5430967456,
+            "country": "B"
+          },
+          {
+            "id": "MIX-083",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "percent GDP",
+            "value": 53.571047842556546,
+            "country": "D"
+          },
+          {
+            "id": "MIX-084",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "EUR",
+            "value": 100110.50824188415,
+            "country": "A"
+          },
+          {
+            "id": "MIX-085",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "national currency",
+            "value": 2008498.5199790015,
+            "country": "B"
+          },
+          {
+            "id": "MIX-086",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "percent GDP",
+            "value": 50.027637136450075,
+            "country": "C"
+          },
+          {
+            "id": "MIX-087",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "EUR",
+            "value": 100698.57298615636,
+            "country": "D"
+          },
+          {
+            "id": "MIX-088",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "national currency",
+            "value": 2009428.954921424,
+            "country": "A"
+          },
+          {
+            "id": "MIX-089",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "percent GDP",
+            "value": 51.56733151521077,
+            "country": "C"
+          },
+          {
+            "id": "MIX-090",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "EUR",
+            "value": 99549.14003926204,
+            "country": "B"
+          },
+          {
+            "id": "MIX-091",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "national currency",
+            "value": 1997624.8475279508,
+            "country": "D"
+          },
+          {
+            "id": "MIX-092",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "percent GDP",
+            "value": 49.56165344726537,
+            "country": "D"
+          },
+          {
+            "id": "MIX-093",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "EUR",
+            "value": 99822.11639627942,
+            "country": "D"
+          },
+          {
+            "id": "MIX-094",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "national currency",
+            "value": 1992681.9661310124,
+            "country": "B"
+          },
+          {
+            "id": "MIX-095",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "percent GDP",
+            "value": 43.39531784759709,
+            "country": "C"
+          },
+          {
+            "id": "MIX-096",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "EUR",
+            "value": 100189.12104199766,
+            "country": "B"
+          },
+          {
+            "id": "MIX-097",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "national currency",
+            "value": 1998038.0749979445,
+            "country": "B"
+          },
+          {
+            "id": "MIX-098",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "percent GDP",
+            "value": 46.7219704586167,
+            "country": "A"
+          },
+          {
+            "id": "MIX-099",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "EUR",
+            "value": 99899.68174068889,
+            "country": "C"
+          },
+          {
+            "id": "MIX-100",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "national currency",
+            "value": 2006776.0436928184,
+            "country": "D"
+          },
+          {
+            "id": "MIX-101",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "percent GDP",
+            "value": 51.38676742150245,
+            "country": "C"
+          },
+          {
+            "id": "MIX-102",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "EUR",
+            "value": 98419.9844583184,
+            "country": "C"
+          },
+          {
+            "id": "MIX-103",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "national currency",
+            "value": 2017631.7342740092,
+            "country": "A"
+          },
+          {
+            "id": "MIX-104",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "percent GDP",
+            "value": 50.04134027847642,
+            "country": "A"
+          },
+          {
+            "id": "MIX-105",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "EUR",
+            "value": 101552.3099015195,
+            "country": "A"
+          },
+          {
+            "id": "MIX-106",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "national currency",
+            "value": 2011564.3389476682,
+            "country": "C"
+          },
+          {
+            "id": "MIX-107",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "percent GDP",
+            "value": 53.591882194652484,
+            "country": "C"
+          },
+          {
+            "id": "MIX-108",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "EUR",
+            "value": 101239.11341024138,
+            "country": "C"
+          },
+          {
+            "id": "MIX-109",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "national currency",
+            "value": 1998669.4297579448,
+            "country": "B"
+          },
+          {
+            "id": "MIX-110",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "percent GDP",
+            "value": 57.97792100014778,
+            "country": "C"
+          },
+          {
+            "id": "MIX-111",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "EUR",
+            "value": 100777.82945489575,
+            "country": "D"
+          },
+          {
+            "id": "MIX-112",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "national currency",
+            "value": 2002355.0167993538,
+            "country": "C"
+          },
+          {
+            "id": "MIX-113",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "percent GDP",
+            "value": 52.228344660428355,
+            "country": "B"
+          },
+          {
+            "id": "MIX-114",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "EUR",
+            "value": 101648.61072264895,
+            "country": "C"
+          },
+          {
+            "id": "MIX-115",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "national currency",
+            "value": 2013624.233859331,
+            "country": "A"
+          },
+          {
+            "id": "MIX-116",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "percent GDP",
+            "value": 53.1669922124668,
+            "country": "D"
+          },
+          {
+            "id": "MIX-117",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "EUR",
+            "value": 101237.51487901651,
+            "country": "A"
+          },
+          {
+            "id": "MIX-118",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "national currency",
+            "value": 2000777.97385124,
+            "country": "C"
+          },
+          {
+            "id": "MIX-119",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "percent GDP",
+            "value": 47.06850404038025,
+            "country": "D"
+          },
+          {
+            "id": "MIX-120",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "EUR",
+            "value": 99067.20551166097,
+            "country": "B"
+          },
+          {
+            "id": "MIX-121",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "national currency",
+            "value": 1985777.6656101965,
+            "country": "B"
+          },
+          {
+            "id": "MIX-122",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "percent GDP",
+            "value": 51.990533073485906,
+            "country": "C"
+          },
+          {
+            "id": "MIX-123",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "EUR",
+            "value": 98506.17076998841,
+            "country": "C"
+          },
+          {
+            "id": "MIX-124",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "national currency",
+            "value": 1998652.3691467296,
+            "country": "C"
+          },
+          {
+            "id": "MIX-125",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "percent GDP",
+            "value": 46.464626595498665,
+            "country": "B"
+          },
+          {
+            "id": "MIX-126",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "EUR",
+            "value": 100152.11327997112,
+            "country": "B"
+          },
+          {
+            "id": "MIX-127",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "national currency",
+            "value": 2003604.4036821183,
+            "country": "C"
+          },
+          {
+            "id": "MIX-128",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "percent GDP",
+            "value": 51.82068098329001,
+            "country": "A"
+          },
+          {
+            "id": "MIX-129",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "EUR",
+            "value": 99591.46642841163,
+            "country": "A"
+          },
+          {
+            "id": "MIX-130",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "national currency",
+            "value": 2000957.519868922,
+            "country": "D"
+          },
+          {
+            "id": "MIX-131",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "percent GDP",
+            "value": 52.67078741973379,
+            "country": "A"
+          },
+          {
+            "id": "MIX-132",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "EUR",
+            "value": 100793.0722070441,
+            "country": "B"
+          },
+          {
+            "id": "MIX-133",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "national currency",
+            "value": 1996471.0289259707,
+            "country": "D"
+          },
+          {
+            "id": "MIX-134",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "percent GDP",
+            "value": 49.56366527084023,
+            "country": "A"
+          },
+          {
+            "id": "MIX-135",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "EUR",
+            "value": 98640.8903758574,
+            "country": "C"
+          },
+          {
+            "id": "MIX-136",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "national currency",
+            "value": 2017309.3015767422,
+            "country": "A"
+          },
+          {
+            "id": "MIX-137",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "percent GDP",
+            "value": 52.26296857138335,
+            "country": "B"
+          },
+          {
+            "id": "MIX-138",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "EUR",
+            "value": 98168.24191352047,
+            "country": "C"
+          },
+          {
+            "id": "MIX-139",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "national currency",
+            "value": 2008762.5377019905,
+            "country": "D"
+          },
+          {
+            "id": "MIX-140",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "percent GDP",
+            "value": 52.28103143540204,
+            "country": "A"
+          },
+          {
+            "id": "MIX-141",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "EUR",
+            "value": 99248.2800505475,
+            "country": "A"
+          },
+          {
+            "id": "MIX-142",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "national currency",
+            "value": 2001016.9516396949,
+            "country": "B"
+          },
+          {
+            "id": "MIX-143",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "percent GDP",
+            "value": 55.971488426632845,
+            "country": "D"
+          },
+          {
+            "id": "MIX-144",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "EUR",
+            "value": 99616.64092922372,
+            "country": "D"
+          },
+          {
+            "id": "MIX-145",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "national currency",
+            "value": 2005913.6112544911,
+            "country": "C"
+          },
+          {
+            "id": "MIX-146",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "percent GDP",
+            "value": 44.181023079419646,
+            "country": "B"
+          },
+          {
+            "id": "MIX-147",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "EUR",
+            "value": 99941.4886154955,
+            "country": "C"
+          },
+          {
+            "id": "MIX-148",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "national currency",
+            "value": 2000109.1212032717,
+            "country": "D"
+          },
+          {
+            "id": "MIX-149",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "percent GDP",
+            "value": 45.99933844950325,
+            "country": "D"
+          },
+          {
+            "id": "MIX-150",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "EUR",
+            "value": 100116.19091386949,
+            "country": "D"
+          },
+          {
+            "id": "MIX-151",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "national currency",
+            "value": 2002045.476594178,
+            "country": "D"
+          },
+          {
+            "id": "MIX-152",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "percent GDP",
+            "value": 50.41041781882163,
+            "country": "B"
+          },
+          {
+            "id": "MIX-153",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "EUR",
+            "value": 99789.94410266551,
+            "country": "A"
+          },
+          {
+            "id": "MIX-154",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "national currency",
+            "value": 1993217.799449669,
+            "country": "D"
+          },
+          {
+            "id": "MIX-155",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "percent GDP",
+            "value": 51.560032104091995,
+            "country": "A"
+          },
+          {
+            "id": "MIX-156",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "EUR",
+            "value": 100572.66001296863,
+            "country": "C"
+          },
+          {
+            "id": "MIX-157",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "national currency",
+            "value": 2006831.6198275161,
+            "country": "B"
+          },
+          {
+            "id": "MIX-158",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "percent GDP",
+            "value": 47.15329373163717,
+            "country": "D"
+          },
+          {
+            "id": "MIX-159",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "EUR",
+            "value": 101270.03972373363,
+            "country": "D"
+          },
+          {
+            "id": "MIX-160",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "national currency",
+            "value": 1999621.4476058315,
+            "country": "D"
+          },
+          {
+            "id": "MIX-161",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "percent GDP",
+            "value": 45.27051557770136,
+            "country": "C"
+          },
+          {
+            "id": "MIX-162",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "EUR",
+            "value": 99470.28215802925,
+            "country": "A"
+          },
+          {
+            "id": "MIX-163",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "national currency",
+            "value": 2000102.6403267642,
+            "country": "D"
+          },
+          {
+            "id": "MIX-164",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "percent GDP",
+            "value": 54.227554869640706,
+            "country": "A"
+          },
+          {
+            "id": "MIX-165",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "EUR",
+            "value": 99148.98041753609,
+            "country": "D"
+          },
+          {
+            "id": "MIX-166",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "national currency",
+            "value": 2014601.837000003,
+            "country": "B"
+          },
+          {
+            "id": "MIX-167",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "percent GDP",
+            "value": 52.53903352769768,
+            "country": "A"
+          },
+          {
+            "id": "MIX-168",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "EUR",
+            "value": 98471.80837364368,
+            "country": "B"
+          },
+          {
+            "id": "MIX-169",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "national currency",
+            "value": 2000276.7268560198,
+            "country": "C"
+          },
+          {
+            "id": "MIX-170",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "percent GDP",
+            "value": 56.01026807648142,
+            "country": "B"
+          },
+          {
+            "id": "MIX-171",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "EUR",
+            "value": 98780.7626519404,
+            "country": "D"
+          },
+          {
+            "id": "MIX-172",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "national currency",
+            "value": 1982036.7346973973,
+            "country": "B"
+          },
+          {
+            "id": "MIX-173",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "percent GDP",
+            "value": 50.891807984345625,
+            "country": "B"
+          },
+          {
+            "id": "MIX-174",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "EUR",
+            "value": 100590.39006094939,
+            "country": "D"
+          },
+          {
+            "id": "MIX-175",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "national currency",
+            "value": 2013468.9925443493,
+            "country": "C"
+          },
+          {
+            "id": "MIX-176",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "percent GDP",
+            "value": 58.03448897830265,
+            "country": "C"
+          },
+          {
+            "id": "MIX-177",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "EUR",
+            "value": 100339.69191327061,
+            "country": "D"
+          },
+          {
+            "id": "MIX-178",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "national currency",
+            "value": 1981828.0562188087,
+            "country": "B"
+          },
+          {
+            "id": "MIX-179",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "percent GDP",
+            "value": 42.43195366654118,
+            "country": "D"
+          },
+          {
+            "id": "MIX-180",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "EUR",
+            "value": 100877.68394367624,
+            "country": "D"
+          },
+          {
+            "id": "MIX-181",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "national currency",
+            "value": 2003131.3921099617,
+            "country": "D"
+          },
+          {
+            "id": "MIX-182",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "percent GDP",
+            "value": 50.30676460146446,
+            "country": "B"
+          },
+          {
+            "id": "MIX-183",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "EUR",
+            "value": 100527.2790764977,
+            "country": "A"
+          },
+          {
+            "id": "MIX-184",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "national currency",
+            "value": 2005699.0749925133,
+            "country": "D"
+          },
+          {
+            "id": "MIX-185",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "percent GDP",
+            "value": 50.19587138582298,
+            "country": "B"
+          },
+          {
+            "id": "MIX-186",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "EUR",
+            "value": 99781.27382476367,
+            "country": "B"
+          },
+          {
+            "id": "MIX-187",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "national currency",
+            "value": 1993831.5757272884,
+            "country": "B"
+          },
+          {
+            "id": "MIX-188",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "percent GDP",
+            "value": 47.92961387189467,
+            "country": "D"
+          },
+          {
+            "id": "MIX-189",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "EUR",
+            "value": 100529.21841166081,
+            "country": "A"
+          },
+          {
+            "id": "MIX-190",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "national currency",
+            "value": 2005676.6207236212,
+            "country": "C"
+          },
+          {
+            "id": "MIX-191",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "percent GDP",
+            "value": 50.57726473760157,
+            "country": "A"
+          },
+          {
+            "id": "MIX-192",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "EUR",
+            "value": 99471.3845102163,
+            "country": "D"
+          },
+          {
+            "id": "MIX-193",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "national currency",
+            "value": 2012378.706869584,
+            "country": "C"
+          },
+          {
+            "id": "MIX-194",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "percent GDP",
+            "value": 50.31035036954034,
+            "country": "A"
+          },
+          {
+            "id": "MIX-195",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "EUR",
+            "value": 100280.28002671739,
+            "country": "D"
+          },
+          {
+            "id": "MIX-196",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "national currency",
+            "value": 1974892.5010695886,
+            "country": "C"
+          },
+          {
+            "id": "MIX-197",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "percent GDP",
+            "value": 40.17361148334522,
+            "country": "A"
+          },
+          {
+            "id": "MIX-198",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "EUR",
+            "value": 101284.2306303252,
+            "country": "B"
+          },
+          {
+            "id": "MIX-199",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "national currency",
+            "value": 1999677.5148599816,
+            "country": "A"
+          },
+          {
+            "id": "MIX-200",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "percent GDP",
+            "value": 51.83068687449987,
+            "country": "A"
+          },
+          {
+            "id": "MIX-201",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "EUR",
+            "value": 98948.39662386286,
+            "country": "C"
+          },
+          {
+            "id": "MIX-202",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "national currency",
+            "value": 1997987.3894755365,
+            "country": "B"
+          },
+          {
+            "id": "MIX-203",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "percent GDP",
+            "value": 36.8106255933341,
+            "country": "B"
+          },
+          {
+            "id": "MIX-204",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "EUR",
+            "value": 99063.30823536558,
+            "country": "D"
+          },
+          {
+            "id": "MIX-205",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "national currency",
+            "value": 1992422.9638391584,
+            "country": "C"
+          },
+          {
+            "id": "MIX-206",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "percent GDP",
+            "value": 49.75430804937918,
+            "country": "D"
+          },
+          {
+            "id": "MIX-207",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "EUR",
+            "value": 100113.97057850071,
+            "country": "D"
+          },
+          {
+            "id": "MIX-208",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "national currency",
+            "value": 1997965.5043315366,
+            "country": "D"
+          },
+          {
+            "id": "MIX-209",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "percent GDP",
+            "value": 55.44172401826711,
+            "country": "D"
+          },
+          {
+            "id": "MIX-210",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "EUR",
+            "value": 99457.44279552727,
+            "country": "A"
+          },
+          {
+            "id": "MIX-211",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "national currency",
+            "value": 1996451.5960880432,
+            "country": "C"
+          },
+          {
+            "id": "MIX-212",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "percent GDP",
+            "value": 48.89743736172971,
+            "country": "A"
+          },
+          {
+            "id": "MIX-213",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "EUR",
+            "value": 99111.2469160323,
+            "country": "B"
+          },
+          {
+            "id": "MIX-214",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "national currency",
+            "value": 1992625.9352429023,
+            "country": "C"
+          },
+          {
+            "id": "MIX-215",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "percent GDP",
+            "value": 52.24620204870821,
+            "country": "A"
+          },
+          {
+            "id": "MIX-216",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "EUR",
+            "value": 100290.77283749527,
+            "country": "D"
+          },
+          {
+            "id": "MIX-217",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "national currency",
+            "value": 2001739.3286081543,
+            "country": "A"
+          },
+          {
+            "id": "MIX-218",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "percent GDP",
+            "value": 54.644553922179696,
+            "country": "C"
+          },
+          {
+            "id": "MIX-219",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "EUR",
+            "value": 100077.28496482098,
+            "country": "B"
+          },
+          {
+            "id": "MIX-220",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "national currency",
+            "value": 2006074.459883243,
+            "country": "A"
+          },
+          {
+            "id": "MIX-221",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "percent GDP",
+            "value": 55.00495081870128,
+            "country": "D"
+          },
+          {
+            "id": "MIX-222",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "EUR",
+            "value": 98800.66158486735,
+            "country": "D"
+          },
+          {
+            "id": "MIX-223",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "national currency",
+            "value": 1992360.1077411838,
+            "country": "C"
+          },
+          {
+            "id": "MIX-224",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "percent GDP",
+            "value": 50.383564616917376,
+            "country": "B"
+          },
+          {
+            "id": "MIX-225",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "EUR",
+            "value": 99663.034945247,
+            "country": "D"
+          },
+          {
+            "id": "MIX-226",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "national currency",
+            "value": 2007666.632035321,
+            "country": "A"
+          },
+          {
+            "id": "MIX-227",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "percent GDP",
+            "value": 45.21939492462423,
+            "country": "D"
+          },
+          {
+            "id": "MIX-228",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "EUR",
+            "value": 99965.75935690811,
+            "country": "D"
+          },
+          {
+            "id": "MIX-229",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "national currency",
+            "value": 2002274.763660248,
+            "country": "A"
+          },
+          {
+            "id": "MIX-230",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "percent GDP",
+            "value": 50.22295436134208,
+            "country": "C"
+          },
+          {
+            "id": "MIX-231",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "EUR",
+            "value": 99563.79973945972,
+            "country": "B"
+          },
+          {
+            "id": "MIX-232",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "national currency",
+            "value": 1997066.7649976206,
+            "country": "C"
+          },
+          {
+            "id": "MIX-233",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "percent GDP",
+            "value": 48.90444308452111,
+            "country": "C"
+          },
+          {
+            "id": "MIX-234",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "EUR",
+            "value": 100212.70952834046,
+            "country": "A"
+          },
+          {
+            "id": "MIX-235",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "national currency",
+            "value": 1988236.1095648452,
+            "country": "C"
+          },
+          {
+            "id": "MIX-236",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "percent GDP",
+            "value": 44.79319336301984,
+            "country": "B"
+          },
+          {
+            "id": "MIX-237",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "EUR",
+            "value": 102372.61424673248,
+            "country": "B"
+          },
+          {
+            "id": "MIX-238",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "national currency",
+            "value": 1987071.460882815,
+            "country": "A"
+          },
+          {
+            "id": "MIX-239",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "percent GDP",
+            "value": 63.331312924713245,
+            "country": "C"
+          },
+          {
+            "id": "MIX-240",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "EUR",
+            "value": 100403.2028324455,
+            "country": "A"
+          },
+          {
+            "id": "MIX-241",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "national currency",
+            "value": 2005246.2560917744,
+            "country": "A"
+          },
+          {
+            "id": "MIX-242",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "percent GDP",
+            "value": 51.04756845469369,
+            "country": "C"
+          },
+          {
+            "id": "MIX-243",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "EUR",
+            "value": 101371.99934186273,
+            "country": "B"
+          },
+          {
+            "id": "MIX-244",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "national currency",
+            "value": 2001234.2183477646,
+            "country": "A"
+          },
+          {
+            "id": "MIX-245",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "percent GDP",
+            "value": 47.58048526002544,
+            "country": "C"
+          },
+          {
+            "id": "MIX-246",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "EUR",
+            "value": 98469.38796144103,
+            "country": "B"
+          },
+          {
+            "id": "MIX-247",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "national currency",
+            "value": 1999336.2920660467,
+            "country": "C"
+          },
+          {
+            "id": "MIX-248",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "percent GDP",
+            "value": 42.02809596745788,
+            "country": "C"
+          },
+          {
+            "id": "MIX-249",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "EUR",
+            "value": 100802.19872721285,
+            "country": "B"
+          },
+          {
+            "id": "MIX-250",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "national currency",
+            "value": 1996532.0488398853,
+            "country": "D"
+          },
+          {
+            "id": "MIX-251",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "percent GDP",
+            "value": 41.317976920549526,
+            "country": "D"
+          },
+          {
+            "id": "MIX-252",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "EUR",
+            "value": 101701.4128420393,
+            "country": "C"
+          },
+          {
+            "id": "MIX-253",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "national currency",
+            "value": 2013156.2575192992,
+            "country": "A"
+          },
+          {
+            "id": "MIX-254",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "percent GDP",
+            "value": 53.37291049521014,
+            "country": "A"
+          },
+          {
+            "id": "MIX-255",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "EUR",
+            "value": 100068.6224432906,
+            "country": "C"
+          },
+          {
+            "id": "MIX-256",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "national currency",
+            "value": 1998509.1265703004,
+            "country": "C"
+          },
+          {
+            "id": "MIX-257",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "percent GDP",
+            "value": 57.43473067755175,
+            "country": "D"
+          },
+          {
+            "id": "MIX-258",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "EUR",
+            "value": 99821.97076465526,
+            "country": "D"
+          },
+          {
+            "id": "MIX-259",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "national currency",
+            "value": 2007771.8125572314,
+            "country": "D"
+          },
+          {
+            "id": "MIX-260",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "percent GDP",
+            "value": 52.113143542405574,
+            "country": "D"
+          },
+          {
+            "id": "MIX-261",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "EUR",
+            "value": 99231.93117497712,
+            "country": "C"
+          },
+          {
+            "id": "MIX-262",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "national currency",
+            "value": 2004201.5206286763,
+            "country": "D"
+          },
+          {
+            "id": "MIX-263",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "percent GDP",
+            "value": 60.12241766903388,
+            "country": "B"
+          },
+          {
+            "id": "MIX-264",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "EUR",
+            "value": 100694.87335153858,
+            "country": "C"
+          },
+          {
+            "id": "MIX-265",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "national currency",
+            "value": 1992988.9125410726,
+            "country": "B"
+          },
+          {
+            "id": "MIX-266",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "percent GDP",
+            "value": 47.06280572552444,
+            "country": "C"
+          },
+          {
+            "id": "MIX-267",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "EUR",
+            "value": 101233.18555620537,
+            "country": "D"
+          },
+          {
+            "id": "MIX-268",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "national currency",
+            "value": 1975535.3481211255,
+            "country": "C"
+          },
+          {
+            "id": "MIX-269",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "percent GDP",
+            "value": 51.5048350184801,
+            "country": "C"
+          },
+          {
+            "id": "MIX-270",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "EUR",
+            "value": 100619.61746320454,
+            "country": "D"
+          },
+          {
+            "id": "MIX-271",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "national currency",
+            "value": 2001353.1581987941,
+            "country": "D"
+          },
+          {
+            "id": "MIX-272",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "percent GDP",
+            "value": 46.90970830441857,
+            "country": "B"
+          },
+          {
+            "id": "MIX-273",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "EUR",
+            "value": 100326.91180544722,
+            "country": "C"
+          },
+          {
+            "id": "MIX-274",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "national currency",
+            "value": 2009458.4915567688,
+            "country": "C"
+          },
+          {
+            "id": "MIX-275",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "percent GDP",
+            "value": 61.06126810461807,
+            "country": "D"
+          },
+          {
+            "id": "MIX-276",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "EUR",
+            "value": 100443.49864262433,
+            "country": "C"
+          },
+          {
+            "id": "MIX-277",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "national currency",
+            "value": 2007426.3469415684,
+            "country": "D"
+          },
+          {
+            "id": "MIX-278",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "percent GDP",
+            "value": 53.565819364391444,
+            "country": "B"
+          },
+          {
+            "id": "MIX-279",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "EUR",
+            "value": 100387.90147335328,
+            "country": "C"
+          },
+          {
+            "id": "MIX-280",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "national currency",
+            "value": 2001799.7170514762,
+            "country": "A"
+          },
+          {
+            "id": "MIX-281",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "percent GDP",
+            "value": 52.13565774956175,
+            "country": "A"
+          },
+          {
+            "id": "MIX-282",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "EUR",
+            "value": 98688.58582437152,
+            "country": "C"
+          },
+          {
+            "id": "MIX-283",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "national currency",
+            "value": 1994267.616012344,
+            "country": "D"
+          },
+          {
+            "id": "MIX-284",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "percent GDP",
+            "value": 46.476472764484036,
+            "country": "A"
+          },
+          {
+            "id": "MIX-285",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "EUR",
+            "value": 99445.8492734069,
+            "country": "D"
+          },
+          {
+            "id": "MIX-286",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "national currency",
+            "value": 1993805.2468789457,
+            "country": "B"
+          },
+          {
+            "id": "MIX-287",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "percent GDP",
+            "value": 47.23135649245272,
+            "country": "D"
+          },
+          {
+            "id": "MIX-288",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "EUR",
+            "value": 99106.68395375837,
+            "country": "B"
+          },
+          {
+            "id": "MIX-289",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "national currency",
+            "value": 2006200.3556137555,
+            "country": "C"
+          },
+          {
+            "id": "MIX-290",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "percent GDP",
+            "value": 44.20335340340927,
+            "country": "A"
+          },
+          {
+            "id": "MIX-291",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "EUR",
+            "value": 99934.84030805815,
+            "country": "D"
+          },
+          {
+            "id": "MIX-292",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "national currency",
+            "value": 1995366.0552046422,
+            "country": "D"
+          },
+          {
+            "id": "MIX-293",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "percent GDP",
+            "value": 50.32571665711126,
+            "country": "C"
+          },
+          {
+            "id": "MIX-294",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "EUR",
+            "value": 98237.65085403393,
+            "country": "A"
+          },
+          {
+            "id": "MIX-295",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "national currency",
+            "value": 2003570.8747680613,
+            "country": "C"
+          },
+          {
+            "id": "MIX-296",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "percent GDP",
+            "value": 44.7490979652446,
+            "country": "C"
+          },
+          {
+            "id": "MIX-297",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "EUR",
+            "value": 100161.90752815038,
+            "country": "A"
+          },
+          {
+            "id": "MIX-298",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "national currency",
+            "value": 1994662.515262754,
+            "country": "B"
+          },
+          {
+            "id": "MIX-299",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "measure": "percent GDP",
+            "value": 50.30790004993523,
+            "country": "D"
+          }
+        ]
+      }
+    ]
+  }
+}

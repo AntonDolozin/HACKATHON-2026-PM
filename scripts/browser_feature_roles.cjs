@@ -1,4 +1,4 @@
-/* Dedicated QA stack only; uses the bundled aviation incident table. */
+/* Dedicated QA stack only; imports an archived-schema regression fixture. */
 const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
 const fs=require('node:fs/promises');
@@ -13,10 +13,11 @@ async function main(){
   page.on('pageerror',e=>report.errors.push(e.message));
   await page.goto(base+'/predictions',{waitUntil:'networkidle'});
   await page.waitForFunction(()=>!document.getElementById('sample').disabled);
-  await page.locator('#dataset').selectOption('global_aviation_industry_2010-2026-aviation_incidents');
-  await page.locator('#dataset-target').selectOption('is_fatal');
-  await page.locator('#load-dataset').click();
-  await page.waitForFunction(()=>document.getElementById('notice').textContent.includes('sampled records')&&!document.getElementById('analyze').disabled);
+  const fixture=JSON.parse(await fs.readFile(path.join(__dirname,'../services/python-analytics/tests/fixtures/aviation-incidents.json'),'utf8'));
+  await page.locator('#sample').click();
+  await page.waitForFunction(()=>document.getElementById('title').value&&!document.getElementById('analyze').disabled);
+  await page.locator('details').first().locator('summary').click();
+  await page.locator('#payload').fill(JSON.stringify(fixture));
   await page.locator('#analyze').click();
   await page.waitForFunction(()=>document.getElementById('notice').textContent.includes('Analysis saved'),null,{timeout:75000});
   const id=(await page.locator('#revision').innerText()).split(' · ')[0];
