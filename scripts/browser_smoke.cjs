@@ -33,7 +33,7 @@ async function main() {
       assert.equal(await page.locator('.sidebar [data-nav="analysis"]').count(), 1);
       assert.equal(await page.locator('.sidebar [data-nav="statistics"], .sidebar [data-nav="predictions"]').count(), 0);
       const layout = await page.evaluate(() => {
-        const input = document.querySelector('.incident-workspace > .incident-card').getBoundingClientRect();
+        const input = document.querySelector('#analysis-input').getBoundingClientRect();
         const results = document.querySelector('.incident-results').getBoundingClientRect();
         return { stacked: results.top >= input.bottom, aligned: Math.abs(input.left - results.left) < 2, sameWidth: Math.abs(input.width - results.width) < 2 };
       });

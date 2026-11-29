@@ -12,8 +12,9 @@
                     <div class="incident-actions"><button id="export-analysis" class="secondary" type="button">Export current analysis</button><button id="refresh-analysis" class="secondary" type="button">Reload saved revision</button></div>
                     <div id="notice" class="incident-notice" role="status" aria-live="polite" hidden></div>
                     <div class="incident-workspace">
-                        <section id="analysis-input" class="incident-card incident-input">
-                            <h3>1. Choose your input</h3>
+                        <section id="analysis-input" class="incident-input">
+                            <h3 class="results-heading">1. Choose your input</h3>
+                            <div class="incident-card">
                             <div class="incident-actions">
                                 <button id="new-input" class="secondary" type="button">New empty incident</button>
                                 <button id="sample" class="secondary" type="button">Load VIP churn sample</button>
@@ -80,6 +81,7 @@
                                 </form>
                             </details>
                             <p id="input-summary" class="incident-hint">Load an example or import a file to begin.</p>
+                            </div>
                         </section>
                         <div id="analysis-results" class="incident-results" role="region" aria-label="Analysis results" tabindex="-1">
                             <h3 class="results-heading">2. Results</h3>
