@@ -73,6 +73,7 @@ class FrontendPagesTest {
         mvc.perform(get("/statistics")).andExpect(status().isOk())
                 .andExpect(content().string(containsString("href=\"/analysis\"")))
                 .andExpect(content().string(not(containsString("data-nav=\"statistics\""))))
+                .andExpect(content().string(not(containsString("data-nav=\"predictions\""))))
                 .andExpect(content().string(containsString("aria-label=\"Search saved cases\"")))
                 .andExpect(content().string(containsString("Enable JavaScript to load the project API")));
     }
@@ -98,6 +99,8 @@ class FrontendPagesTest {
         org.junit.jupiter.api.Assertions.assertTrue(html.contains("title=\"Analysis\""));
         assertEquals(1, html.split("data-nav=\"analysis\"", -1).length - 1);
         org.junit.jupiter.api.Assertions.assertFalse(html.contains("data-nav=\"incident-analysis\""));
+        org.junit.jupiter.api.Assertions.assertFalse(html.contains("data-nav=\"statistics\""));
+        org.junit.jupiter.api.Assertions.assertFalse(html.contains("data-nav=\"predictions\""));
         java.util.regex.Matcher header = java.util.regex.Pattern.compile("<header\\b.*?</header>", java.util.regex.Pattern.DOTALL).matcher(html);
         org.junit.jupiter.api.Assertions.assertTrue(header.find());
         org.junit.jupiter.api.Assertions.assertFalse(header.group().contains("data-refresh-cases"));

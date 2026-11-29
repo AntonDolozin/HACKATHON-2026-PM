@@ -12,6 +12,7 @@ public class PageController {
         return "index";
     }
 
+    // Keep existing bookmarks while exposing one analysis workspace.
     @GetMapping({"/analysis", "/statistics", "/predictions"})
     public String analysis(Model model) {
         model.addAttribute("title", "Analysis");

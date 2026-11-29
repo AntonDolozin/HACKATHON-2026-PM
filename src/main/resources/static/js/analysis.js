@@ -22,6 +22,7 @@
   }
   function updateMutationControls() {
     const canAppend = !!savedId && !dirty && !busy;
+    if ($('view-results')) $('view-results').disabled = busy || !(lastStatistics || lastDiagnosis);
     for (const id of ['append-evidence', 'append-source']) if ($(id)) $(id).disabled = !canAppend;
     if ($('refresh-analysis')) $('refresh-analysis').disabled = busy || !savedId;
     if ($('export-analysis')) $('export-analysis').disabled = busy || !current;
@@ -597,6 +598,10 @@
     }
   }));
   $('refresh-analysis')?.addEventListener('click', () => task(reloadCurrent));
+  $('view-results')?.addEventListener('click', () => {
+    $('analysis-results').scrollIntoView({behavior:'smooth',block:'start'});
+    $('analysis-results').focus({preventScroll:true});
+  });
   async function appendRecord(kind, body) {
     if (!savedId || dirty) throw new Error('Save or load an unedited incident before appending records.');
     const id = savedId;

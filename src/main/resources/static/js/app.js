@@ -121,16 +121,16 @@
     catch{target.classList.add('unavailable');target.querySelector('span').textContent='Services unavailable · retry Refresh';}
   }
   const analysisViews=new Set(['analysis','statistics','predictions','incident-analysis']);
-  function route(){const hash=location.hash.slice(1);if(names[hash])return hash;return location.pathname.endsWith('/analysis')?'analysis':location.pathname.endsWith('/statistics')?'statistics':location.pathname.endsWith('/predictions')?'predictions':names[document.body.dataset.page]?document.body.dataset.page:'overview';}
+  function route(){const hash=location.hash.slice(1);if(names[hash])return hash;return /\/(?:analysis|statistics|predictions)\/?$/.test(location.pathname)?'analysis':names[document.body.dataset.page]?document.body.dataset.page:'overview';}
   function navigate(next, push = true) {
     view=analysisViews.has(next)?'analysis':names[next]?next:'overview';
     for(const name of ['overview','investigations','sources'])$(name+'-view').hidden=view!==name;
     $('incident-analysis').hidden=!analysisViews.has(view);
     all('[data-nav]').forEach(el=>{const on=el.dataset.nav===view;el.classList.toggle('active',on);if(on)el.setAttribute('aria-current','page');else el.removeAttribute('aria-current');});
-    $('breadcrumb').textContent=names[view];$('page-title').textContent={overview:'Your evidence. A clearer explanation.',investigations:'Saved questions. Traceable answers.',analysis:'What does your data support?',sources:'Sources behind your investigations.','incident-analysis':'From an incident to an explanation.'}[view];
-    $('page-subtitle').textContent=analysisViews.has(view)?'Choose your data, then explore statistics, measured relationships and supporting explanations.':'Browse your saved cases, explore a sample, or start with your own data.';
+    $('breadcrumb').textContent=names[view];$('page-title').textContent={overview:'Your evidence. A clearer explanation.',investigations:'Saved questions. Traceable answers.',analysis:'From data to a clearer conclusion.',sources:'Sources behind your investigations.','incident-analysis':'From an incident to an explanation.'}[view];
+    $('page-subtitle').textContent=analysisViews.has(view)?'Load your data, then explore statistics, relationships and conclusions in one place.':'Browse your saved cases, explore a sample, or start with your own data.';
     $('new-investigation').hidden=false;
-    if(push){const path=location.protocol==='file:'?'#'+view:view==='overview'?base:view==='analysis'?base+view:base+'#'+view;history.pushState({view},'',path);}
+    if(push){const path=location.protocol==='file:'?'#'+view:view==='overview'?base:view==='analysis'?base+'analysis':base+'#'+view;history.pushState({view},'',path);}
     if(push&&analysisViews.has(view))$('page-title').focus({preventScroll:true});
   }
   async function bridge(){const api=window.SignalSenseAnalysis;if(!api)throw Error('The analysis interface is not ready. Refresh this page.');await api.ready;return api;}
