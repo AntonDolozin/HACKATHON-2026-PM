@@ -1,0 +1,37 @@
+SIGNAL & SENSE • PREZENTÁCIA 2
+Celkový časový plán: 4:00
+
+1. Klienti odišli. Čo nám uniklo?
+0:00–0:25
+
+Predstavte si, že prémioví klienti začnú zatvárať účty. Prvá odpoveď znie logicky: konkurencia ponúkla lepší úrok. Ale čo ak je táto odpoveď nesprávna? Signal & Sense spája finančné a prevádzkové dáta, porovnáva vysvetlenia a pri každom závere ukazuje dôkazy. Na syntetickom príbehu vám ukážeme, prečo sa oplatí pozrieť aj mimo prvého dashboardu.
+
+2. Prvá hypotéza zlyhá na časovej osi
+0:25–1:00
+
+V našom ukážkovom prípade vidíme štyri uzavreté účty. Bežné vysvetlenie ich spojí s vyšším úrokom u konkurencie. Lenže časová os prezradí problém: účty sa zatvárali jedenásteho a dvanásteho novembra, zatiaľ čo konkurenčná sadzba sa zvýšila až štrnásteho. Neskoršia udalosť nemôže vysvetliť skorší odchod. Pôvodnú hypotézu preto neschováme. Zachováme ju a ukážeme aj záznam, ktorý ju spochybňuje. Potom hľadáme vysvetlenie, ktoré zodpovedá poradiu udalostí.
+
+3. Dôkazy vytvoria súvislú stopu
+1:00–1:45
+
+Skutočne zaujímavá stopa sa objaví až po prepojení piatich zdrojov. Počas údržby platobnej brány boli trom klientom zamietnuté platby. Nasledovali doručené notifikácie o zamietnutí a do dvadsiatich štyroch hodín tí istí klienti zavreli účty. Nie je to iba podobný graf. Pre každého klienta vieme ukázať konkrétny záznam údržby, transakciu, notifikáciu a uzavretie účtu. Zo pätnástich záznamov vzniknú tri prepojené klientske stopy. Štvrtý odchod zostáva nevysvetlený. Výsledok preto označujeme ako najlepšie podloženú hypotézu v dodaných dátach, nie ako dokázanú príčinu všetkých odchodov.
+
+4. Keď dôkaz chýba, povieme to
+1:45–2:20
+
+Teraz z toho istého prípadu odstránime notifikácie. Bez tohto článku už nestačí vedieť, že existoval výpadok aj odchod klienta. Výsledok sa zmení na nedostatok dát a systém nevymyslí náhradný záver. Rovnako porovnáva protidôkazy, hlási problémy s kvalitou a odlišuje neobvyklú hodnotu od automatického vysvetlenia. Toto je dôležitá vlastnosť: neistotu nepovažujeme za chybu používateľského rozhrania. Je to informácia o tom, čo treba získať alebo preveriť ďalej.
+
+5. Vyberte dáta. Spustite analýzu.
+2:20–3:00
+
+Používateľ nemusí začínať s prázdnou stránkou. Má pripravené finančné scenáre aj katalóg datasetov s filtrami CSV a JSON. Vyberie dáta, skontroluje vstup a uloží prípad. Backend vypočíta štatistiku, korelácie a porovná vysvetlenia. Výsledok sa dá rozbaliť až po pôvodný záznam; odkazy na dôkazy nie sú iba dekorácia. Súčasťou sú aj chýbajúce informácie a alternatívne hypotézy. Pri tabuľkových dátach výslovne hovoríme o asociáciách, nie o presnosti predikcie. Celý postup sa dá uložiť a výsledky exportovať.
+
+6. Prepojený prototyp
+3:00–3:35
+
+Za webom je prepojený prototyp. Java riadi API a validáciu, Python vykonáva analytiku a Redis uchováva prípady aj výsledky. Výsledok patrí ku konkrétnej revízii vstupu. Keď pridáme dôkaz alebo zdroj, revízia sa zmení a starý výsledok sa prestane zobrazovať ako aktuálny. Rozhranie zároveň rozlišuje živý výpočet od označených ukážkových odpovedí. Základné vysvetlenie stojí na transparentných pravidlách. Netvrdíme, že sme zmerali presnosť na reprezentatívnych dátach alebo dokázali kauzalitu.
+
+7. Za každým záverom musí byť stopa
+3:35–4:00
+
+Hodnota Signal & Sense nie je v ďalšom čísle na dashboarde. Je v odpovedi, ktorú si vieme skontrolovať: čo ju podporuje, čo jej odporuje a čo ešte nevieme. Našou ambíciou je skrátiť cestu k lepšie podloženej otázke a ďalšiemu prevereniu. Za každým záverom má zostať stopa. Ukážme si prvý prípad.
