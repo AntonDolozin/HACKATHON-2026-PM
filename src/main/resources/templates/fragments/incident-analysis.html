@@ -23,30 +23,48 @@
                             <p class="incident-hint">The sample is synthetic. JSON accepts the shared analysis format. CSV needs id, source, timestamp and observation columns.</p>
                             <div class="input-config-grid">
                             <div class="input-source-settings">
+                            <h4 class="input-group-heading">Dataset settings</h4>
+                            <div class="input-field">
                             <label for="dataset">Local dataset</label>
                             <select id="dataset"><option value="">Loading datasets…</option></select>
+                            </div>
+                            <div class="dataset-outcome-grid">
+                            <div class="input-field">
                             <label for="dataset-target">Outcome column <span class="incident-hint">optional · auto-detected from the file</span></label>
                             <select id="dataset-target"><option value="">Auto-detect</option></select>
+                            </div>
+                            <div class="input-field">
                             <label for="dataset-target-kind">Outcome type</label>
                             <select id="dataset-target-kind">
                                 <option value="">Auto-detect</option>
                                 <option value="numeric">Numeric measure (price, amount, rate)</option>
                                 <option value="categorical">Classes (fraud, churn, category codes)</option>
                             </select>
+                            </div>
+                            </div>
                             <div class="incident-actions"><button id="load-dataset" class="secondary" type="button">Load dataset</button></div>
                             <p class="incident-hint">Samples up to 300 rows from CSV or JSON files in the analytics dataset folder. Results are observational associations, not proof of cause.</p>
                             </div>
                             <div class="input-case-settings">
+                            <h4 class="input-group-heading">Incident details</h4>
+                            <div class="input-field">
                             <label for="incident">Saved incidents</label>
                             <div class="incident-row"><select id="incident"><option value="">Choose an incident…</option></select><button id="load" class="secondary" type="button">Load</button></div>
                             <button id="more-incidents" class="secondary" type="button" hidden>Load more incidents</button>
                             <p id="revision" class="incident-hint">No incident selected.</p>
+                            </div>
+                            <div class="input-field">
                             <label for="title">Incident title</label>
                             <input id="title" type="text" placeholder="What needs explaining?" maxlength="500">
+                            </div>
+                            <div class="input-field">
                             <label for="symptoms">Observed symptoms <span class="incident-hint">one per line</span></label>
                             <textarea id="symptoms" rows="3" placeholder="What changed?"></textarea>
+                            </div>
+                            <div class="input-field">
                             <label for="hypothesis">Initial explanation</label>
                             <input id="hypothesis" type="text" placeholder="What do you suspect?">
+                            </div>
                             </div>
                             </div>
                             <details>
