@@ -5,14 +5,13 @@
   const all = selector => [...document.querySelectorAll(selector)];
   const base = document.body.dataset.base || '/';
   const cases = new Map();
-  const watchKey = 'signal-sense-saved-incident-watchlist';
-  let watch = new Set(), nextCursor = null, pageLoading = false, listReady = false;
+  let datasets = [], starters = [], datasetFormat = 'all', datasetSearch = '', datasetSort = 'name';
+  let nextCursor = null, pageLoading = false, listReady = false;
   let selected = null, query = '', kind = 'all', view = 'overview', listError = null;
-  try { const ids = JSON.parse(localStorage.getItem(watchKey) || '[]'); if (Array.isArray(ids)) watch = new Set(ids.filter(id => typeof id === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(id))); } catch { /* Watchlist is optional. */ }
   function node(tag, text, className) { const el = document.createElement(tag); if (text != null) el.textContent = String(text); if (className) el.className = className; return el; }
   function button(text, action, className = 'secondary') { const el = node('button', text, className); el.type = 'button'; el.dataset.action = action; return el; }
   const records = c => (c.evidence || []).length + (c.sources || []).reduce((sum, source) => sum + (source.records || []).length, 0);
-  const names = {overview:'Overview',investigations:'Investigations',statistics:'Statistics',predictions:'Predictions',sources:'Data sources',watchlist:'Watchlist','incident-analysis':'Analyze incident'};
+  const names = {overview:'Overview',investigations:'Investigations',statistics:'Statistics',predictions:'Predictions',sources:'Data sources','incident-analysis':'Analyze incident'};
   function toast(message) { $('toast').textContent = message; $('toast').classList.add('visible'); clearTimeout(toast.timer); toast.timer = setTimeout(() => $('toast').classList.remove('visible'), 3500); }
   function notice(message, retry = false) { const el = $('workspace-notice'); el.replaceChildren(); el.hidden = !message; if (message) el.append(node('span',message)); if (retry) el.append(button('Retry connection', 'refresh')); }
   async function get(path, onResponse) {
@@ -27,7 +26,7 @@
   }
   function errorText(error) { return (error.name === 'AbortError' ? 'The server did not respond in time.' : error.message || 'Could not reach the project API.') + (error.requestId ? ' Request ID: '+error.requestId : ''); }
   function list() { return [...cases.values()].sort((a,b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')) || a.id.localeCompare(b.id)); }
-  function empty(title, description) { const el = node('div', null, 'empty-state'); el.append(node('h3',title),node('p',description)); el.append(button('New incident','new')); return el; }
+  function empty(title, description) { const el = node('div', null, 'empty-state'); el.append(node('h3',title),node('p',description)); el.append(button('New incident','new'),button('Explore financial examples','show-starters')); return el; }
   function card(c) {
     const card = node('article',null,'case-card'+(selected?.id===c.id?' active':''));
     const open = node('button',null,'case-open'); open.type='button'; open.dataset.caseId=c.id;
@@ -35,8 +34,57 @@
     open.append(top,node('strong',c.title,'case-name'),node('span',(c.symptoms||[]).join(' · ')||'No symptoms recorded.','case-summary'));
     const stats=node('span',null,'connected-case-meta');stats.append(node('span',records(c)+' records'),node('span',(c.sources||[]).length+' structured sources'),node('span','Revision '+c.revision));open.append(stats);
     const foot=node('div',null,'case-footer');const stamp=new Date(c.updatedAt);foot.append(node('span',Number.isNaN(stamp.getTime())?'Saved case':stamp.toLocaleString('en-GB')));
-    const star=button(watch.has(c.id)?'★':'☆','watch','case-watch');star.dataset.watchId=c.id;star.setAttribute('aria-label',(watch.has(c.id)?'Remove ':'Save ')+c.title+(watch.has(c.id)?' from':' to')+' watchlist');star.setAttribute('aria-pressed',String(watch.has(c.id)));foot.append(star);
     card.append(open,foot);return card;
+  }
+  function renderDatasets() {
+    const visible = datasets.filter(item => (datasetFormat === 'all' || item.format === datasetFormat)
+      && `${item.file} ${item.id} ${(item.columns || []).join(' ')}`.toLowerCase().includes(datasetSearch));
+    visible.sort((a,b) => datasetSort === 'rows' ? (b.rows || 0) - (a.rows || 0) || a.file.localeCompare(b.file)
+      : datasetSort === 'format' ? a.format.localeCompare(b.format) || a.file.localeCompare(b.file) : a.file.localeCompare(b.file));
+    $('dataset-count').textContent = `${visible.length} of ${datasets.length} datasets`;
+    all('[data-format]').forEach(el => el.setAttribute('aria-pressed', String(el.dataset.format === datasetFormat)));
+    const library = $('dataset-library'); library.replaceChildren();
+    for (const item of visible) {
+      const card = node('article', null, 'dataset-card');
+      const top = node('div', null, 'dataset-card-top');
+      top.append(node('span', item.format.toUpperCase(), 'file-format format-'+item.format), node('span', item.file.startsWith('synthetic_') ? 'Synthetic finance data' : 'Project dataset', 'dataset-origin'));
+      const heading = item.file.replace(/\.[^.]+$/, '').replace(/^synthetic_/, '').replace(/[_-]+/g, ' ');
+      card.append(top, node('h3', heading.charAt(0).toUpperCase()+heading.slice(1)), node('p', item.file, 'dataset-filename'));
+      const meta = node('div', null, 'dataset-card-meta');
+      meta.append(node('span', `${Number(item.rows || 0).toLocaleString('en-GB')} records`), node('span', `${(item.columns || []).length} columns`), node('span', `${Math.max(1, Math.ceil((item.sizeBytes ?? item.size_bytes ?? 0)/1024))} KB`));
+      card.append(meta);
+      const columns = node('details', null, 'dataset-columns');columns.append(node('summary','Preview columns'));
+      columns.append(node('p', (item.columns || []).join(' · ') || 'No readable columns.'));card.append(columns);
+      if (!item.supported) card.append(node('p',item.reason || 'This format is not available for analysis.','dataset-warning'));
+      const use = button(item.supported ? 'Use dataset →' : 'Not available','use-dataset','primary');use.dataset.datasetId=item.id;use.disabled=!item.supported;card.append(use);library.append(card);
+    }
+    if (!visible.length) { const box=node('div',null,'empty-state');box.append(node('h3','No datasets match this view.'),node('p','Try another format or search for a different file or column.'),button('Clear filters','clear-dataset-filters'));library.append(box); }
+  }
+  async function loadCatalog() {
+    const status=$('dataset-library-status');status.hidden=true;$('dataset-library').setAttribute('aria-busy','true');
+    try { const body=await get('/api/datasets');if(!Array.isArray(body?.datasets))throw Error('Dataset catalog returned an unexpected response.');datasets=body.datasets;renderDatasets(); }
+    catch(error){status.hidden=false;status.textContent='Dataset library is unavailable. '+errorText(error)+' Use Refresh library to retry.';if(!datasets.length)$('dataset-library').replaceChildren();}
+    finally{$('dataset-library').setAttribute('aria-busy','false');}
+  }
+  async function loadStarters() {
+    try {
+      const body=await get('/samples/finance-scenarios.json');starters=body.scenarios || [];
+      const target=$('starter-cases');target.replaceChildren();
+      starters.forEach((scenario,index)=>{
+        const card=node('article',null,'case-card starter-card');const top=node('div',null,'case-top');top.append(node('span',String(index+1).padStart(2,'0'),'sector-icon '+(index===1?'blue':index===2?'lilac':'mint')),node('span',scenario.tag));
+        card.append(top,node('h3',scenario.title),node('p',scenario.description),node('span',`${records(scenario.data)} records · ${(scenario.data.sources||[]).length} sources · Synthetic input`,'starter-card-meta'));
+        const use=button('Explore scenario →','scenario','scenario-button');use.dataset.scenarioId=scenario.id;card.append(use);target.append(card);
+      });
+    }catch(error){$('starter-cases').replaceChildren(node('p','The starter cases could not be loaded. Refresh this page to try again.','empty-state'));}
+  }
+  async function useStarter(id) {
+    const scenario=starters.find(item=>item.id===id);if(!scenario)return;
+    try {const api=await bridge();navigate('incident-analysis');await api.loadInput(scenario.data,'this synthetic scenario');}
+    catch(error){notice(errorText(error),true);}
+  }
+  async function useDataset(id) {
+    try {const api=await bridge();navigate('incident-analysis');await api.loadDataset(id);}
+    catch(error){notice(errorText(error),true);}
   }
   function sourceGroups() {
     const groups=new Map();
@@ -48,11 +96,11 @@
     $('metric-cases').textContent=listReady?String(loaded.length):'—';$('metric-records').textContent=listReady?String(loaded.reduce((sum,c)=>sum+records(c),0)):'—';$('metric-sources').textContent=listReady?String(sources.length):'—';
     $('metric-page-note').textContent=!listReady?'Waiting for the saved-case list':nextCursor?'Loaded cases only · more pages available':'All listed cases loaded';
     $('metric-selected').textContent=selected?.title||'No case selected';$('metric-revision').textContent=selected?'Revision '+selected.revision+' · '+selected.id:'Load a saved case to inspect its revision';
-    $('loaded-case-count').textContent=loaded.length;$('watch-count').textContent=watch.size;
+    $('loaded-case-count').textContent=loaded.length;
     const matching=loaded.filter(c=>(c.title+' '+c.id+' '+(c.symptoms||[]).join(' ')).toLowerCase().includes(query)&&(kind==='all'||kind==='sources'&&(c.sources||[]).length||kind==='evidence'&&!(c.sources||[]).length));
     $('case-count').textContent=matching.length;
-    for(const [id,items] of [['recent-cases',loaded.slice(0,3)],['case-cards',matching],['watchlist-cards',loaded.filter(c=>watch.has(c.id))]]){
-      const target=$(id);target.replaceChildren(...items.map(card));if(!items.length)target.append(empty(id==='watchlist-cards'?'No loaded cases on your watchlist.':!listReady?'Saved cases are not available yet.':'No matching saved investigations.',id==='watchlist-cards'?'The watchlist stores IDs on this device. Load more cases or open an investigation to save it.':listError?'Retry the connection. Cached entries, when present, are not silently replaced with demo data.':'Create a case, load the VIP sample, or choose a dataset to begin.'));
+    for(const [id,items] of [['recent-cases',loaded.slice(0,3)],['case-cards',matching]]){
+      const target=$(id);target.replaceChildren(...items.map(card));if(!items.length)target.append(empty(!listReady?'Saved cases are not available yet.':'No matching saved investigations.',listError?'Retry the connection. Cached entries, when present, are not silently replaced with demo data.':'Create a case, load the VIP sample, or choose a dataset to begin.'));
     }
     $('more-cases').hidden=!nextCursor;$('more-cases').disabled=pageLoading;$('case-page-note').textContent=nextCursor?'More cases are available. Counts cover loaded pages only.':listReady?'End of the loaded case list.':'';
     $('source-count').textContent=sources.length+' source labels';$('source-list').replaceChildren(...sources.map(s=>{const row=node('article',null,'source-row');const text=node('div');text.append(node('h3',s.name),node('p',s.count+' records across '+s.cases.size+' loaded cases · source ID '+s.id));row.append(node('span','◇','sector-icon mint'),text,node('span','Stored input','pill green'));return row;}));if(!sources.length)$('source-list').append(empty('No stored sources yet.','Sources appear after a case is saved with evidence or structured records.'));
@@ -77,10 +125,10 @@
   function route(){const hash=location.hash.slice(1);if(names[hash])return hash;return location.pathname.endsWith('/statistics')?'statistics':location.pathname.endsWith('/predictions')?'predictions':names[document.body.dataset.page]?document.body.dataset.page:'overview';}
   function navigate(next, push = true) {
     view=names[next]?next:'overview';
-    for(const name of ['overview','investigations','sources','watchlist'])$(name+'-view').hidden=view!==name;
+    for(const name of ['overview','investigations','sources'])$(name+'-view').hidden=view!==name;
     $('incident-analysis').hidden=!analysisViews.has(view);
     all('[data-nav]').forEach(el=>{const on=el.dataset.nav===view;el.classList.toggle('active',on);if(on)el.setAttribute('aria-current','page');else el.removeAttribute('aria-current');});
-    $('breadcrumb').textContent=names[view];$('page-title').textContent={overview:'Your evidence. A clearer explanation.',investigations:'Saved questions. Traceable answers.',statistics:'Measure the supplied evidence.',predictions:'Compare competing explanations.',sources:'Sources behind your investigations.',watchlist:'Keep your next question close.','incident-analysis':'From an incident to an explanation.'}[view];
+    $('breadcrumb').textContent=names[view];$('page-title').textContent={overview:'Your evidence. A clearer explanation.',investigations:'Saved questions. Traceable answers.',statistics:'Measure the supplied evidence.',predictions:'Compare competing explanations.',sources:'Sources behind your investigations.','incident-analysis':'From an incident to an explanation.'}[view];
     $('page-subtitle').textContent=analysisViews.has(view)?'Load, save and analyze records using the project API. Results are tied to their stored revision.':'Actual saved input from the project backend. Counts cover the loaded pages.';
     $('new-investigation').hidden=false;
     if(push){const path=location.protocol==='file:'?'#'+view:view==='overview'?base:view==='statistics'||view==='predictions'?base+view:base+'#'+view;history.pushState({view},'',path);}
@@ -96,12 +144,20 @@
     if(target.hasAttribute('data-open-incident-analysis')){event.preventDefault();navigate('incident-analysis');return;}
     if(target.dataset.caseId){openCase(target.dataset.caseId);return;}
     const action=target.dataset.action;
-    if(target.hasAttribute('data-refresh-cases')||action==='refresh'){loadCases();refreshHealth();bridge().then(api=>api.refresh()).catch(error=>notice(errorText(error),true));}
+    if(target.hasAttribute('data-refresh-cases')||action==='refresh'){loadCases();refreshHealth();loadCatalog();bridge().then(api=>api.refresh()).catch(error=>notice(errorText(error),true));}
     if(action==='new')newCase();
-    if(action==='watch'){const id=target.dataset.watchId;watch.has(id)?watch.delete(id):watch.add(id);try{localStorage.setItem(watchKey,JSON.stringify([...watch]));}catch{toast('Watchlist changes are kept in memory for this session.');}render();}
+    if(action==='show-starters'){navigate('overview');$('starter-cases').scrollIntoView({behavior:'smooth',block:'center'});}
+    if(action==='finance-datasets'){datasetFormat='all';datasetSearch='synthetic_';$('dataset-search').value=datasetSearch;renderDatasets();navigate('sources');}
+    if(action==='scenario')useStarter(target.dataset.scenarioId);
+    if(action==='use-dataset')useDataset(target.dataset.datasetId);
+    if(action==='refresh-datasets')loadCatalog();
+    if(action==='clear-dataset-filters'){datasetFormat='all';datasetSearch='';$('dataset-search').value='';renderDatasets();}
+    if(target.dataset.format){datasetFormat=target.dataset.format;renderDatasets();}
   });
   $('new-investigation').addEventListener('click',newCase);$('more-cases').addEventListener('click',()=>loadCases(true));
   $('search').addEventListener('input',e=>{query=e.target.value.toLowerCase();render();});$('case-kind').addEventListener('change',e=>{kind=e.target.value;render();});
+  $('dataset-search').addEventListener('input',e=>{datasetSearch=e.target.value.toLowerCase();renderDatasets();});
+  $('dataset-sort').addEventListener('change',e=>{datasetSort=e.target.value;renderDatasets();});
   $('help').addEventListener('click',method);$('sidebar-method').addEventListener('click',method);document.querySelector('.close-dialog').addEventListener('click',()=>$('dialog').close());
   document.addEventListener('signal:incident',event=>{selected=event.detail.incident||null;if(selected)cases.set(selected.id,selected);render();});
   document.addEventListener('signal:service',event=>{const target=$('connection-status');target.querySelector('span').textContent=event.detail.label;target.classList.toggle('unavailable',!event.detail.ready);});
@@ -109,5 +165,5 @@
   $('footer-data-label').textContent='Connected records · analysis mode labelled in results';
   navigate(route(),false);render();
   if(location.protocol==='file:'){notice('Open this workspace through the running Java app (Docker default: http://localhost:18080). A file preview cannot access the project API.');return;}
-  loadCases();refreshHealth();
+  loadCases();refreshHealth();loadCatalog();loadStarters();
 })();

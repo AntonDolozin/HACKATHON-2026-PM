@@ -30,9 +30,10 @@ async function runChecks(fs, vm, projectRoot) {
   analysisRoot.querySelectorAll=s=>[...ids.values()].filter(el=>s.split(',').includes(el.tagName.toLowerCase()));
   const close=new Element('button');close.className='close-dialog';main.append(close);
   const status=ids.get('connection-status');status.append(new Element('span'));
-  const nav=['overview','investigations','statistics','predictions','sources','watchlist','incident-analysis'].map(v=>{const el=new Element('a');el.dataset.nav=v;return el;});
+  const nav=['overview','investigations','statistics','predictions','sources','incident-analysis'].map(v=>{const el=new Element('a');el.dataset.nav=v;return el;});
   const source=await fs.readFile(projectRoot+'/src/main/resources/static/js/app.js','utf8');
   const engine=await fs.readFile(projectRoot+'/src/main/resources/static/js/analysis.js','utf8');
+  const starterPayload=JSON.parse((await fs.readFile(projectRoot+'/src/main/resources/static/samples/finance-scenarios.json','utf8')).trim());
   const first={id:'INC-1',title:'Stored finance case',symptoms:['Revenue fell'],initialHypothesis:{title:'A change in demand'},evidence:[{id:'E1',source:'filing',timestamp:'2026-11-29T12:00:00Z',observation:'Revenue fell 4%'}],sources:[],revision:1,updatedAt:'2026-11-29T12:00:00Z'};
   const second={...first,id:'INC-2',title:'Second page case'};
   let stored={incidentId:'INC-1',revision:1,statistics:null,diagnosis:null}, counter=2, failStats=false, changeRevision=false;
@@ -49,7 +50,8 @@ async function runChecks(fs, vm, projectRoot) {
       if(path==='/api/health/ready')data={status:'UP',components:{python:{mode:'live',status:'UP'},redis:{status:'UP'}}};
       else if(path==='/api/incidents'&&!payload){data=[first];headers['X-Next-Cursor']='page-2';}
       else if(path.includes('/api/incidents?after='))data=[second];
-      else if(path==='/api/datasets')data={datasets:[{id:'finance.csv',rows:20,columns:['amount','churn'],supported:true}]};
+      else if(path==='/api/datasets')data={datasets:[{id:'finance.csv',file:'finance.csv',format:'csv',rows:20,size_bytes:2048,columns:['amount','churn'],supported:true},{id:'risk',file:'risk.json',format:'json',rows:40,size_bytes:4096,columns:['amount','risk'],supported:true}]};
+      else if(path==='/samples/finance-scenarios.json')data=starterPayload;
       else if(path==='/api/datasets/request')data={data:{title:'Loaded dataset',symptoms:[],sources:[{id:'dataset',records:[]}],evidence:[]}};
       else if(path==='/api/samples/vip-churn')data={data:{title:'VIP sample',symptoms:['Closures'],sources:[],evidence:[]}};
       else if(path==='/api/imports')data={data:{title:'Imported',symptoms:[],sources:[],evidence:[]}};
@@ -68,6 +70,18 @@ async function runChecks(fs, vm, projectRoot) {
   await context.window.SignalSenseAnalysis.ready;
   for(let n=0;n<10;n++)await Promise.resolve();
   check('Overview loads saved API cases and actual record counts',ids.get('metric-cases').textContent==='1'&&ids.get('metric-records').textContent==='1');
+  check('Watchlist is removed from templates and rendered cards',!markup.toLowerCase().includes('watchlist')&&!ids.get('case-cards').walk().some(el=>el.dataset.watchId));
+  check('Three labelled finance scenarios populate the overview',ids.get('starter-cases').textContent.includes('Why are premium clients leaving?')&&ids.get('starter-cases').walk().filter(el=>el.dataset.scenarioId).length===3);
+  check('Data sources contains actual CSV and JSON catalog entries',ids.get('dataset-library').textContent.includes('finance.csv')&&ids.get('dataset-library').textContent.includes('risk.json'));
+  const selectFormat=async format=>{const target=new Element('button');target.dataset.format=format;for(const fn of documentEvents.get('click')||[])fn({target,preventDefault(){}});for(let n=0;n<20;n++)await Promise.resolve();};
+  await selectFormat('csv');
+  check('CSV filter only shows CSV datasets',ids.get('dataset-library').textContent.includes('finance.csv')&&!ids.get('dataset-library').textContent.includes('risk.json'));
+  await selectFormat('json');
+  check('JSON filter only shows JSON datasets',ids.get('dataset-library').textContent.includes('risk.json')&&!ids.get('dataset-library').textContent.includes('finance.csv'));
+  await selectFormat('all');ids.get('dataset-search').value='churn';await ids.get('dataset-search').fire('input');
+  check('Dataset search includes column names',ids.get('dataset-count').textContent==='1 of 2 datasets');
+  ids.get('dataset-search').value='';await ids.get('dataset-search').fire('input');ids.get('dataset-sort').value='rows';await ids.get('dataset-sort').fire('change');
+  check('Dataset sorting uses actual record counts',ids.get('dataset-library').children[0].textContent.includes('risk.json'));
   check('Overview labels partial pagination counts',ids.get('metric-page-note').textContent.includes('more pages'));
   await context.window.dashboard.loadCases(true);
   check('Next cursor loads the next API page',requests.some(r=>r.path==='/api/incidents?after=page-2')&&ids.get('metric-cases').textContent==='2');
@@ -116,7 +130,9 @@ async function runChecks(fs, vm, projectRoot) {
   ids.get('title').value='Unsaved changes';await ids.get('title').fire('input');context.window.confirm=()=>false;
   await context.window.SignalSenseAnalysis.newIncident();
   check('Unsaved edits are preserved when replacement is cancelled',ids.get('title').value==='Unsaved changes');context.window.confirm=()=>true;
-  for(const page of ['statistics','predictions','sources','watchlist','overview'])context.window.dashboard.navigate(page,false);
+  await context.window.SignalSenseAnalysis.loadInput(starterPayload.scenarios[0].data,'synthetic input');
+  check('A starter case loads actual unsaved evidence without inventing results',ids.get('title').value===starterPayload.scenarios[0].data.title&&ids.get('mode').textContent==='No analysis yet');
+  for(const page of ['statistics','predictions','sources','overview'])context.window.dashboard.navigate(page,false);
   check('All navigation views share the same backend workflow',ids.get('breadcrumb').textContent==='Overview');
   return {passed:results.length,checks:results};
 }

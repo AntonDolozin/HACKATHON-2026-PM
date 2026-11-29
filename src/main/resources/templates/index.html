@@ -44,7 +44,6 @@
   <a class="nav-item" href="/statistics" th:href="@{/statistics}" data-nav="statistics"><span aria-hidden="true">▥</span><span>Statistics</span></a>
   <a class="nav-item" href="/predictions" th:href="@{/predictions}" data-nav="predictions"><span aria-hidden="true">⑂</span><span>Predictions</span></a>
   <a class="nav-item" href="/#sources" th:href="@{/#sources}" data-nav="sources"><span aria-hidden="true">◇</span><span>Data sources</span></a>
-  <a class="nav-item" href="/#watchlist" th:href="@{/#watchlist}" data-nav="watchlist"><span aria-hidden="true">☆</span><span>Watchlist</span><b id="watch-count" class="nav-count">0</b></a>
   <a class="nav-item" href="/#incident-analysis" th:href="@{/#incident-analysis}" data-nav="incident-analysis"><span aria-hidden="true">＋</span><span>Analyze incident</span></a>
 </nav>
         <div class="sidebar-bottom">
@@ -67,6 +66,12 @@
             </section>
             <div id="workspace-notice" class="incident-notice" role="status" aria-live="polite" hidden></div>
             <section id="overview-view">
+                <section class="starter-hero" aria-labelledby="starter-title">
+                    <div class="starter-intro"><p class="eyebrow">FINANCE INVESTIGATION LAB</p><h2 id="starter-title">A stronger answer starts<br>with a better question.</h2><p>Explore three synthetic cases, connect different sources and let the backend explain what the evidence supports.</p><div class="starter-steps"><span>01 Choose a case</span><span>02 Inspect the records</span><span>03 Save &amp; analyze</span></div><span class="synthetic-note">Clearly labelled synthetic inputs · no real customer data</span><button type="button" class="hero-library-link" data-action="finance-datasets">Browse the finance datasets ↗</button></div>
+                    <div class="starter-illustration" aria-hidden="true"><span class="signal-chip">Payment failures ↗</span><span class="signal-orbit">✳<small>FOLLOW THE EVIDENCE</small></span><span class="signal-chip second">Client departures ↗</span></div>
+                </section>
+                <div class="analysis-top starter-heading"><div><h2>Start with a financial question</h2><p>Ready-to-explore cases. Conclusions are calculated only when you run the analysis.</p></div><span class="pill green">3 synthetic scenarios</span></div>
+                <div id="starter-cases" class="investigation-cards starter-cases" aria-live="polite"><p class="empty-state">Loading financial scenarios…</p></div>
                 <section class="stats" aria-label="Loaded workspace records">
                     <article><span>Loaded investigations</span><div id="metric-cases">—</div><p id="metric-page-note">Waiting for the saved-case list</p></article>
                     <article><span>Stored input records</span><div id="metric-records">—</div><p>Evidence and structured source records</p></article>
@@ -80,9 +85,15 @@
                 <div id="case-cards" class="investigation-cards"></div>
                 <div class="overview-actions"><button id="more-cases" class="secondary" type="button" hidden>Load next page of cases</button><p id="case-page-note" class="incident-hint"></p></div>
             </section>
-            <section id="sources-view" class="panel standalone" hidden><div class="panel-heading"><div><h2>Sources behind the saved records</h2><p>Coverage across loaded cases. Dataset selection is available in Analyze incident.</p></div><span class="pill green" id="source-count">0 source labels</span></div><div id="source-list"></div></section>
-            <section id="watchlist-view" class="standalone" hidden><div class="watch-heading"><h2>Your watchlist</h2><p>Saved case IDs stay in this browser; evidence and results are loaded from the server.</p></div><div id="watchlist-cards" class="investigation-cards"></div></section>
-            <section th:replace="~{fragments/incident-analysis :: incidentAnalysis}"></section>
+            <section id="sources-view" class="standalone" hidden aria-labelledby="data-library-title">
+                <div class="analysis-top"><div><p class="eyebrow">YOUR DATA LIBRARY</p><h2 id="data-library-title">Find the next piece of the picture.</h2><p>Browse local datasets, inspect their format and load one straight into analysis.</p></div><button class="secondary" type="button" data-action="refresh-datasets">↻ Refresh library</button></div>
+                <div class="dataset-toolbar"><label class="search-box"><span aria-hidden="true">⌕</span><input id="dataset-search" type="search" placeholder="Search datasets or columns…" aria-label="Search datasets"></label><div class="format-filters" role="group" aria-label="Dataset format"><button type="button" data-format="all" aria-pressed="true">All formats</button><button type="button" data-format="csv" aria-pressed="false">CSV</button><button type="button" data-format="json" aria-pressed="false">JSON</button></div><label class="dataset-sort-label">Sort by <select id="dataset-sort"><option value="name">Name A–Z</option><option value="format">File format</option><option value="rows">Most records</option></select></label></div>
+                <div class="library-summary"><span id="dataset-count">Loading dataset library…</span><span>Files stay in the project · no external uploads</span></div>
+                <p id="dataset-library-status" class="incident-notice" role="status" hidden></p>
+                <div id="dataset-library" class="dataset-grid"></div>
+                <section class="panel saved-source-panel"><div class="panel-heading"><div><h3>Sources already used in saved cases</h3><p>Record coverage across the loaded case pages.</p></div><span class="pill green" id="source-count">0 source labels</span></div><div id="source-list"></div></section>
+            </section>
+<section th:replace="~{fragments/incident-analysis :: incidentAnalysis}"></section>
             <footer th:replace="~{fragments/footer :: footer}"></footer>
         </main>
     </div>

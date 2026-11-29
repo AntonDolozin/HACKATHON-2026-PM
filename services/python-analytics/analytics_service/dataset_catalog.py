@@ -47,8 +47,9 @@ MAX_TARGET_CLASSES = 50
 # rows in a 300-row sample), which makes the outcome unusable downstream.
 MIN_SAMPLED_CLASS = 5
 
-SUPPORTED_SUFFIXES = {".csv": "csv"}
-LISTED_SUFFIXES = {".csv": "csv", ".parquet": "parquet"}
+SUPPORTED_SUFFIXES = {".csv": "csv", ".json": "json"}
+LISTED_SUFFIXES = {**SUPPORTED_SUFFIXES, ".parquet": "parquet"}
+MAX_JSON_BYTES = 8 * 1024 * 1024
 _CACHE: dict[tuple[str, tuple[tuple[str, int, int], ...]], list["DatasetInfo"]] = {}
 
 # Column names checked in order when the caller does not choose an outcome.
@@ -123,6 +124,29 @@ def _columns_in_csv(path: Path) -> list[str]:
         return []
 
 
+def _json_table(path: Path) -> pd.DataFrame:
+    """Read a bounded flat record array; never execute or silently flatten input."""
+    if path.stat().st_size > MAX_JSON_BYTES:
+        raise DatasetError("JSON datasets must be at most 8 MiB.")
+    def reject_constant(value):
+        raise DatasetError(f"Non-finite JSON number: {value}")
+    with path.open(encoding="utf-8-sig") as handle:
+        rows = json.load(handle, parse_constant=reject_constant)
+    if not isinstance(rows, list) or not rows:
+        raise DatasetError("JSON datasets need a non-empty array of records.")
+    if len(rows) > 100_000:
+        raise DatasetError("JSON datasets are limited to 100,000 records.")
+    for row in rows:
+        if not isinstance(row, dict) or not row:
+            raise DatasetError("Every JSON row must be a non-empty object.")
+        for key, value in row.items():
+            if not str(key).strip() or isinstance(value, (dict, list)):
+                raise DatasetError("JSON datasets need named columns containing scalar values.")
+            if isinstance(value, (int, float)) and not isinstance(value, bool) and not math.isfinite(value):
+                raise DatasetError("JSON dataset numbers must be finite.")
+    return pd.DataFrame(rows)
+
+
 def discover(root: Path | None = None) -> list[DatasetInfo]:
     """List datasets from the configured directory; missing directories are empty."""
     root = Path(root) if root is not None else catalog_dir()
@@ -145,7 +169,13 @@ def discover(root: Path | None = None) -> list[DatasetInfo]:
     for path in entries:
         suffix = path.suffix.lower()
         supported = suffix in SUPPORTED_SUFFIXES
-        if supported:
+        if suffix == ".json":
+            try:
+                frame = _json_table(path)
+                columns, rows, reason = list(frame.columns), len(frame), None
+            except (OSError, ValueError, UnicodeError) as error:
+                columns, rows, reason, supported = [], 0, str(error), False
+        elif supported:
             columns = _columns_in_csv(path)
             rows = _rows_in_csv(path)
             reason = None if columns else "The file has no readable header row."
@@ -456,7 +486,7 @@ def build_request(dataset_id: str, limit: int = DEFAULT_LIMIT,
     if path.is_symlink() or path.parent.resolve() != root.resolve() or not path.resolve().is_relative_to(root.resolve()):
         raise DatasetError("Dataset path escapes the catalog directory")
     try:
-        frame = pd.read_csv(path, low_memory=False)
+        frame = _json_table(path) if entry.format == "json" else pd.read_csv(path, low_memory=False)
     except (OSError, ValueError, pd.errors.ParserError) as error:
         raise DatasetError(f"Could not read {entry.file}: {error}") from error
     if frame.empty:

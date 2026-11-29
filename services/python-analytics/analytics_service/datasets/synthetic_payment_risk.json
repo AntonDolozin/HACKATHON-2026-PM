@@ -1,0 +1,902 @@
+﻿[
+    {
+        "transaction_id":  "SYN-T001",
+        "amount_eur":  49,
+        "hour":  7,
+        "account_age_days":  45,
+        "previous_declines":  1,
+        "foreign_transaction":  false,
+        "flag_for_review":  0
+    },
+    {
+        "transaction_id":  "SYN-T002",
+        "amount_eur":  86,
+        "hour":  14,
+        "account_age_days":  76,
+        "previous_declines":  2,
+        "foreign_transaction":  false,
+        "flag_for_review":  0
+    },
+    {
+        "transaction_id":  "SYN-T003",
+        "amount_eur":  123,
+        "hour":  21,
+        "account_age_days":  107,
+        "previous_declines":  3,
+        "foreign_transaction":  true,
+        "flag_for_review":  0
+    },
+    {
+        "transaction_id":  "SYN-T004",
+        "amount_eur":  160,
+        "hour":  4,
+        "account_age_days":  138,
+        "previous_declines":  4,
+        "foreign_transaction":  false,
+        "flag_for_review":  0
+    },
+    {
+        "transaction_id":  "SYN-T005",
+        "amount_eur":  197,
+        "hour":  11,
+        "account_age_days":  169,
+        "previous_declines":  5,
+        "foreign_transaction":  false,
+        "flag_for_review":  0
+    },
+    {
+        "transaction_id":  "SYN-T006",
+        "amount_eur":  234,
+        "hour":  18,
+        "account_age_days":  200,
+        "previous_declines":  0,
+        "foreign_transaction":  true,
+        "flag_for_review":  0
+    },
+    {
+        "transaction_id":  "SYN-T007",
+        "amount_eur":  271,
+        "hour":  1,
+        "account_age_days":  231,
+        "previous_declines":  1,
+        "foreign_transaction":  false,
+        "flag_for_review":  0
+    },
+    {
+        "transaction_id":  "SYN-T008",
+        "amount_eur":  308,
+        "hour":  8,
+        "account_age_days":  262,
+        "previous_declines":  2,
+        "foreign_transaction":  false,
+        "flag_for_review":  0
+    },
+    {
+        "transaction_id":  "SYN-T009",
+        "amount_eur":  345,
+        "hour":  15,
+        "account_age_days":  293,
+        "previous_declines":  3,
+        "foreign_transaction":  true,
+        "flag_for_review":  0
+    },
+    {
+        "transaction_id":  "SYN-T010",
+        "amount_eur":  382,
+        "hour":  22,
+        "account_age_days":  324,
+        "previous_declines":  4,
+        "foreign_transaction":  false,
+        "flag_for_review":  0
+    },
+    {
+        "transaction_id":  "SYN-T011",
+        "amount_eur":  419,
+        "hour":  5,
+        "account_age_days":  355,
+        "previous_declines":  5,
+        "foreign_transaction":  false,
+        "flag_for_review":  0
+    },
+    {
+        "transaction_id":  "SYN-T012",
+        "amount_eur":  456,
+        "hour":  12,
+        "account_age_days":  386,
+        "previous_declines":  0,
+        "foreign_transaction":  true,
+        "flag_for_review":  0
+    },
+    {
+        "transaction_id":  "SYN-T013",
+        "amount_eur":  493,
+        "hour":  19,
+        "account_age_days":  417,
+        "previous_declines":  1,
+        "foreign_transaction":  false,
+        "flag_for_review":  0
+    },
+    {
+        "transaction_id":  "SYN-T014",
+        "amount_eur":  530,
+        "hour":  2,
+        "account_age_days":  448,
+        "previous_declines":  2,
+        "foreign_transaction":  false,
+        "flag_for_review":  0
+    },
+    {
+        "transaction_id":  "SYN-T015",
+        "amount_eur":  567,
+        "hour":  9,
+        "account_age_days":  479,
+        "previous_declines":  3,
+        "foreign_transaction":  true,
+        "flag_for_review":  0
+    },
+    {
+        "transaction_id":  "SYN-T016",
+        "amount_eur":  604,
+        "hour":  16,
+        "account_age_days":  510,
+        "previous_declines":  4,
+        "foreign_transaction":  false,
+        "flag_for_review":  0
+    },
+    {
+        "transaction_id":  "SYN-T017",
+        "amount_eur":  641,
+        "hour":  23,
+        "account_age_days":  541,
+        "previous_declines":  5,
+        "foreign_transaction":  false,
+        "flag_for_review":  0
+    },
+    {
+        "transaction_id":  "SYN-T018",
+        "amount_eur":  678,
+        "hour":  6,
+        "account_age_days":  572,
+        "previous_declines":  0,
+        "foreign_transaction":  true,
+        "flag_for_review":  0
+    },
+    {
+        "transaction_id":  "SYN-T019",
+        "amount_eur":  715,
+        "hour":  13,
+        "account_age_days":  603,
+        "previous_declines":  1,
+        "foreign_transaction":  false,
+        "flag_for_review":  0
+    },
+    {
+        "transaction_id":  "SYN-T020",
+        "amount_eur":  752,
+        "hour":  20,
+        "account_age_days":  634,
+        "previous_declines":  2,
+        "foreign_transaction":  false,
+        "flag_for_review":  0
+    },
+    {
+        "transaction_id":  "SYN-T021",
+        "amount_eur":  789,
+        "hour":  3,
+        "account_age_days":  665,
+        "previous_declines":  3,
+        "foreign_transaction":  true,
+        "flag_for_review":  0
+    },
+    {
+        "transaction_id":  "SYN-T022",
+        "amount_eur":  826,
+        "hour":  10,
+        "account_age_days":  696,
+        "previous_declines":  4,
+        "foreign_transaction":  false,
+        "flag_for_review":  0
+    },
+    {
+        "transaction_id":  "SYN-T023",
+        "amount_eur":  863,
+        "hour":  17,
+        "account_age_days":  727,
+        "previous_declines":  5,
+        "foreign_transaction":  false,
+        "flag_for_review":  0
+    },
+    {
+        "transaction_id":  "SYN-T024",
+        "amount_eur":  900,
+        "hour":  0,
+        "account_age_days":  758,
+        "previous_declines":  0,
+        "foreign_transaction":  true,
+        "flag_for_review":  0
+    },
+    {
+        "transaction_id":  "SYN-T025",
+        "amount_eur":  937,
+        "hour":  7,
+        "account_age_days":  789,
+        "previous_declines":  1,
+        "foreign_transaction":  false,
+        "flag_for_review":  0
+    },
+    {
+        "transaction_id":  "SYN-T026",
+        "amount_eur":  974,
+        "hour":  14,
+        "account_age_days":  820,
+        "previous_declines":  2,
+        "foreign_transaction":  false,
+        "flag_for_review":  0
+    },
+    {
+        "transaction_id":  "SYN-T027",
+        "amount_eur":  1011,
+        "hour":  21,
+        "account_age_days":  851,
+        "previous_declines":  3,
+        "foreign_transaction":  true,
+        "flag_for_review":  0
+    },
+    {
+        "transaction_id":  "SYN-T028",
+        "amount_eur":  1048,
+        "hour":  4,
+        "account_age_days":  882,
+        "previous_declines":  4,
+        "foreign_transaction":  false,
+        "flag_for_review":  0
+    },
+    {
+        "transaction_id":  "SYN-T029",
+        "amount_eur":  1085,
+        "hour":  11,
+        "account_age_days":  913,
+        "previous_declines":  5,
+        "foreign_transaction":  false,
+        "flag_for_review":  0
+    },
+    {
+        "transaction_id":  "SYN-T030",
+        "amount_eur":  1122,
+        "hour":  18,
+        "account_age_days":  944,
+        "previous_declines":  0,
+        "foreign_transaction":  true,
+        "flag_for_review":  0
+    },
+    {
+        "transaction_id":  "SYN-T031",
+        "amount_eur":  1159,
+        "hour":  1,
+        "account_age_days":  975,
+        "previous_declines":  1,
+        "foreign_transaction":  false,
+        "flag_for_review":  0
+    },
+    {
+        "transaction_id":  "SYN-T032",
+        "amount_eur":  1196,
+        "hour":  8,
+        "account_age_days":  1006,
+        "previous_declines":  2,
+        "foreign_transaction":  false,
+        "flag_for_review":  0
+    },
+    {
+        "transaction_id":  "SYN-T033",
+        "amount_eur":  1233,
+        "hour":  15,
+        "account_age_days":  1037,
+        "previous_declines":  3,
+        "foreign_transaction":  true,
+        "flag_for_review":  0
+    },
+    {
+        "transaction_id":  "SYN-T034",
+        "amount_eur":  1270,
+        "hour":  22,
+        "account_age_days":  1068,
+        "previous_declines":  4,
+        "foreign_transaction":  false,
+        "flag_for_review":  0
+    },
+    {
+        "transaction_id":  "SYN-T035",
+        "amount_eur":  1307,
+        "hour":  5,
+        "account_age_days":  1099,
+        "previous_declines":  5,
+        "foreign_transaction":  false,
+        "flag_for_review":  0
+    },
+    {
+        "transaction_id":  "SYN-T036",
+        "amount_eur":  1344,
+        "hour":  12,
+        "account_age_days":  1130,
+        "previous_declines":  0,
+        "foreign_transaction":  true,
+        "flag_for_review":  0
+    },
+    {
+        "transaction_id":  "SYN-T037",
+        "amount_eur":  1381,
+        "hour":  19,
+        "account_age_days":  1161,
+        "previous_declines":  1,
+        "foreign_transaction":  false,
+        "flag_for_review":  0
+    },
+    {
+        "transaction_id":  "SYN-T038",
+        "amount_eur":  1418,
+        "hour":  2,
+        "account_age_days":  1192,
+        "previous_declines":  2,
+        "foreign_transaction":  false,
+        "flag_for_review":  0
+    },
+    {
+        "transaction_id":  "SYN-T039",
+        "amount_eur":  1455,
+        "hour":  9,
+        "account_age_days":  1223,
+        "previous_declines":  3,
+        "foreign_transaction":  true,
+        "flag_for_review":  0
+    },
+    {
+        "transaction_id":  "SYN-T040",
+        "amount_eur":  1492,
+        "hour":  16,
+        "account_age_days":  1254,
+        "previous_declines":  4,
+        "foreign_transaction":  false,
+        "flag_for_review":  0
+    },
+    {
+        "transaction_id":  "SYN-T041",
+        "amount_eur":  1529,
+        "hour":  23,
+        "account_age_days":  1285,
+        "previous_declines":  5,
+        "foreign_transaction":  false,
+        "flag_for_review":  0
+    },
+    {
+        "transaction_id":  "SYN-T042",
+        "amount_eur":  1566,
+        "hour":  6,
+        "account_age_days":  1316,
+        "previous_declines":  0,
+        "foreign_transaction":  true,
+        "flag_for_review":  0
+    },
+    {
+        "transaction_id":  "SYN-T043",
+        "amount_eur":  1603,
+        "hour":  13,
+        "account_age_days":  1347,
+        "previous_declines":  1,
+        "foreign_transaction":  false,
+        "flag_for_review":  0
+    },
+    {
+        "transaction_id":  "SYN-T044",
+        "amount_eur":  1640,
+        "hour":  20,
+        "account_age_days":  1378,
+        "previous_declines":  2,
+        "foreign_transaction":  false,
+        "flag_for_review":  0
+    },
+    {
+        "transaction_id":  "SYN-T045",
+        "amount_eur":  1677,
+        "hour":  3,
+        "account_age_days":  1409,
+        "previous_declines":  3,
+        "foreign_transaction":  true,
+        "flag_for_review":  0
+    },
+    {
+        "transaction_id":  "SYN-T046",
+        "amount_eur":  1714,
+        "hour":  10,
+        "account_age_days":  1440,
+        "previous_declines":  4,
+        "foreign_transaction":  false,
+        "flag_for_review":  0
+    },
+    {
+        "transaction_id":  "SYN-T047",
+        "amount_eur":  1751,
+        "hour":  17,
+        "account_age_days":  1471,
+        "previous_declines":  5,
+        "foreign_transaction":  false,
+        "flag_for_review":  0
+    },
+    {
+        "transaction_id":  "SYN-T048",
+        "amount_eur":  1788,
+        "hour":  0,
+        "account_age_days":  1502,
+        "previous_declines":  0,
+        "foreign_transaction":  true,
+        "flag_for_review":  0
+    },
+    {
+        "transaction_id":  "SYN-T049",
+        "amount_eur":  25,
+        "hour":  7,
+        "account_age_days":  33,
+        "previous_declines":  1,
+        "foreign_transaction":  false,
+        "flag_for_review":  0
+    },
+    {
+        "transaction_id":  "SYN-T050",
+        "amount_eur":  62,
+        "hour":  14,
+        "account_age_days":  64,
+        "previous_declines":  2,
+        "foreign_transaction":  false,
+        "flag_for_review":  0
+    },
+    {
+        "transaction_id":  "SYN-T051",
+        "amount_eur":  99,
+        "hour":  21,
+        "account_age_days":  95,
+        "previous_declines":  3,
+        "foreign_transaction":  true,
+        "flag_for_review":  0
+    },
+    {
+        "transaction_id":  "SYN-T052",
+        "amount_eur":  136,
+        "hour":  4,
+        "account_age_days":  126,
+        "previous_declines":  4,
+        "foreign_transaction":  false,
+        "flag_for_review":  0
+    },
+    {
+        "transaction_id":  "SYN-T053",
+        "amount_eur":  173,
+        "hour":  11,
+        "account_age_days":  157,
+        "previous_declines":  5,
+        "foreign_transaction":  false,
+        "flag_for_review":  0
+    },
+    {
+        "transaction_id":  "SYN-T054",
+        "amount_eur":  210,
+        "hour":  18,
+        "account_age_days":  188,
+        "previous_declines":  0,
+        "foreign_transaction":  true,
+        "flag_for_review":  0
+    },
+    {
+        "transaction_id":  "SYN-T055",
+        "amount_eur":  247,
+        "hour":  1,
+        "account_age_days":  219,
+        "previous_declines":  1,
+        "foreign_transaction":  false,
+        "flag_for_review":  0
+    },
+    {
+        "transaction_id":  "SYN-T056",
+        "amount_eur":  284,
+        "hour":  8,
+        "account_age_days":  250,
+        "previous_declines":  2,
+        "foreign_transaction":  false,
+        "flag_for_review":  0
+    },
+    {
+        "transaction_id":  "SYN-T057",
+        "amount_eur":  321,
+        "hour":  15,
+        "account_age_days":  281,
+        "previous_declines":  3,
+        "foreign_transaction":  true,
+        "flag_for_review":  0
+    },
+    {
+        "transaction_id":  "SYN-T058",
+        "amount_eur":  358,
+        "hour":  22,
+        "account_age_days":  312,
+        "previous_declines":  4,
+        "foreign_transaction":  false,
+        "flag_for_review":  0
+    },
+    {
+        "transaction_id":  "SYN-T059",
+        "amount_eur":  395,
+        "hour":  5,
+        "account_age_days":  343,
+        "previous_declines":  5,
+        "foreign_transaction":  false,
+        "flag_for_review":  0
+    },
+    {
+        "transaction_id":  "SYN-T060",
+        "amount_eur":  432,
+        "hour":  12,
+        "account_age_days":  374,
+        "previous_declines":  0,
+        "foreign_transaction":  true,
+        "flag_for_review":  0
+    },
+    {
+        "transaction_id":  "SYN-T061",
+        "amount_eur":  469,
+        "hour":  19,
+        "account_age_days":  405,
+        "previous_declines":  1,
+        "foreign_transaction":  false,
+        "flag_for_review":  0
+    },
+    {
+        "transaction_id":  "SYN-T062",
+        "amount_eur":  506,
+        "hour":  2,
+        "account_age_days":  436,
+        "previous_declines":  2,
+        "foreign_transaction":  false,
+        "flag_for_review":  0
+    },
+    {
+        "transaction_id":  "SYN-T063",
+        "amount_eur":  543,
+        "hour":  9,
+        "account_age_days":  467,
+        "previous_declines":  3,
+        "foreign_transaction":  true,
+        "flag_for_review":  0
+    },
+    {
+        "transaction_id":  "SYN-T064",
+        "amount_eur":  580,
+        "hour":  16,
+        "account_age_days":  498,
+        "previous_declines":  4,
+        "foreign_transaction":  false,
+        "flag_for_review":  0
+    },
+    {
+        "transaction_id":  "SYN-T065",
+        "amount_eur":  617,
+        "hour":  23,
+        "account_age_days":  529,
+        "previous_declines":  5,
+        "foreign_transaction":  false,
+        "flag_for_review":  0
+    },
+    {
+        "transaction_id":  "SYN-T066",
+        "amount_eur":  654,
+        "hour":  6,
+        "account_age_days":  560,
+        "previous_declines":  0,
+        "foreign_transaction":  true,
+        "flag_for_review":  0
+    },
+    {
+        "transaction_id":  "SYN-T067",
+        "amount_eur":  691,
+        "hour":  13,
+        "account_age_days":  591,
+        "previous_declines":  1,
+        "foreign_transaction":  false,
+        "flag_for_review":  0
+    },
+    {
+        "transaction_id":  "SYN-T068",
+        "amount_eur":  728,
+        "hour":  20,
+        "account_age_days":  622,
+        "previous_declines":  2,
+        "foreign_transaction":  false,
+        "flag_for_review":  0
+    },
+    {
+        "transaction_id":  "SYN-T069",
+        "amount_eur":  765,
+        "hour":  3,
+        "account_age_days":  653,
+        "previous_declines":  3,
+        "foreign_transaction":  true,
+        "flag_for_review":  0
+    },
+    {
+        "transaction_id":  "SYN-T070",
+        "amount_eur":  802,
+        "hour":  10,
+        "account_age_days":  684,
+        "previous_declines":  4,
+        "foreign_transaction":  false,
+        "flag_for_review":  0
+    },
+    {
+        "transaction_id":  "SYN-T071",
+        "amount_eur":  839,
+        "hour":  17,
+        "account_age_days":  715,
+        "previous_declines":  5,
+        "foreign_transaction":  false,
+        "flag_for_review":  0
+    },
+    {
+        "transaction_id":  "SYN-T072",
+        "amount_eur":  876,
+        "hour":  0,
+        "account_age_days":  746,
+        "previous_declines":  0,
+        "foreign_transaction":  true,
+        "flag_for_review":  0
+    },
+    {
+        "transaction_id":  "SYN-T073",
+        "amount_eur":  913,
+        "hour":  7,
+        "account_age_days":  777,
+        "previous_declines":  1,
+        "foreign_transaction":  false,
+        "flag_for_review":  0
+    },
+    {
+        "transaction_id":  "SYN-T074",
+        "amount_eur":  950,
+        "hour":  14,
+        "account_age_days":  808,
+        "previous_declines":  2,
+        "foreign_transaction":  false,
+        "flag_for_review":  0
+    },
+    {
+        "transaction_id":  "SYN-T075",
+        "amount_eur":  987,
+        "hour":  21,
+        "account_age_days":  839,
+        "previous_declines":  3,
+        "foreign_transaction":  true,
+        "flag_for_review":  0
+    },
+    {
+        "transaction_id":  "SYN-T076",
+        "amount_eur":  1024,
+        "hour":  4,
+        "account_age_days":  870,
+        "previous_declines":  4,
+        "foreign_transaction":  false,
+        "flag_for_review":  0
+    },
+    {
+        "transaction_id":  "SYN-T077",
+        "amount_eur":  1061,
+        "hour":  11,
+        "account_age_days":  901,
+        "previous_declines":  5,
+        "foreign_transaction":  false,
+        "flag_for_review":  0
+    },
+    {
+        "transaction_id":  "SYN-T078",
+        "amount_eur":  1098,
+        "hour":  18,
+        "account_age_days":  932,
+        "previous_declines":  0,
+        "foreign_transaction":  true,
+        "flag_for_review":  0
+    },
+    {
+        "transaction_id":  "SYN-T079",
+        "amount_eur":  1135,
+        "hour":  1,
+        "account_age_days":  963,
+        "previous_declines":  1,
+        "foreign_transaction":  false,
+        "flag_for_review":  0
+    },
+    {
+        "transaction_id":  "SYN-T080",
+        "amount_eur":  1172,
+        "hour":  8,
+        "account_age_days":  994,
+        "previous_declines":  2,
+        "foreign_transaction":  false,
+        "flag_for_review":  0
+    },
+    {
+        "transaction_id":  "SYN-T081",
+        "amount_eur":  1209,
+        "hour":  15,
+        "account_age_days":  1025,
+        "previous_declines":  3,
+        "foreign_transaction":  true,
+        "flag_for_review":  0
+    },
+    {
+        "transaction_id":  "SYN-T082",
+        "amount_eur":  1246,
+        "hour":  22,
+        "account_age_days":  1056,
+        "previous_declines":  4,
+        "foreign_transaction":  false,
+        "flag_for_review":  0
+    },
+    {
+        "transaction_id":  "SYN-T083",
+        "amount_eur":  1283,
+        "hour":  5,
+        "account_age_days":  1087,
+        "previous_declines":  5,
+        "foreign_transaction":  false,
+        "flag_for_review":  0
+    },
+    {
+        "transaction_id":  "SYN-T084",
+        "amount_eur":  1320,
+        "hour":  12,
+        "account_age_days":  1118,
+        "previous_declines":  0,
+        "foreign_transaction":  true,
+        "flag_for_review":  0
+    },
+    {
+        "transaction_id":  "SYN-T085",
+        "amount_eur":  1357,
+        "hour":  19,
+        "account_age_days":  1149,
+        "previous_declines":  1,
+        "foreign_transaction":  false,
+        "flag_for_review":  0
+    },
+    {
+        "transaction_id":  "SYN-T086",
+        "amount_eur":  1394,
+        "hour":  2,
+        "account_age_days":  1180,
+        "previous_declines":  2,
+        "foreign_transaction":  false,
+        "flag_for_review":  0
+    },
+    {
+        "transaction_id":  "SYN-T087",
+        "amount_eur":  1431,
+        "hour":  9,
+        "account_age_days":  1211,
+        "previous_declines":  3,
+        "foreign_transaction":  true,
+        "flag_for_review":  0
+    },
+    {
+        "transaction_id":  "SYN-T088",
+        "amount_eur":  1468,
+        "hour":  16,
+        "account_age_days":  1242,
+        "previous_declines":  4,
+        "foreign_transaction":  false,
+        "flag_for_review":  0
+    },
+    {
+        "transaction_id":  "SYN-T089",
+        "amount_eur":  1505,
+        "hour":  23,
+        "account_age_days":  1273,
+        "previous_declines":  5,
+        "foreign_transaction":  false,
+        "flag_for_review":  0
+    },
+    {
+        "transaction_id":  "SYN-T090",
+        "amount_eur":  1542,
+        "hour":  6,
+        "account_age_days":  1304,
+        "previous_declines":  0,
+        "foreign_transaction":  true,
+        "flag_for_review":  0
+    },
+    {
+        "transaction_id":  "SYN-T091",
+        "amount_eur":  1579,
+        "hour":  13,
+        "account_age_days":  1335,
+        "previous_declines":  1,
+        "foreign_transaction":  false,
+        "flag_for_review":  0
+    },
+    {
+        "transaction_id":  "SYN-T092",
+        "amount_eur":  1616,
+        "hour":  20,
+        "account_age_days":  1366,
+        "previous_declines":  2,
+        "foreign_transaction":  false,
+        "flag_for_review":  0
+    },
+    {
+        "transaction_id":  "SYN-T093",
+        "amount_eur":  1653,
+        "hour":  3,
+        "account_age_days":  1397,
+        "previous_declines":  3,
+        "foreign_transaction":  true,
+        "flag_for_review":  0
+    },
+    {
+        "transaction_id":  "SYN-T094",
+        "amount_eur":  1690,
+        "hour":  10,
+        "account_age_days":  1428,
+        "previous_declines":  4,
+        "foreign_transaction":  false,
+        "flag_for_review":  0
+    },
+    {
+        "transaction_id":  "SYN-T095",
+        "amount_eur":  1727,
+        "hour":  17,
+        "account_age_days":  1459,
+        "previous_declines":  5,
+        "foreign_transaction":  false,
+        "flag_for_review":  0
+    },
+    {
+        "transaction_id":  "SYN-T096",
+        "amount_eur":  1764,
+        "hour":  0,
+        "account_age_days":  1490,
+        "previous_declines":  0,
+        "foreign_transaction":  true,
+        "flag_for_review":  0
+    },
+    {
+        "transaction_id":  "SYN-T097",
+        "amount_eur":  1801,
+        "hour":  7,
+        "account_age_days":  21,
+        "previous_declines":  1,
+        "foreign_transaction":  false,
+        "flag_for_review":  0
+    },
+    {
+        "transaction_id":  "SYN-T098",
+        "amount_eur":  38,
+        "hour":  14,
+        "account_age_days":  52,
+        "previous_declines":  2,
+        "foreign_transaction":  false,
+        "flag_for_review":  0
+    },
+    {
+        "transaction_id":  "SYN-T099",
+        "amount_eur":  75,
+        "hour":  21,
+        "account_age_days":  83,
+        "previous_declines":  3,
+        "foreign_transaction":  true,
+        "flag_for_review":  0
+    },
+    {
+        "transaction_id":  "SYN-T100",
+        "amount_eur":  112,
+        "hour":  4,
+        "account_age_days":  114,
+        "previous_declines":  4,
+        "foreign_transaction":  false,
+        "flag_for_review":  0
+    }
+]

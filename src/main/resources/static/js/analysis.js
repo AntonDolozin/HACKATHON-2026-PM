@@ -646,6 +646,21 @@
   });
   window.SignalSenseAnalysis = {
     ready,
+    loadInput: (data, label='the selected input') => task(async () => {
+      if (!confirmReplace(label)) return;
+      fill(JSON.parse(JSON.stringify(data)));
+      message('Synthetic scenario loaded as unsaved input. Inspect the records, then choose Save & analyze to calculate its result.');
+    }),
+    loadDataset: id => task(async () => {
+      if (!catalog.has(id)) await loadDatasetCatalog();
+      const item=catalog.get(id);
+      if (!item?.supported) throw new Error('This dataset is not available for analysis. Refresh the catalog and try again.');
+      if (!confirmReplace('the selected dataset')) return;
+      $('dataset').value=id;fillTargets();
+      const response=await post('/api/datasets/request',{dataset:id,limit:300});
+      fill(response.data);
+      message(`Dataset ${item.file || id} loaded. Review the outcome column or choose Save & analyze to continue.`);
+    }),
     refresh: () => task(async () => {
       await loadDatasetCatalog();
       await refreshIncidents(savedId);

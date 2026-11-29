@@ -2383,8 +2383,6 @@ dialog p {
 .case-open .case-summary { display:block; min-height:34px; color:var(--muted); font-size:11px; line-height:1.7; }
 .connected-case-meta { display:flex; flex-wrap:wrap; gap:8px 14px; margin:17px 0; font-size:10px; color:#6d855e; }
 .case-footer { display:flex; justify-content:space-between; align-items:center; border-top:1px solid var(--line); padding:10px 0; font-size:9px; color:#829375; }
-.case-watch { font-size:21px; color:#729058; padding:3px 6px; }
-.case-watch[aria-pressed="true"] { color:#3b6f2c; }
 #workspace-notice button { margin-left:15px; }
 .empty-state h3 { margin-bottom:8px; }
 .empty-state p { margin-bottom:14px; }
@@ -2407,3 +2405,46 @@ dialog p {
 .standalone-analysis { margin:30px auto; max-width:1200px; }
 .standalone-analysis #incident-analysis { display:block!important; }
 @media(max-width:720px) { .topbar-actions { gap:8px; }.connection-status { font-size:8px; max-width:145px; line-height:1.5; }.connected-cards { padding:15px; }.section-tools { flex-wrap:wrap; }.section-tools .search-box { min-width:140px; }.case-open .case-summary { min-height:0; } }
+
+/* Finance starter journeys and the searchable local data library. */
+.starter-hero { display:grid; grid-template-columns:1.5fr 1fr; margin:6px 0 26px; background:#173e30; color:#ecf2df; border-radius:12px; overflow:hidden; }
+.starter-intro { padding:31px 33px; }
+.starter-intro .eyebrow { color:#afc68d; }
+.starter-intro h2 { font:400 31px/1.22 Georgia,serif; letter-spacing:-.5px; margin:13px 0; }
+.starter-intro>p:not(.eyebrow) { max-width:500px; color:#b2c2a0; font-size:12px; line-height:1.85; }
+.starter-steps { display:flex; flex-wrap:wrap; gap:10px 19px; color:#dce9c1; font-size:10px; margin:23px 0 16px; }
+.synthetic-note { color:#9eb386; font-size:9px; }
+.starter-illustration { position:relative; display:grid; place-items:center; min-height:265px; background-image:radial-gradient(#456849 1px,transparent 1px); background-size:20px 20px; }
+.signal-orbit { display:flex; flex-direction:column; align-items:center; justify-content:center; width:148px; height:148px; border:1px solid #8ca56c; border-radius:50%; box-shadow:0 0 0 28px #55764518,0 0 0 60px #55764512; font-size:46px; color:#ccdfa7; background:#214b34; }
+.signal-orbit small { font-size:7px; letter-spacing:1.5px; margin-top:10px; }
+.signal-chip { position:absolute; top:36px; left:8px; background:#e8eed8; padding:10px 13px; border-radius:6px; color:#536e3e; font-size:10px; transform:rotate(-5deg); }
+.signal-chip.second { top:auto; left:auto; right:18px; bottom:31px; transform:rotate(4deg); }
+.starter-heading { margin-top:8px; }.starter-cases { margin-bottom:29px; }
+.starter-card { padding:20px; display:flex; flex-direction:column; }
+.starter-card h3 { font:400 21px/1.25 Georgia,serif; margin:17px 0 10px; }
+.starter-card>p { font-size:11px; line-height:1.85; flex:1; }
+.starter-card-meta { display:block; font-size:9px; color:#849671; margin:16px 0; }
+.scenario-button { border-top:1px solid var(--line); padding:13px 0 0; text-align:left; color:#527b3e; font-size:11px; }
+.dataset-toolbar { display:flex; align-items:center; gap:13px; padding:16px; background:#fff; border:1px solid var(--line); border-radius:8px; flex-wrap:wrap; }
+.dataset-toolbar .search-box { flex:1; min-width:170px; }.dataset-toolbar input { width:100%; }
+.format-filters { display:flex; background:#f0f3e9; padding:3px; border-radius:6px; gap:3px; }
+.format-filters button { font-size:10px; border-radius:4px; padding:8px 12px; color:#849575; }
+.format-filters button[aria-pressed="true"] { background:#fff; color:#416d2d; box-shadow:0 1px 4px #24421014; }
+.dataset-sort-label { display:flex; align-items:center; gap:8px; font-size:10px; color:#829574; }
+.library-summary { display:flex; align-items:center; justify-content:space-between; gap:12px; font-size:10px; color:#879777; margin:17px 1px; }
+.dataset-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px; }
+.dataset-card { border:1px solid var(--line); border-radius:9px; padding:20px; background:#fff; display:flex; flex-direction:column; min-width:0; }
+.dataset-card-top { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:19px; }
+.file-format { display:inline-block; border-radius:5px; padding:6px 8px; font-size:10px; letter-spacing:.7px; font-weight:600; background:#f0f1ec; color:#829077; }
+.format-csv { background:#e9f1de; color:#71904f; }.format-json { background:#eeebf7; color:#9781b4; }
+.dataset-origin { font-size:8px; color:#95a284; text-align:right; }
+.dataset-card h3 { font-size:14px; line-height:1.5; overflow-wrap:anywhere; }
+.dataset-filename { font-size:9px; margin:6px 0 16px; overflow-wrap:anywhere; color:#9ba78d; }
+.dataset-card-meta { display:flex; flex-wrap:wrap; gap:8px 13px; font-size:9px; color:#7e9667; margin-bottom:18px; }
+.dataset-columns { margin-bottom:20px; flex:1; }.dataset-columns summary { color:#7d9468; font-size:10px; cursor:pointer; }.dataset-columns p { font-size:9px; line-height:1.9; margin-top:8px; overflow-wrap:anywhere; }
+.dataset-card>.primary { width:100%; padding:10px; font-size:10px; }.dataset-card>.primary:disabled { background:#e8ece2; border-color:#e8ece2; color:#94a087; cursor:not-allowed; }
+.dataset-warning { font-size:9px; color:#a38758; margin-bottom:13px; }.saved-source-panel { margin-top:30px; }
+@media(max-width:1100px) { .dataset-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }.starter-intro h2 { font-size:28px; }.starter-intro { padding:25px; } }
+@media(max-width:720px) { .starter-hero { grid-template-columns:1fr; }.starter-illustration { display:none; }.starter-intro h2 { font-size:29px; }.starter-heading { align-items:flex-start; gap:12px; }.starter-heading .pill { display:none; }.dataset-grid { grid-template-columns:1fr; }.dataset-toolbar { gap:12px; }.dataset-toolbar .search-box { width:100%; flex-basis:100%; }.format-filters { flex:1; }.format-filters button { flex:1; }.library-summary { flex-wrap:wrap; font-size:9px; }.starter-card h3 { font-size:23px; } }
+.hero-library-link { display:block; margin-top:17px; padding:0; color:#d4e6ad; font-size:11px; text-align:left; }
+.empty-state .secondary { margin:5px; }

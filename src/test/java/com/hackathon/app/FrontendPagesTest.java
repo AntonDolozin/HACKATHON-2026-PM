@@ -73,4 +73,16 @@ class FrontendPagesTest {
                 .andExpect(content().string(containsString("aria-label=\"Search saved cases\"")))
                 .andExpect(content().string(containsString("Enable JavaScript to load the project API")));
     }
-}
+    @Test
+    void financeStarterCasesAndFormatFiltersReplaceTheWatchlist() throws Exception {
+        mvc.perform(get("/")).andExpect(status().isOk())
+                .andExpect(content().string(containsString("id=\"starter-cases\"")))
+                .andExpect(content().string(containsString("id=\"dataset-library\"")))
+                .andExpect(content().string(containsString("data-format=\"csv\"")))
+                .andExpect(content().string(containsString("data-format=\"json\"")))
+                .andExpect(content().string(not(containsString("Watchlist"))))
+                .andExpect(content().string(not(containsString("watchlist-view"))));
+        mvc.perform(get("/samples/finance-scenarios.json")).andExpect(status().isOk())
+                .andExpect(content().string(containsString("premium-churn")))
+                .andExpect(content().string(containsString("missing-evidence")));
+    }}
