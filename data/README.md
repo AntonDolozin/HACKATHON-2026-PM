@@ -1,6 +1,6 @@
 # Údaje a pôvod
 
-Benchmark a demo fixtures sú **synthetic-only**. Verejný dataset sa nepoužíva na meranie presnosti a projekt netvrdí presnosť na reálnych uzavretých incidentoch. Priečinok `services/python-analytics/analytics_service/datasets/` však obsahuje 37 tabuľkových súborov vrátených do repozitára commitom `6d9c58d`; ich pôvod a licencia nie sú doložené. Preto sú dostupné len lokálne cez dataset catalog a nie sú súčasťou submission ZIP-u. Skript balenia tento priečinok vylučuje.
+Benchmark a demo fixtures sú **synthetic-only**. Verejný dataset sa nepoužíva na meranie presnosti a projekt netvrdí presnosť na reálnych uzavretých incidentoch. Priečinok `services/python-analytics/analytics_service/datasets/` však obsahuje 37 tabuľkových súborov vrátených do repozitára commitom `6d9c58d`; ich pôvod a licencia nie sú doložené. Sú dostupné cez lokálny dataset catalog a zdrojový ZIP ich zachováva, aby po rozbalení fungoval rovnaký katalóg. Ich pôvod a licenciu treba doložiť pred verejnou distribúciou.
 
 | Súbory | Pôvod a použitie |
 | --- | --- |
@@ -32,7 +32,7 @@ tabular files (36 CSV and one parquet). Their provenance and licence are **not**
 recorded in the repository. They are therefore:
 
 - excluded from `data/benchmark` and from `benchmark/expected`;
-- excluded from the submission archive by `scripts/package_submission.py`;
+- included in the source archive to preserve the local catalog; provenance and redistribution rights still need verification;
 - available only through the local dataset catalog for profiling and demos.
 
 The catalog exposes `GET /v1/datasets` (Java: `/api/datasets`) and
@@ -42,7 +42,7 @@ The catalog exposes `GET /v1/datasets` (Java: `/api/datasets`) and
 {"dataset": "diamonds", "limit": 300, "target": "price"}
 ```
 
-The adapter takes a deterministic evenly spaced sample (default 300, maximum
+The adapter takes a deterministic content-hash sample, stratified for recognized class outcomes (default 300, maximum
 1000), keeps the original columns as scalar source-record fields, derives a UTC
 timestamp only when the table has no usable date column, and marks the result in
 `source.description` so diagnosis routes it to the tabular engine. Parquet is

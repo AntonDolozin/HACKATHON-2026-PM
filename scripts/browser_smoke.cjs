@@ -74,6 +74,25 @@ async function main() {
       report.viewports.push({ name, viewport, rootCause: snapshot.diagnosis.rootCause, evidenceReferencesValid: true, revisionInvalidation: true, insufficientData: true, horizontalOverflow: false, automatedAccessibilityViolations: scan.violations.length });
       await context.close();
     }
+    // Recover from an ID whose Redis record expired, even if the catalog is down.
+    const recovery = await browser.newContext();
+    await recovery.addInitScript(() => localStorage.setItem('signal-sense-incident', 'INC-MISSING-REVIEW'));
+    const recoveryPage = await recovery.newPage();
+    await recoveryPage.route('**/api/datasets', route => route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ message: 'Catalog unavailable' }) }));
+    await recoveryPage.goto(base + '/predictions', { waitUntil: 'networkidle' });
+    await recoveryPage.waitForFunction(() => !document.getElementById('sample').disabled);
+    assert.match(await recoveryPage.locator('#notice').innerText(), /Previously selected incident/);
+    assert.equal(await recoveryPage.evaluate(() => localStorage.getItem('signal-sense-incident')), null);
+    for (const id of ['dataset', 'load-dataset', 'dataset-target', 'dataset-target-kind']) assert(await recoveryPage.locator('#' + id).isDisabled());
+    await recoveryPage.locator('#sample').click();
+    await recoveryPage.waitForFunction(() => document.getElementById('title').value.length > 0 && !document.getElementById('sample').disabled);
+    assert(await recoveryPage.locator('#load-dataset').isDisabled());
+    await recovery.close();
+    const datasets = (await (await browser.newContext()).request.get(base + '/api/datasets')).json();
+    const catalog = (await datasets).datasets;
+    assert.equal(new Set(catalog.map(item => item.id)).size, catalog.length);
+    assert(catalog.find(item => item.id === 'european_government_debt').supported);
+    report.recovery = { staleIncident: true, unavailableCatalog: true, uniqueDatasetIds: true, datasets: catalog.length };
     assert.deepEqual(report.errors, [], 'Browser errors');
     report.passed = true;
   } finally {

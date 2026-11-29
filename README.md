@@ -238,7 +238,7 @@ Limity zápisu incidentov, stránkované API a izolované integračné testy Red
 
 ## Rozsah submission a overenie
 
-Submission používa výhradne **syntetické scenáre**. Verejné finančné datasety sa v runtime nepoužívajú; nevyužité súbory bez doloženého pôvodu boli odstránené. Pôvod a obmedzenia sú v [data/README.md](data/README.md).
+Benchmark a vzorový incident používajú **syntetické scenáre**. Lokálny katalóg navyše sprístupňuje obnovené tabuľkové datasety na profilovanie; zdrojový ZIP ich zachováva. Ich pôvod a licencia zatiaľ nie sú doložené a nepredstavujú overenie predikčnej presnosti. Pôvod a obmedzenia sú v [data/README.md](data/README.md).
 
 - [Syntetický benchmark: 24 prípadov a porovnanie vstupov](docs/BENCHMARK_EN.md). Nie je to nezávislá held-out ani public-data accuracy.
 - [Aktuálne výsledky testov](docs/TEST_RESULTS_EN.md), [stav opráv gap analýzy](docs/GAP_RESOLUTION_EN.md).

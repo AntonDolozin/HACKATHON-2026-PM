@@ -13,7 +13,8 @@
   const displayedModes = new Set();
   const storage = {
     get() { try { return localStorage.getItem('signal-sense-incident'); } catch { return null; } },
-    set(id) { try { localStorage.setItem('signal-sense-incident', id); } catch { /* Server save remains successful. */ } }
+    set(id) { try { localStorage.setItem('signal-sense-incident', id); } catch { /* Server save remains successful. */ } },
+    clear() { try { localStorage.removeItem('signal-sense-incident'); } catch { /* Storage is optional. */ } }
   };
   function labelMode(result) {
     displayedModes.add(result.meta?.mode || 'unknown');
@@ -65,7 +66,11 @@
       const response = await fetch(path, { ...options, signal: controller.signal,
         headers: { 'Content-Type': 'application/json', ...(options.headers || {}) } });
       const body = await response.json().catch(() => null);
-      if (!response.ok) throw new Error(apiError(body, response));
+      if (!response.ok) {
+        const error = new Error(apiError(body, response));
+        error.status = response.status;
+        throw error;
+      }
       if (options.onResponse) options.onResponse(response);
       return body;
     } finally { clearTimeout(timer); }
@@ -81,6 +86,7 @@
     finally {
       busy = false;
       root.querySelectorAll('button,input,textarea,select').forEach(e => { e.disabled = false; });
+      updateDatasetControls();
     }
   }
   function inputData() {
@@ -132,11 +138,16 @@
     await loadIncidentPage();
     // A just-saved or restored incident can lie beyond the first page.
     if (selected && !incidentIds.has(selected)) {
-      const item = await request(`/api/incidents/${encodeURIComponent(selected)}`);
-      incidentIds.add(item.id);
-      $('incident').add(new Option(`${item.id} — ${item.title}`, item.id));
+      try {
+        const item = await request(`/api/incidents/${encodeURIComponent(selected)}`);
+        incidentIds.add(item.id);
+        $('incident').add(new Option(`${item.id} — ${item.title}`, item.id));
+      } catch (error) {
+        if (error.status !== 404) throw error;
+        if (storage.get() === selected) storage.clear();
+      }
     }
-    if (selected) $('incident').value = selected;
+    $('incident').value = selected && incidentIds.has(selected) ? selected : '';
   }
   $('more-incidents').addEventListener('click', () => task(async () => {
     if (!incidentCursor) return;
@@ -314,14 +325,24 @@
     const shape = `${item.rows ?? 0} rows · ${(item.columns || []).length} columns`;
     return `${item.id} · ${shape}${item.supported ? '' : ' · unsupported'}`;
   }
+  function updateDatasetControls() {
+    const readable = [...catalog.values()].some(item => item.supported);
+    $('dataset').disabled = busy || !catalog.size;
+    $('load-dataset').disabled = busy || !readable;
+    const selected = catalog.get($('dataset').value);
+    $('dataset-target').disabled = busy || !selected?.supported;
+    $('dataset-target-kind').disabled = busy || !selected?.supported;
+  }
   function fillTargets() {
     $('dataset-target-kind').value = '';
     const item = catalog.get($('dataset').value);
     const target = $('dataset-target');
     target.replaceChildren(new Option('Auto-detect', ''));
     for (const column of item?.columns || []) target.add(new Option(column, column));
+    updateDatasetControls();
   }
   async function loadDatasetCatalog() {
+    catalog.clear();
     try {
       const body = await request('/api/datasets');
       catalog.clear();

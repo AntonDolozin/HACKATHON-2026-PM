@@ -144,7 +144,7 @@ class PredictionConclusionTest(unittest.TestCase):
             name = "failing-test-llm"
 
             def explain(self, context):
-                raise TimeoutError("provider unavailable")
+                raise TimeoutError("provider unavailable SECRET-SENTINEL-DO-NOT-LOG")
 
         baseline = prediction.run(
             self.data,
@@ -152,7 +152,7 @@ class PredictionConclusionTest(unittest.TestCase):
             use_ml=False,
             use_llm=False,
         )
-        with self.assertLogs("scripts.prediction", level="WARNING"):
+        with self.assertLogs("scripts.prediction", level="WARNING") as logs:
             result = prediction.run(
                 self.data,
                 observations=[self.statistic],
@@ -161,6 +161,7 @@ class PredictionConclusionTest(unittest.TestCase):
                 llm_client=FailingLlm(),
             )
 
+        self.assertNotIn("SECRET-SENTINEL-DO-NOT-LOG", " ".join(logs.output))
         self.assertEqual(baseline.explanation, result.explanation)
         self.assertEqual(baseline.root_cause, result.root_cause)
 

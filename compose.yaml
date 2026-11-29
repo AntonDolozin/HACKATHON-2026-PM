@@ -30,7 +30,7 @@ services:
       LLM_PROVIDER: ${LLM_PROVIDER:-stub}
       ANALYTICS_ML_ENABLED: ${ANALYTICS_ML_ENABLED:-false}
       GROQ_API_KEY: ${GROQ_API_KEY:-}
-      GROQ_MODEL: ${GROQ_MODEL:-qwen/qwen3-32b}
+      GROQ_MODEL: ${GROQ_MODEL:-openai/gpt-oss-20b}
     ports:
       - "127.0.0.1:${ANALYTICS_PORT:-8001}:8001"
     healthcheck:
