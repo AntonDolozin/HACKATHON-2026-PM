@@ -49,36 +49,48 @@ dataset catalog (`services/python-analytics/analytics_service/dataset_catalog.py
 
 - `GET /v1/datasets` lists CSV/parquet files found in
   `analytics_service/datasets/` (overridable with `ANALYTICS_DATASETS_DIR`);
-- `POST /v1/datasets/request` accepts `{dataset, limit?, target?, incidentId?}`
-  and returns the normal `AnalysisRequest` envelope;
+- `POST /v1/datasets/request` accepts
+  `{dataset, limit?, target?, targetKind?, incidentId?}` and returns the normal
+  `AnalysisRequest` envelope;
 - Java proxies both at `GET /api/datasets` and `POST /api/datasets/request`.
 
-The adapter samples up to 300 evenly spaced rows (maximum 1000, serialized
-request ≤ 900 KB), keeps original column values as scalar source-record fields,
-derives a UTC timestamp only when no usable date column exists, and records the
-sample in `source.description`
-(`dataset:<id>;rows=<sample>/<total>;target=<column>;timestamp=<column|synthetic>`).
-Only files discovered in the catalog directory can be read; the browser cannot
-supply a path.
+The adapter selects a deterministic content-hash sample (default 300 rows,
+maximum 1000, serialized request ≤ 900 KB). A categorical outcome is sampled
+with class coverage; reordering rows does not change the selection. Original
+column values stay as scalar source-record fields, reserved contract fields are
+preserved under `column__<name>`, and a UTC timestamp is derived only when the
+table has no usable date column. The sample is recorded in `source.description`
+(`dataset:<id>;rows=<sample>/<total>;target=<column>;timestamp=<column|synthetic>;target_kind=<numeric|categorical>;sampling=content_hash_stratified`).
+`targetKind` overrides outcome-type inference for rounded numeric measures or
+integer class codes. Only files discovered in the catalog directory can be
+read; the browser cannot supply a path. Synthetic or invalid timestamps are
+transport placeholders: statistics suppresses the timeline and temporal-change
+claims for them.
 
 `scripts/dataset_diagnosis.py` compares the chosen outcome column with the other
 columns and ranks measured associations:
 
 - point-biserial/Pearson `r` for numeric features with a binary or numeric outcome;
-- Cramér's V for categorical pairs;
+- bias-corrected Cramér's V for categorical pairs;
 - correlation ratio η for a categorical feature with a numeric outcome;
-- effect-size floor 0.20 to list a candidate, 0.30 with at least 30 paired rows
-  to confirm the strongest one;
-- identifier-like columns, text columns with almost one value per row, and
-  near-duplicate numeric columns (`|r| ≥ 0.995`) are not ranked as drivers.
+- effect-size floor 0.20 to list a candidate; a leader needs at least 0.30, at
+  least 30 usable unique rows, a family-wise permutation p ≤ 0.05 (499 shared
+  permutations) and a win in at least 60 of 100 within-sample bootstrap
+  resamples. Tied proxies stay open rather than naming an arbitrary winner;
+- identifier-like, entity/timestamp and high-cardinality text columns are not
+  ranked as drivers. Near-perfect associations are retained with an explicit
+  leakage warning, not silently treated as independent drivers.
 
 A completed dataset result names the strongest association, its effect size and
 the sampled row count, and states that this is an observational association, not
-proof of causation or a calibrated probability. If no column clears the
-threshold, or no outcome column exists, the result stays `insufficient_data`;
-without an outcome the engine reports interquartile anomalies from statistics
-instead of inventing a cause. The generic IT-operation families are not applied
-to dataset mode.
+proof of causation. Scores are absolute effect sizes and permutation p values are
+randomization checks, not predictive accuracy, so a dataset result deliberately
+returns **no calibrated `confidence`** (`confidence` is null). If no candidate
+clears the effect, family-wise and stability checks, or no outcome column
+exists, the result stays `insufficient_data`; without an outcome the engine
+reports interquartile anomalies from statistics instead of inventing a cause.
+The generic IT-operation families are not applied to dataset mode. Details and
+interpretation limits: [DATASET_PROFILING.md](DATASET_PROFILING.md).
 
 Limits: the sample is deterministic and bounded, parquet is listed but
 unsupported because the runtime has no parquet engine, and third-party datasets

@@ -47,7 +47,7 @@ The current product is deterministic and synthetic-only by default. Optional ML 
 
 ## Yehor — Diagnosis and Java Backend
 
-**Done in this change:** exact duplicate evidence is collapsed before scoring, so a copied record cannot create a support lead; identical text from independent sources still counts; tests cover both cases; `docs/DIAGNOSIS.md` now documents routing, duplicate handling and current confidence behaviour. **Dataset follow-up:** the tabular adapter and `scripts/dataset_diagnosis.py` rank measured associations for any readable CSV, keep identifier/high-cardinality/near-duplicate columns out of the ranking, and never claim causation; tests cover completed, insufficient and no-outcome results.
+**Done in this change:** exact duplicate evidence is collapsed before scoring, so a copied record cannot create a support lead; identical text from independent sources still counts; tests cover both cases; `docs/DIAGNOSIS.md` now documents routing, duplicate handling and current confidence behaviour. **Dataset follow-up:** the tabular adapter and `scripts/dataset_diagnosis.py` rank measured associations for any readable CSV, exclude identifier/high-cardinality columns, retain near-perfect associations with a leakage warning, add family-wise permutation and bootstrap-stability checks, return no calibrated confidence, and never claim causation; tests cover completed, insufficient, no-outcome and regression cases.
 
 **Remaining:**
 
