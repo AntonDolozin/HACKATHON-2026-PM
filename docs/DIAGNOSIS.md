@@ -47,7 +47,7 @@ its limits.
 Requests whose source description starts with `dataset:` come from the local
 dataset catalog (`services/python-analytics/analytics_service/dataset_catalog.py`):
 
-- `GET /v1/datasets` lists CSV/parquet files found in
+- `GET /v1/datasets` lists CSV, JSON and parquet files found in
   `analytics_service/datasets/` (overridable with `ANALYTICS_DATASETS_DIR`);
 - `POST /v1/datasets/request` accepts
   `{dataset, limit?, target?, targetKind?, incidentId?}` and returns the normal
@@ -109,13 +109,16 @@ reports interquartile anomalies from statistics instead of inventing a cause.
 The generic IT-operation families are not applied to dataset mode. Details and
 interpretation limits: [DATASET_PROFILING.md](DATASET_PROFILING.md).
 
-Limits: the sample is deterministic and bounded. The active catalog contains 25
-CSV tables; 12 earlier files (including the only parquet) were curated out of the
-default demo, with reasons in [DATASET_CURATION_SK.md](DATASET_CURATION_SK.md).
-The source archive keeps the active catalog so it works after unpacking; the
-provenance and licence of every restored table remain unrecorded, so they are
-not a public benchmark and must not be redistributed without verification.
-Parquet is unsupported because the runtime has no parquet engine.
+Limits: the sample is deterministic and bounded. The active catalog contains 27
+CSV tables and one JSON table; 12 earlier files (including the only parquet) were
+curated out of the default demo, with reasons in
+[DATASET_CURATION_SK.md](DATASET_CURATION_SK.md). JSON must be a non-empty flat
+array of named scalar records, at most 8 MiB and 100,000 rows; nested values,
+empty arrays and non-finite numbers are rejected and labelled unsupported. The
+source archive keeps the active catalog so it works after unpacking; provenance
+and licence for the third-party tables remain unrecorded, so they are not a
+public benchmark and must not be redistributed without verification. Parquet is
+unsupported because the runtime has no parquet engine.
 
 ## What the engine does
 
