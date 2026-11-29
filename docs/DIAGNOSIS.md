@@ -72,12 +72,14 @@ claims for them.
 `scripts/dataset_diagnosis.py` compares the chosen outcome column with the other
 columns and ranks measured associations:
 
-- point-biserial/Pearson `r` for a numeric feature with a binary outcome, and
-  Pearson `r` when either side is an integer count or code;
-- Spearman rank correlation `rho` for continuous numeric pairs, which limits
-  the influence of corrupt rows;
+- point-biserial/Pearson `r` when the measured side is an integer count or
+  code, including a binary outcome with an integer feature;
+- Spearman rank correlation `rho` when a continuous numeric measurement is
+  paired with a continuous or binary outcome, which limits the influence of
+  corrupt rows;
 - bias-corrected Cramér's V for categorical pairs;
 - correlation ratio η when one side is categorical and the other numeric;
+  η uses average ranks for a continuous numeric side (`eta(rank)`);
 - effect-size floor 0.20 to list a candidate; a leader needs at least 0.30, at
   least 30 usable unique rows, a family-wise permutation p ≤ 0.05 (499 shared
   permutations) and a win in at least 60 of 100 within-sample bootstrap
