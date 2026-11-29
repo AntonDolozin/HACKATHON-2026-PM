@@ -109,12 +109,13 @@ reports interquartile anomalies from statistics instead of inventing a cause.
 The generic IT-operation families are not applied to dataset mode. Details and
 interpretation limits: [DATASET_PROFILING.md](DATASET_PROFILING.md).
 
-Limits: the sample is deterministic and bounded, parquet is listed but
-unsupported because the runtime has no parquet engine. The source archive keeps
-the 37 restored third-party tables so the local catalog works after unpacking;
-their provenance and licence are still unrecorded, so they are not a public
-benchmark and must not be redistributed without verification. Provenance and
-licensing remain a data-owner decision.
+Limits: the sample is deterministic and bounded. The active catalog contains 25
+CSV tables; 12 earlier files (including the only parquet) were curated out of the
+default demo, with reasons in [DATASET_CURATION_SK.md](DATASET_CURATION_SK.md).
+The source archive keeps the active catalog so it works after unpacking; the
+provenance and licence of every restored table remain unrecorded, so they are
+not a public benchmark and must not be redistributed without verification.
+Parquet is unsupported because the runtime has no parquet engine.
 
 ## What the engine does
 
@@ -343,8 +344,8 @@ Reference for rank correlation and permutation testing:
 Verification for the 2026-11-29 noise correction: six targeted regression tests
 cover renamed partitions, binary and categorical signals with extreme numeric
 outliers, distinct continuous rivals, independent-noise negative controls and
-the bundled government-debt sample. The browser regression
-`scripts/browser_dataset_conclusions.cjs` checks the real debt conclusion and
+the mixed-unit regression fixture. The browser regression
+`scripts/browser_dataset_conclusions.cjs` checks the mixed-unit explanation and
 an expanded explanation for independent noise against a dedicated QA stack.
 
 ### Additional relationships across dataset columns
@@ -397,7 +398,7 @@ shortlist. This does not exclude semantic measurements such as `model_year`,
 
 For a named binary flag, a same-concept count that exactly reproduces that flag
 as `count > 0` across at least five comparable rows is labelled outcome-linked,
-not explanatory. For example, the bundled aviation incidents have
+not explanatory. For example, the archived aviation regression fixture has
 `is_fatal == (fatalities > 0)`. Recorded severity labels containing fatal
 outcomes are also explicitly labelled as outcome-linked for this target.
 Arbitrary correlated or perfect proxy columns are not silently blacklisted;
@@ -407,9 +408,11 @@ disagree; those disagreements are reported instead of promoting the count to
 a driver.
 It is not a universal detector of target leakage or causal relevance.
 
-The aviation example contains 40 incident records: 29 fatal and 11 non-fatal.
-The UI shows that factual sample summary and the field-role interpretation.
-Those counts are not a fatality probability per flight. If no independent
+The aviation fixture contains 40 incident records: 29 fatal and 11 non-fatal.
+It replays the schema of a catalog table that was curated out of the active demo,
+so its provenance remains unrecorded. The UI shows that factual sample summary
+and the field-role interpretation. Those counts are not a fatality probability
+per flight. If no independent
 attribute clears the existing checks, the analyzer states that directly rather
 than promoting calendar time, outcome definitions or anomaly placeholders.
 Selected outcome metadata may exclude its definition-linked columns from the
@@ -419,8 +422,8 @@ selected feature. Saved snapshots retain their old results until re-analysis.
 The optional wording provider is instructed to respect the same field-role
 exclusions. Verification: 155 Python tests (one optional sklearn test skipped),
 three SDK/ML tests, 60 UI checks, 60 end-to-end checks and 24 frozen benchmark
-cases. The browser regression `scripts/browser_feature_roles.cjs` reproduces
-the exact aviation table and checks its counts, absent circular hypotheses,
+cases. The browser regression `scripts/browser_feature_roles.cjs` replays the
+archived aviation fixture and checks its counts, absent circular hypotheses,
 visible field interpretation, original columns and mobile layout. The earlier
 independent-pair browser test still passes.
 
