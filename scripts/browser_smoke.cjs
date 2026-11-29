@@ -24,12 +24,20 @@ async function main() {
       assert.equal(health.components.python.mode, 'live');
       assert.equal(health.components.python.contractStatus, 'MATCH');
       await page.goto(base + '/', { waitUntil: 'networkidle' });
-      await page.locator('[data-nav="predictions"]').waitFor({ state: 'visible' });
-      assert(await page.locator('[data-nav="predictions"]').evaluate(element => { const box = element.getBoundingClientRect(); return box.top < innerHeight && box.bottom > 0; }));
+      await page.locator('[data-nav="analysis"]').waitFor({ state: 'visible' });
+      assert(await page.locator('[data-nav="analysis"]').evaluate(element => { const box = element.getBoundingClientRect(); return box.top < innerHeight && box.bottom > 0; }));
       await page.screenshot({ path: path.join(output, name + '-home.png'), fullPage: true });
-      await page.locator('[data-nav="predictions"]').click();
-      await page.waitForURL('**/predictions');
+      await page.locator('[data-nav="analysis"]').click();
+      await page.waitForURL('**/analysis');
       await page.locator('#sample').waitFor({ state: 'visible' });
+      assert.equal(await page.locator('.sidebar [data-nav="analysis"]').count(), 1);
+      assert.equal(await page.locator('.sidebar [data-nav="statistics"], .sidebar [data-nav="predictions"]').count(), 0);
+      const layout = await page.evaluate(() => {
+        const input = document.querySelector('.incident-workspace > .incident-card').getBoundingClientRect();
+        const results = document.querySelector('.incident-results').getBoundingClientRect();
+        return { stacked: results.top >= input.bottom, aligned: Math.abs(input.left - results.left) < 2, sameWidth: Math.abs(input.width - results.width) < 2 };
+      });
+      assert(layout.stacked && layout.aligned && layout.sameWidth, 'Input is above full-width results');
       await page.waitForFunction(() => !document.getElementById('sample').disabled);
       await page.locator('#sample').click();
       await page.waitForFunction(() => document.getElementById('title').value.length > 0 && !document.getElementById('analyze').disabled);

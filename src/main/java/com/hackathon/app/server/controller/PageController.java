@@ -12,17 +12,10 @@ public class PageController {
         return "index";
     }
 
-    @GetMapping("/statistics")
-    public String statistics(Model model) {
-        model.addAttribute("title", "Statistics");
-        model.addAttribute("activeView", "statistics");
-        return "index";
-    }
-
-    @GetMapping("/predictions")
-    public String predictions(Model model) {
-        model.addAttribute("title", "Hypotheses");
-        model.addAttribute("activeView", "predictions");
+    @GetMapping({"/analysis", "/statistics", "/predictions"})
+    public String analysis(Model model) {
+        model.addAttribute("title", "Analysis");
+        model.addAttribute("activeView", "analysis");
         return "index";
     }
 }
