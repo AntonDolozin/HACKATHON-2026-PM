@@ -28,6 +28,25 @@
     if (className) element.className = className;
     return element;
   }
+  // Render the provider's supported inline formatting as DOM nodes, never as HTML.
+  function formattedText(tag, text, className) {
+    const element = node(tag, null, className);
+    const value = String(text ?? '');
+    const tokens = /\*\*([^*]+)\*\*|__([^_]+)__|`([^`]+)`/g;
+    let offset = 0;
+    for (const match of value.matchAll(tokens)) {
+      element.append(value.slice(offset, match.index));
+      element.append(node(match[3] !== undefined ? 'code' : 'strong', match[1] ?? match[2] ?? match[3]));
+      offset = match.index + match[0].length;
+    }
+    element.append(value.slice(offset));
+    return element;
+  }
+  function featureLabel(text) {
+    return String(text ?? '').replace(/\bx\d+\b/gi, (code, offset, original) =>
+      /(?:feature|column)\s$/i.test(original.slice(0, offset)) ? code : `feature ${code}`)
+      .replace(/^feature /, 'Feature ');
+  }
   function message(text) { $('notice').textContent = text || ''; $('notice').hidden = !text; }
   function clearResults() {
     displayedModes.clear();
@@ -200,14 +219,28 @@
       || result.explanation?.startsWith('Tabular association profile');
     box.append(node('div', result.status === 'insufficient_data'
       ? (profile ? 'No supported conclusion; review the limitations below.' : 'More evidence is needed.')
-      : `${profile ? 'Strongest measured association' : 'Best-supported explanation'}: ${winner || 'See hypotheses below.'}`, 'summary'), node('p', result.explanation));
-    if (profile) box.append(node('p', 'Association profile only. Predictive accuracy has not been measured.'));
+      : `${profile ? 'Strongest measured association' : 'Best-supported explanation'}: ${featureLabel(winner) || 'See hypotheses below.'}`, 'summary'));
+    if (profile) box.append(node('p', 'Association profile only. Predictive accuracy has not been measured.', 'result-context'));
+    const anonymous = profile ? [...new Set((result.hypotheses || []).flatMap(h => h.title?.match(/\bx\d+\b/gi) || []))] : [];
+    if (anonymous.length) {
+      const key = node('aside', null, 'feature-key');
+      key.append(node('strong', 'About the column names'));
+      key.append(node('p', `${anonymous.join(', ')} are original column codes. Descriptions are not included in this input; their business meaning is unknown.`));
+      box.append(key);
+    }
+    if (result.explanation) {
+      const explanation = disclosure('Full explanation');
+      if (result.meta?.llm && !['none', 'stub'].includes(result.meta.llm))
+        explanation.append(node('p', 'AI-assisted wording of the measured result. The measurements and selected conclusion are unchanged.', 'hint'));
+      explanation.append(formattedText('p', result.explanation, 'explanation-copy'));
+      box.append(explanation);
+    }
     for (const warning of result.uncertainty || []) {
       if (warning.startsWith('Prediction timing:')) box.append(node('p', warning, 'result-warning'));
     }
     for (const hypothesis of result.hypotheses || []) {
       const item = node('article', null, 'hypothesis');
-      item.append(node('h3', `${hypothesis.id} · ${hypothesis.title}`));
+      item.append(node('h3', `${hypothesis.id} · ${featureLabel(hypothesis.title)}`));
       if (profile && hypothesis.score != null) item.append(node('p', `Absolute effect size: ${hypothesis.score} (not prediction accuracy)`));
       if (profile) {
         const details = disclosure('Measurement details and evidence');

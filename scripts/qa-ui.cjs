@@ -99,6 +99,24 @@ async function verifyMichaelaUi(fs, vm, root) {
   assert('Duplicate rationale is not repeated as an evidence chain', !element('diagnosis').children.some(item => item.tag === 'details' && item.children[0].textContent.includes('Evidence chain')));
   ui.renderDiagnosis({ ...profile, evidenceChain: [{ step: 1, statement: 'Measured relation.', evidenceIds: ['A', 'EXTRA'] }] });
   assert('Evidence steps with additional references are preserved', element('diagnosis').children.some(item => item.tag === 'details' && item.children[0].textContent.includes('Evidence chain')));
+  const descendants = item => typeof item === 'string' ? [] : [item, ...(item.children || []).flatMap(descendants)];
+  const textOf = item => typeof item === 'string' ? item : (item.textContent || '') + (item.children || []).map(textOf).join('');
+  const richResult = { ...profile, rootCause: 'x81 is associated with financial distress',
+    meta: { mode: 'live', llm: 'groq' },
+    explanation: 'Conclusion: **x81 is associated with financial distress**. Confidence: **not available**. Code: `x81`. <img src=x onerror=alert(1)>',
+    hypotheses: [{ ...profile.hypotheses[0], title: 'x81 is associated with financial distress', score: .792 }] };
+  const unchangedResult = JSON.stringify(richResult);
+  ui.renderDiagnosis(richResult);
+  const rendered = element('diagnosis');
+  const explanation = rendered.children.find(item => item.tag === 'details' && item.children[0].textContent === 'Full explanation');
+  assert('Full provider explanation is preserved in a closed disclosure', explanation && !explanation.open && textOf(explanation).includes('Confidence: not available'));
+  assert('Inline bold and code are rendered without exposing Markdown markers', descendants(explanation).some(item => item.tag === 'strong' && item.textContent.includes('x81')) && descendants(explanation).some(item => item.tag === 'code' && item.textContent === 'x81') && !textOf(explanation).includes('**'));
+  assert('Provider HTML remains inert text instead of becoming image/script nodes', textOf(explanation).includes('<img src=x onerror=alert(1)>') && !descendants(explanation).some(item => ['img', 'script'].includes(item.tag)));
+  assert('Anonymous feature headings retain the original column code', rendered.children.some(item => item.tag === 'article' && item.children[0].textContent.includes('Feature x81')));
+  assert('Missing feature definitions are disclosed instead of invented', rendered.children.some(item => item.className === 'feature-key' && textOf(item).includes('their business meaning is unknown')));
+  assert('Rendering preserves the entire analysis payload and evidence references', JSON.stringify(richResult) === unchangedResult && descendants(rendered).some(item => item.textContent?.includes('Example records: A')));
+  ui.renderDiagnosis({ ...richResult, rootCause: 'mileage is associated with price', hypotheses: [{ id: 'H1', title: 'mileage is associated with price', score: .65 }] });
+  assert('Readable feature names are kept and do not receive an anonymous-column warning', !element('diagnosis').children.some(item => item.className === 'feature-key') && element('diagnosis').children[0].textContent.includes('mileage'));
   ui.clearResults();
   assert('Readiness reports the live mode', element('service-state').textContent.includes('live computed analysis'));
   assert('Unavailable browser storage does not interrupt server-backed workflow', ui.storage.get() === null && ui.storage.set('INC-1') === undefined);
