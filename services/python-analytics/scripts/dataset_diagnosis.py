@@ -41,7 +41,7 @@ class _Finding:
     @property
     def symbol(self):
         if self.ranked:
-            return {'pearson': 'rho', 'cramer': 'V', 'eta': 'eta'}[self.kind]
+            return {'pearson': 'rho', 'cramer': 'V', 'eta': 'eta(rank)'}[self.kind]
         return {'pearson': 'r', 'cramer': 'V', 'eta': 'eta'}[self.kind]
 
 
@@ -103,7 +103,10 @@ def _ranks(values):
 def _effect(x, y, kind, rank=False):
     """Array-only kernels keep testing independent of optional scipy/ML."""
     if rank:
-        x, y = _ranks(x), _ranks(y)
+        # For eta only x is numeric; y contains group IDs, never ranks.
+        x = _ranks(x)
+        if kind == 'pearson':
+            y = _ranks(y)
     if kind == 'pearson':
         a, b = x - x.mean(), y - y.mean()
         denom = float(np.linalg.norm(a) * np.linalg.norm(b))
@@ -142,8 +145,11 @@ def _partition_fingerprint(series):
     equally good candidates, reports zero leader stability and withholds the
     conclusion even though the grouping is measured, strong and reproducible.
     """
-    codes = pd.factorize(series, sort=True)[0]
-    return codes.tobytes() + b'|' + str(len(codes)).encode()
+    # First-occurrence codes are invariant to arbitrary category names.
+    # Include row identities so different missing-value masks stay distinct.
+    codes = pd.factorize(series, sort=False)[0].astype(np.int64)
+    rows = np.asarray(series.index, dtype=np.int64)
+    return rows.tobytes() + b'|' + codes.tobytes()
 
 
 def _trivial_numeric(series, target):
@@ -209,20 +215,28 @@ def _findings(frame, ids, target, kind_hint=None):
             metric, a, b = 'eta', numeric.to_numpy()[mask], pair_y
         else:
             metric, a, b = 'pearson', numeric.to_numpy()[mask], pair_y
-        # A rank coefficient is bounded-influence; class codes and counts keep
-        # the untransformed kernel because their ranks are not measurements.
-        robust = _continuous(categorical if categorical is not None else numeric) and (
-            kind == 'numeric' and _continuous(numeric_values(frame[target]))
-            or kind == 'categorical' and _continuous(frame[target]))
+        # Use ranks for measured values, including a numeric feature paired
+        # with class labels; never rank eta's categorical group IDs.
+        if metric == 'eta':
+            # Rank the measured quantity, never the category labels. This
+            # limits isolated extreme values for both directions of eta.
+            measured = numeric_values(frame[target]) if categorical is not None else numeric
+            robust = _continuous(measured)
+        else:
+            # Binary outcomes are codes, but their continuous feature can
+            # still contain outliers. Ranking the pair preserves its coding.
+            robust = (numeric is not None and _continuous(numeric)
+                      and (kind == 'categorical' or _continuous(numeric_values(frame[target]))))
         effect = _effect(a, b, metric, robust)
         if not math.isfinite(effect):
             continue
         for index, shuffled in enumerate(permutations[:, mask]):
-            null = _effect(shuffled, x, metric) if categorical is not None and kind == 'numeric' else _effect(a, shuffled, metric, robust)
+            null = _effect(shuffled, x, metric, robust) if categorical is not None and kind == 'numeric' else _effect(a, shuffled, metric, robust)
             max_null[index] = max(max_null[index], abs(null))
         support = tuple(ids[int(index)] for index in frame.index[mask][:MAX_SUPPORT] if int(index) in ids)
         found.append(_Finding(col, target, effect, metric, int(mask.sum()), 'associated', support,
-                              fingerprint=_partition_fingerprint(x_series.loc[x_series.notna()]),
+                              fingerprint=(_partition_fingerprint(x_series.loc[x_series.notna()]) if categorical is not None
+                                           else b'numeric:' + col.encode('utf-8')),
                               ranked=bool(robust)))
         mapping = np.full(len(frame), -1, dtype=int)
         mapping[np.flatnonzero(mask)] = np.arange(int(mask.sum()))
@@ -273,6 +287,7 @@ def _rationale(item):
             + (f'Within-sample bootstrap: leader in {item.leader_stability:.0%} of 100 resamples; '
                f'effect percentile interval {item.effect_interval[0]:.3f} to {item.effect_interval[1]:.3f}. '
                'This does not measure full-population representativeness. ' if item.leader_stability is not None else '')
+            + ('Rank-based statistic: numeric values were replaced by average ranks to limit extreme-value influence. ' if item.ranked else '')
             + 'Cited IDs are examples, not the complete calculation input.')
 
 
@@ -317,6 +332,16 @@ def run(data: AnalysisData, sources: list[Source], observations, target_hint=Non
             details = dataset_metadata(source)
             population = details.get('population_classes', 'unknown')
             uncertainty.append(f'Full-file outcome classes: {population}; smallest full-file class: {details.get("population_min_class", "unknown")}.')
+    unit_columns = [col for col in frame
+                    if target and normalize(target) in {'value', 'amount'}
+                    and normalize(col) in {'unit', 'units', 'measurement_unit', 'measure', 'measure_code'}
+                    and frame[col].nunique(dropna=True) > 1]
+    unit_note = None
+    if unit_columns:
+        units = ', '.join(str(value) for value in frame[unit_columns[0]].dropna().unique()[:6])
+        unit_note = (f'Mixed measurement scales: {_label(target)} is pooled across {unit_columns[0]} ({units}). '
+                     'Overall associations can reflect different units or measures. Compare records within the same measurement scale before interpreting a substantive driver.')
+        uncertainty.append(unit_note)
     findings = _findings(frame, ids, target, kind) if target else []
     confirmed = bool(findings and findings[0].strength >= CONFIRM_EFFECT and findings[0].adjusted_p <= ALPHA
                      and findings[0].leader_stability is not None and findings[0].leader_stability >= .6)
@@ -330,8 +355,10 @@ def run(data: AnalysisData, sources: list[Source], observations, target_hint=Non
         explanation = (f'Tabular association profile for {target} ({kind} outcome), using {len(frame)} unique sampled rows. '
                        f'The strongest candidate is {_label(top.feature)}: {top.symbol}={top.effect:+.3f}, '
                        f'n={top.rows}, adjusted permutation p={top.adjusted_p:.3f}. '
-                       + ('It clears the effect-size, family-wise randomization and leader-stability checks. ' if confirmed else
-                          'No unique leading candidate clears all effect-size, family-wise randomization and leader-stability checks. ')
+                       + ('Conclusion: this association clears the effect-size, family-wise randomization and leader-stability checks. ' if confirmed else
+                          ('Conclusion: measured associations are present, but the leading candidate is not stable enough to select a unique winner. '
+                           if top.strength >= CONFIRM_EFFECT and top.adjusted_p <= ALPHA else
+                           'Conclusion: the measured candidates do not clear the required effect-size or randomization checks. '))
                        + 'This is not proof of causation or a validated prediction for new records. No calibrated confidence is available.')
     else:
         hypotheses = _profile_hypotheses(observations)
@@ -348,6 +375,8 @@ def run(data: AnalysisData, sources: list[Source], observations, target_hint=Non
             else:
                 reason = f'Outcome {_label(target)} is present; no supported candidate reaches the minimum measured effect {MIN_EFFECT:.2f} with enough usable pairs and group coverage.'
         explanation = f'{reason} Read {total} rows ({len(frame)} unique analytic rows). No cause or predictive accuracy is claimed.'
+    if unit_note:
+        explanation += ' ' + unit_note
     return DiagnosisResult(incident_id=data.incident_id, status='completed' if confirmed else 'insufficient_data',
                            root_cause=hypotheses[0].title if confirmed else None,
                            root_cause_hypothesis_id='H1' if confirmed else None,

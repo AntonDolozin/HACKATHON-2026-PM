@@ -306,3 +306,34 @@ regression accuracy, not independent held-out or public-data accuracy.
   was actually supplied.
 - Duplicate detection is exact: the same source, timestamp and observation text.
   Paraphrased or near-duplicate rows are not merged and may still over-count.
+
+### Noise, equivalent categories and unresolved profiles
+
+Numeric measurements paired with binary outcomes use a rank correlation, and
+categorical/numeric associations use eta on the numeric quantity's average
+ranks when that quantity is continuous (`eta(rank)`). This reduces the influence
+of isolated extreme magnitudes. The observed statistic, shared permutations and
+bootstrap resamples all use the same transformation. Counts/codes are not
+silently described as continuous measurements. Effect sizes for rank eta apply
+to ranks, not to variance in the original measurement units. Thresholds and
+family-wise randomization checks remain active; unrelated noise must not be
+promoted to a confirmed conclusion.
+
+Equivalent categorical encodings use first-occurrence partition codes plus row
+identities. Alphabetical renaming does not change their identity; different
+missing-value masks and distinct numeric features remain separate candidates.
+Numeric outcomes pooled across explicit unit/measure columns carry a visible
+mixed-scale warning; compare records within one scale before interpreting a
+substantive driver. Unresolved profiles show their explanation expanded in the
+UI, including the measured candidates or the concrete reason for insufficient
+information. Stored snapshots retain their original result until re-analysis.
+
+Reference for rank correlation and permutation testing:
+[SciPy spearmanr documentation](https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.spearmanr.html).
+
+Verification for the 2026-11-29 noise correction: six targeted regression tests
+cover renamed partitions, binary and categorical signals with extreme numeric
+outliers, distinct continuous rivals, independent-noise negative controls and
+the bundled government-debt sample. The browser regression
+`scripts/browser_dataset_conclusions.cjs` checks the real debt conclusion and
+an expanded explanation for independent noise against a dedicated QA stack.
