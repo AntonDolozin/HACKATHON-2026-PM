@@ -2,15 +2,33 @@
 (() => {
   const root = document.getElementById('incident-analysis');
   if (!root) throw new Error('Incident analysis container is missing.');
+  if (!document.getElementById('workspace-main')) root.hidden = false;
   const $ = id => root.querySelector(`#${id}`);
   let current = null;
   let savedId = null;
+  let savedRevision = null;
+  let lastStatistics = null;
+  let lastDiagnosis = null;
   let dirty = false;
   let busy = false;
   let incidentCursor = null;
   const catalog = new Map();
   const incidentIds = new Set();
   const displayedModes = new Set();
+  const base = document.body.dataset.base || '/';
+  function emit(name, detail) { document.dispatchEvent(new CustomEvent(name, { detail })); }
+  function announceIncident(data, id, revision) {
+    emit('signal:incident', { incident: id ? { ...data, id, revision } : null });
+  }
+  function updateMutationControls() {
+    const canAppend = !!savedId && !dirty && !busy;
+    for (const id of ['append-evidence', 'append-source']) if ($(id)) $(id).disabled = !canAppend;
+    if ($('refresh-analysis')) $('refresh-analysis').disabled = busy || !savedId;
+    if ($('export-analysis')) $('export-analysis').disabled = busy || !current;
+    if ($('mutation-hint')) $('mutation-hint').textContent = canAppend
+      ? `New records will be appended to ${savedId}, revision ${savedRevision}. Stored analysis will be invalidated.`
+      : 'Save or load a case first. Edited input must be saved before appending records.';
+  }
   const storage = {
     get() { try { return localStorage.getItem('signal-sense-incident'); } catch { return null; } },
     set(id) { try { localStorage.setItem('signal-sense-incident', id); } catch { /* Server save remains successful. */ } },
@@ -50,6 +68,8 @@
   }
   function message(text) { $('notice').textContent = text || ''; $('notice').hidden = !text; }
   function clearResults() {
+    lastStatistics = null;
+    lastDiagnosis = null;
     displayedModes.clear();
     for (const id of ['statistics', 'diagnosis', 'timeline']) $(id).replaceChildren(node('p', 'No results for this input yet.', 'empty'));
     $('mode').textContent = 'No analysis yet';
@@ -63,7 +83,8 @@
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 75000);
     try {
-      const response = await fetch(path, { ...options, signal: controller.signal,
+      const { onResponse, ...fetchOptions } = options;
+      const response = await fetch(base + path.replace(/^\//, ''), { ...fetchOptions, signal: controller.signal,
         headers: { 'Content-Type': 'application/json', ...(options.headers || {}) } });
       const body = await response.json().catch(() => null);
       if (!response.ok) {
@@ -71,7 +92,7 @@
         error.status = response.status;
         throw error;
       }
-      if (options.onResponse) options.onResponse(response);
+      if (onResponse) onResponse(response);
       return body;
     } finally { clearTimeout(timer); }
   }
@@ -81,12 +102,13 @@
     busy = true;
     root.querySelectorAll('button,input,textarea,select').forEach(e => { e.disabled = true; });
     message('Working…');
-    try { await action(); }
+    try { return await action(); }
     catch (error) { message(error.name === 'AbortError' ? 'Analysis took too long. Try again.' : error.message || 'The service could not be reached.'); }
     finally {
       busy = false;
       root.querySelectorAll('button,input,textarea,select').forEach(e => { e.disabled = false; });
       updateDatasetControls();
+      updateMutationControls();
     }
   }
   function inputData() {
@@ -105,6 +127,7 @@
   function fill(data, id = null, revision = null) {
     current = data;
     savedId = id;
+    savedRevision = revision;
     dirty = !id;
     $('title').value = data.title || '';
     $('symptoms').value = (data.symptoms || []).join('\n');
@@ -115,6 +138,8 @@
     const records = (data.sources || []).reduce((sum, source) => sum + source.records.length, 0);
     $('input-summary').textContent = `${data.sources?.length || 0} sources · ${records} source records · ${data.evidence?.length || 0} evidence items`;
     clearResults();
+    updateMutationControls();
+    announceIncident(data, id, revision);
   }
   async function loadIncidentPage(after = null) {
     let next = null;
@@ -170,15 +195,20 @@
     const unique = [...new Set(ids || [])];
     if (!unique.length) return;
     if (unique.length <= 8) {
-      parent.append(node('div', `${title}: ${unique.join(' · ')}`, 'refs'));
+      const refs = node('div', null, 'refs'); refs.append(node('span', title + ': '));
+      for (const id of unique) { const link = node('button', id, 'evidence-ref'); link.type = 'button'; link.dataset.evidenceRef = id; refs.append(link); }
+      parent.append(refs);
       return;
     }
     const details = disclosure(`${title} · ${unique.length} records`);
-    details.append(node('div', unique.join(' · '), 'refs reference-list'));
+    const refs = node('div', null, 'refs reference-list');
+    for (const id of unique) { const link = node('button', id, 'evidence-ref'); link.type = 'button'; link.dataset.evidenceRef = id; refs.append(link); }
+    details.append(refs);
     parent.append(details);
   }
   function renderStatistics(result) {
     if (!result) return;
+    lastStatistics = result;
     labelMode(result);
     const box = $('statistics'); box.replaceChildren();
     box.append(node('div', result.dataQuality?.inputCount ?? 0, 'count'), node('p', 'input records', 'hint'));
@@ -240,6 +270,7 @@
   }
   function renderDiagnosis(result) {
     if (!result) return;
+    lastDiagnosis = result;
     labelMode(result);
     const box = $('diagnosis'); box.replaceChildren();
     const winner = result.rootCause || result.hypotheses?.find(h => h.id === result.rootCauseHypothesisId)?.title;
@@ -343,6 +374,11 @@
       initialHypothesis: incident.initialHypothesis, evidence: incident.evidence, sources: incident.sources }, incident.id, incident.revision);
     storage.set(incident.id);
     const result = await request(`/api/incidents/${encodeURIComponent(id)}/analysis`);
+    if (result.revision !== incident.revision) {
+      clearResults();
+      message(`Incident ${id} changed while loading. Reload its latest revision before interpreting results.`);
+      return;
+    }
     renderStatistics(result.statistics); renderDiagnosis(result.diagnosis);
     if (!result.statistics && !result.diagnosis) {
       message(`Loaded ${incident.id} · revision ${incident.revision}. No current-revision analysis is stored; it may be outdated or not yet run. Use Save & analyze to re-analyze.`);
@@ -447,12 +483,15 @@
         request(`/api/incidents/${encodeURIComponent(id)}`),
         request(`/api/incidents/${encodeURIComponent(id)}/analysis`)
       ]);
-      if (latest.revision !== Number($('revision').textContent.match(/revision (\d+)/)?.[1])) {
+      if (latest.revision !== savedRevision || stored.revision !== savedRevision) {
         clearResults();
         message(`Incident ${id} changed during analysis. Results for the older revision were cleared; load the latest revision and re-analyze.${errors.length ? ` ${errors.join(' ')}` : ''}`);
         return;
       }
-      if (!errors.length) { renderStatistics(stored.statistics); renderDiagnosis(stored.diagnosis); }
+      clearResults();
+      renderStatistics(stored.statistics); renderDiagnosis(stored.diagnosis);
+      announceIncident(latest, latest.id, latest.revision);
+      if (!errors.length && (!stored.statistics || !stored.diagnosis)) errors.push('The server did not retain both results for this revision. Missing results are not displayed.');
     } catch (error) {
       clearResults();
       errors.push(`Could not verify the stored revision; results were cleared. ${error.message}`);
@@ -486,8 +525,87 @@
     else syncFieldsToPayload();
     if (!current) return;
     dirty = true; clearResults();
+    updateMutationControls();
     $('save').textContent = savedId ? 'Save as new incident' : 'Save incident';
     if (savedId) message('Edited input will be saved as a new incident. The original stays in your saved list.');
+  });
+  async function reloadCurrent() {
+    if (!savedId) throw new Error('Load a saved incident first.');
+    if (!confirmReplace('the latest saved revision')) return;
+    await loadIncident(savedId);
+  }
+  root.addEventListener('click', event => {
+    const link = event.target.closest('[data-evidence-ref]'); if (!link) return;
+    const id = link.dataset.evidenceRef;
+    let record = (current?.evidence || []).find(item => item.id === id);
+    let source = record?.source;
+    if (!record) for (const group of current?.sources || []) {
+      record = (group.records || []).find(item => item.id === id);
+      if (record) { source = group.name || group.id; break; }
+    }
+    if (!record) { message(`Evidence reference ${id} does not resolve to the loaded input.`); return; }
+    let dialog = document.getElementById('record-dialog');
+    if (!dialog) { dialog = node('dialog'); dialog.id = 'record-dialog'; dialog.setAttribute('aria-label', 'Original evidence record'); document.body.append(dialog); }
+    dialog.replaceChildren(node('h2', id), node('p', source), node('pre', JSON.stringify(record, null, 2), 'original-record'));
+    const close = node('button', 'Close record', 'secondary'); close.type = 'button'; close.addEventListener('click', () => dialog.close()); dialog.append(close); dialog.showModal();
+  });
+  $('new-input')?.addEventListener('click', () => task(async () => {
+    if (confirmReplace('a new empty incident')) {
+      fill({ title: '', symptoms: [], evidence: [], sources: [] });
+      message('New incident. Enter a title and symptoms; add records in the JSON editor or save before appending evidence.');
+      $('title').focus();
+    }
+  }));
+  $('refresh-analysis')?.addEventListener('click', () => task(reloadCurrent));
+  async function appendRecord(kind, body) {
+    if (!savedId || dirty) throw new Error('Save or load an unedited incident before appending records.');
+    const id = savedId;
+    const updated = await post(`/api/incidents/${encodeURIComponent(id)}/${kind}`, body);
+    fill({ incidentId: updated.id, title: updated.title, symptoms: updated.symptoms,
+      initialHypothesis: updated.initialHypothesis, evidence: updated.evidence, sources: updated.sources }, updated.id, updated.revision);
+    // The append response is authoritative. Old results are cleared even if reloading the list fails.
+    storage.set(updated.id);
+    try { await refreshIncidents(updated.id); } catch { /* The append has already succeeded. */ }
+    message(`Records appended to ${updated.id} · revision ${updated.revision}. Previous analysis was cleared. Run Save & analyze for this revision.`);
+    return updated;
+  }
+  $('append-evidence-form')?.addEventListener('submit', event => {
+    event.preventDefault();
+    task(async () => {
+      const timestamp = new Date($('evidence-time').value + 'Z');
+      if (Number.isNaN(timestamp.getTime())) throw new Error('Enter a valid UTC timestamp.');
+      const body = { id: $('evidence-id').value.trim(), source: $('evidence-source').value.trim(),
+        timestamp: timestamp.toISOString(), observation: $('evidence-observation').value.trim() };
+      const component = $('evidence-component').value.trim();
+      if (component) body.component = component;
+      await appendRecord('evidence', body);
+      event.target.reset();
+    });
+  });
+  $('append-source-form')?.addEventListener('submit', event => {
+    event.preventDefault();
+    task(async () => {
+      let records;
+      try { records = JSON.parse($('source-records').value); } catch { throw new Error('Source records must be a valid JSON array.'); }
+      if (!Array.isArray(records)) throw new Error('Source records must be an array.');
+      const body = { id: $('source-id').value.trim(), records };
+      const name = $('source-name').value.trim();
+      if (name) body.name = name;
+      await appendRecord('sources', body);
+      event.target.reset();
+    });
+  });
+  $('export-analysis')?.addEventListener('click', () => {
+    try {
+      const data = inputData();
+      const report = { exportedAt: new Date().toISOString(), incidentId: savedId, revision: savedRevision,
+        editedInput: dirty, data, statistics: dirty ? null : lastStatistics, diagnosis: dirty ? null : lastDiagnosis };
+      const url = URL.createObjectURL(new Blob([JSON.stringify(report, null, 2)], { type: 'application/json' }));
+      const link = document.createElement('a'); link.href = url;
+      link.download = `signal-sense-${savedId || 'unsaved'}-revision-${savedRevision || 'new'}.json`;
+      document.body.append(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+      message('Exported the current input and only the results still valid for it.');
+    } catch (error) { message(error.message); }
   });
   if (location.protocol === 'file:') {
     $('service-state').textContent = 'Backend connection unavailable';
@@ -495,7 +613,7 @@
     root.querySelectorAll('button,input,textarea,select').forEach(element => { element.disabled = true; });
     return;
   }
-  task(async () => {
+  const ready = task(async () => {
     let readinessMessage = '';
     try {
       const readiness = await request('/api/health/ready');
@@ -507,8 +625,10 @@
         : mode === 'mock' ? 'Services ready · mock mode (canned results)'
           : mode === 'live' ? 'Services ready · live computed analysis'
             : 'Services ready · analysis mode unknown';
+      emit('signal:service', { ready: readiness.status === 'UP', label: $('service-state').textContent });
     } catch (error) {
       $('service-state').textContent = 'Services not ready';
+      emit('signal:service', { ready: false, label: 'Services not ready' });
       readinessMessage = 'Readiness check failed: ' + (error.message || 'Service unavailable.');
     }
     await loadDatasetCatalog();
@@ -524,4 +644,20 @@
     } else if (!restored && !selected) message(readinessMessage || 'Load the VIP churn sample or choose a saved incident to begin.');
     else if (!restored && readinessMessage) message(readinessMessage);
   });
+  window.SignalSenseAnalysis = {
+    ready,
+    refresh: () => task(async () => {
+      await loadDatasetCatalog();
+      await refreshIncidents(savedId);
+      if (savedId && !dirty) await loadIncident(savedId);
+      else message('Saved cases and the dataset catalog were refreshed. Unsaved input was preserved.');
+    }),
+    load: id => task(async () => { if (confirmReplace('the selected saved incident')) await loadIncident(id); }),
+    newIncident: () => task(async () => {
+      if (!confirmReplace('a new empty incident')) return;
+      fill({ title: '', symptoms: [], evidence: [], sources: [] });
+      message('New incident. Enter a title, symptoms and input records, then save it.');
+      $('title').focus();
+    })
+  };
 })();

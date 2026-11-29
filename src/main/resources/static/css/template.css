@@ -2370,3 +2370,40 @@ dialog p {
         overflow-y: auto
     }
 }
+
+/* Connected API views reuse the established template palette and layout. */
+.topbar-actions { display:flex; align-items:center; gap:14px; }
+.connection-status { display:flex; align-items:center; gap:6px; font-size:10px; color:#55764b; }
+.connection-status i { width:6px; height:6px; border-radius:50%; background:#86a16b; }
+.connection-status.unavailable { color:#987346; }
+.connection-status.unavailable i { background:#ba925c; }
+.connected-cards { padding:20px; }
+.case-card .case-open { display:block; width:100%; text-align:left; padding:0; }
+.case-open .case-name { display:block; margin:15px 0 9px; font-size:14px; }
+.case-open .case-summary { display:block; min-height:34px; color:var(--muted); font-size:11px; line-height:1.7; }
+.connected-case-meta { display:flex; flex-wrap:wrap; gap:8px 14px; margin:17px 0; font-size:10px; color:#6d855e; }
+.case-footer { display:flex; justify-content:space-between; align-items:center; border-top:1px solid var(--line); padding:10px 0; font-size:9px; color:#829375; }
+.case-watch { font-size:21px; color:#729058; padding:3px 6px; }
+.case-watch[aria-pressed="true"] { color:#3b6f2c; }
+#workspace-notice button { margin-left:15px; }
+.empty-state h3 { margin-bottom:8px; }
+.empty-state p { margin-bottom:14px; }
+#metric-selected { font-size:19px; overflow-wrap:anywhere; }
+#incident-analysis [tabindex="-1"]:focus { outline:2px solid #8bab75; outline-offset:5px; }
+.incident-analysis .append-records { margin-top:22px; border-top:1px solid var(--line); padding-top:16px; }
+.append-records form { margin-top:18px; padding-top:12px; border-top:1px solid var(--line); }
+.append-records button { margin-top:12px; }
+.incident-analysis input[type="datetime-local"] { width:100%; padding:10px; border:1px solid #cdd8ce; border-radius:5px; background:white; color:var(--ink); font:inherit; }
+.incident-analysis .result-details { border-top:1px solid #e5ebe1; margin-top:14px; padding-top:12px; }
+.incident-analysis .result-details summary { cursor:pointer; font-size:11px; font-weight:600; line-height:1.7; }
+.incident-analysis .result-details p,.incident-analysis .observation p,.incident-analysis .hypothesis p { font-size:11px; line-height:1.8; margin:9px 0; }
+.incident-analysis .observation { padding:10px 0; border-bottom:1px solid var(--line); }
+.incident-analysis .hint { color:#73866a; font-size:10px; line-height:1.7; }
+.incident-analysis .evidence-ref { display:inline-block; font-family:ui-monospace,monospace; font-size:10px; color:#476f35; border:1px solid #d8e4ce; border-radius:4px; background:#f5f8ee; padding:3px 6px; margin:3px 4px 3px 0; }
+.incident-analysis ul { padding-left:20px; font-size:11px; color:#708465; line-height:1.8; }
+.incident-analysis .result-warning { padding:11px; background:#faf3e5; border-radius:5px; }
+.incident-analysis .feature-key { padding:12px; background:#f0f4e9; border-radius:5px; font-size:11px; }
+.original-record { white-space:pre-wrap; overflow-wrap:anywhere; max-width:100%; font-size:11px; line-height:1.8; padding:14px; background:#f4f7ed; border-radius:6px; }
+.standalone-analysis { margin:30px auto; max-width:1200px; }
+.standalone-analysis #incident-analysis { display:block!important; }
+@media(max-width:720px) { .topbar-actions { gap:8px; }.connection-status { font-size:8px; max-width:145px; line-height:1.5; }.connected-cards { padding:15px; }.section-tools { flex-wrap:wrap; }.section-tools .search-box { min-width:140px; }.case-open .case-summary { min-height:0; } }
