@@ -35,7 +35,8 @@ class ProjectReviewTest(unittest.TestCase):
                 writer = csv.writer(stream)
                 writer.writerow(['signal', target, 'note'])
                 for i in range(40):
-                    writer.writerow([i, i * 2 + .1, 'first\nsecond'])
+                    signal = (i % 7) ** 2 + i * .013
+                    writer.writerow([signal, signal * 2 + .1, 'first\nsecond'])
             self.assertEqual(40, discover(root)[0].rows)
             payload = build_request('table', target=target, root=root)
             data = AnalysisRequest.model_validate(payload).data

@@ -73,6 +73,7 @@ claims for them.
 columns and ranks measured associations:
 
 <<<<<<< HEAD
+<<<<<<< HEAD
 - rank correlation `rho` for numeric features with a binary or numeric outcome.
   Continuous measurement pairs are rank-transformed first, so a few corrupt or
   extreme rows reduce the coefficient gracefully instead of cancelling a real
@@ -84,8 +85,16 @@ columns and ranks measured associations:
 - Spearman rank correlation `rho` for continuous numeric pairs, which limits
   the influence of corrupt rows;
 >>>>>>> e3f3e82d0600bfefad1ee4a1793400cb02cb97f9
+=======
+- point-biserial/Pearson `r` when the measured side is an integer count or
+  code, including a binary outcome with an integer feature;
+- Spearman rank correlation `rho` when a continuous numeric measurement is
+  paired with a continuous or binary outcome, which limits the influence of
+  corrupt rows;
+>>>>>>> 31c1228610f3a4a096b5c69b64845c0872cfb056
 - bias-corrected Cramér's V for categorical pairs;
 - correlation ratio η when one side is categorical and the other numeric;
+  η uses average ranks for a continuous numeric side (`eta(rank)`);
 - effect-size floor 0.20 to list a candidate; a leader needs at least 0.30, at
   least 30 usable unique rows, a family-wise permutation p ≤ 0.05 (499 shared
   permutations) and a win in at least 60 of 100 within-sample bootstrap
@@ -323,3 +332,34 @@ regression accuracy, not independent held-out or public-data accuracy.
   was actually supplied.
 - Duplicate detection is exact: the same source, timestamp and observation text.
   Paraphrased or near-duplicate rows are not merged and may still over-count.
+
+### Noise, equivalent categories and unresolved profiles
+
+Numeric measurements paired with binary outcomes use a rank correlation, and
+categorical/numeric associations use eta on the numeric quantity's average
+ranks when that quantity is continuous (`eta(rank)`). This reduces the influence
+of isolated extreme magnitudes. The observed statistic, shared permutations and
+bootstrap resamples all use the same transformation. Counts/codes are not
+silently described as continuous measurements. Effect sizes for rank eta apply
+to ranks, not to variance in the original measurement units. Thresholds and
+family-wise randomization checks remain active; unrelated noise must not be
+promoted to a confirmed conclusion.
+
+Equivalent categorical encodings use first-occurrence partition codes plus row
+identities. Alphabetical renaming does not change their identity; different
+missing-value masks and distinct numeric features remain separate candidates.
+Numeric outcomes pooled across explicit unit/measure columns carry a visible
+mixed-scale warning; compare records within one scale before interpreting a
+substantive driver. Unresolved profiles show their explanation expanded in the
+UI, including the measured candidates or the concrete reason for insufficient
+information. Stored snapshots retain their original result until re-analysis.
+
+Reference for rank correlation and permutation testing:
+[SciPy spearmanr documentation](https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.spearmanr.html).
+
+Verification for the 2026-11-29 noise correction: six targeted regression tests
+cover renamed partitions, binary and categorical signals with extreme numeric
+outliers, distinct continuous rivals, independent-noise negative controls and
+the bundled government-debt sample. The browser regression
+`scripts/browser_dataset_conclusions.cjs` checks the real debt conclusion and
+an expanded explanation for independent noise against a dedicated QA stack.

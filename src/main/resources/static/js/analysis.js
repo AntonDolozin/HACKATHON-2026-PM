@@ -229,7 +229,8 @@
     const profile = result.uncertainty?.some(item => item.startsWith('Tabular association profiling only:'))
       || result.explanation?.startsWith('Tabular association profile');
     box.append(node('div', result.status === 'insufficient_data'
-      ? (profile ? 'No supported conclusion; review the limitations below.' : 'More evidence is needed.')
+      ? (profile ? (result.hypotheses?.some(h => h.score != null)
+          ? 'Measured associations found; no single stable leader.' : 'Conclusion: more information is needed for the selected outcome.') : 'More evidence is needed.')
       : `${profile ? 'Strongest measured association' : 'Best-supported explanation'}: ${featureLabel(winner) || 'See hypotheses below.'}`, 'summary'));
     if (profile) box.append(node('p', 'Association profile only. Predictive accuracy has not been measured.', 'result-context'));
     const anonymous = profile ? [...new Set((result.hypotheses || []).flatMap(h => h.title?.match(/\bx\d+\b/gi) || []))] : [];
@@ -241,13 +242,15 @@
     }
     if (result.explanation) {
       const explanation = disclosure('Full explanation');
+      // An unresolved analysis must show its concrete conclusion/reason immediately.
+      explanation.open = result.status === 'insufficient_data';
       if (result.meta?.llm && !['none', 'stub'].includes(result.meta.llm))
         explanation.append(node('p', 'AI-assisted wording of the measured result. The measurements and selected conclusion are unchanged.', 'hint'));
       explanation.append(formattedText('p', result.explanation, 'explanation-copy'));
       box.append(explanation);
     }
     for (const warning of result.uncertainty || []) {
-      if (warning.startsWith('Prediction timing:')) box.append(node('p', warning, 'result-warning'));
+      if (warning.startsWith('Prediction timing:') || warning.startsWith('Mixed measurement scales:')) box.append(node('p', warning, 'result-warning'));
     }
     for (const hypothesis of result.hypotheses || []) {
       const item = node('article', null, 'hypothesis');
