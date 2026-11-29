@@ -32,6 +32,27 @@ class LlmClientTest(unittest.TestCase):
         messages = chat.invoke.call_args.args[0]
         self.assertIn("confidence", messages[1][1])
 
+    def test_gpt_oss_reserves_budget_for_the_final_answer(self):
+        chat = Mock()
+        chat.invoke.return_value = SimpleNamespace(content="A supported incident conclusion.")
+        provider = SimpleNamespace(ChatGroq=Mock(return_value=chat))
+        with patch.dict(sys.modules, {"langchain_groq": provider}):
+            text = GroqLlmClient("test-key", "openai/gpt-oss-20b").explain({"status": "completed"})
+        self.assertEqual("A supported incident conclusion.", text)
+        options = provider.ChatGroq.call_args.kwargs
+        self.assertEqual("low", options["reasoning_effort"])
+        self.assertGreater(options["max_tokens"], 400)
+        self.assertEqual(0, options["max_retries"])
+
+    def test_empty_or_missing_groq_content_cannot_claim_a_successful_explanation(self):
+        for content in (None, "", "   ", []):
+            with self.subTest(content=content):
+                chat = Mock()
+                chat.invoke.return_value = SimpleNamespace(content=content)
+                provider = SimpleNamespace(ChatGroq=Mock(return_value=chat))
+                with patch.dict(sys.modules, {"langchain_groq": provider}), self.assertRaisesRegex(ValueError, "empty conclusion"):
+                    GroqLlmClient("test-key", "openai/gpt-oss-20b").explain({})
+
     def test_groq_provider_without_key_falls_back_to_stub(self):
         settings = Settings(_env_file=None, llm_provider="groq")
 

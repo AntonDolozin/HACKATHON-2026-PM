@@ -53,13 +53,17 @@ class GroqLlmClient:
     def explain(self, context: dict[str, Any]) -> str:
         from langchain_groq import ChatGroq
 
+        # GPT-OSS shares its completion budget between reasoning and the final answer.
+        # The former 400-token budget could finish before any answer text was produced.
+        reasoning_model = self.model.startswith("openai/gpt-oss-")
         model = ChatGroq(
             model=self.model,
             api_key=self.api_key,
             temperature=0,
-            max_tokens=400,
+            max_tokens=1536 if reasoning_model else 400,
             timeout=10,
             max_retries=0,
+            **({"reasoning_effort": "low"} if reasoning_model else {}),
         )
         response = model.invoke(
             [
@@ -77,6 +81,8 @@ class GroqLlmClient:
             ]
         )
         content = response.content
+        if content is None:
+            raise ValueError("Groq returned an empty conclusion")
         if isinstance(content, list):
             content = "".join(
                 block.get("text", "") if isinstance(block, dict) else str(block)
