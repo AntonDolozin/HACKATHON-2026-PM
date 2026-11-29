@@ -7,6 +7,7 @@
     <title>Signal &amp; Sense — Research workspace</title>
     <link rel="stylesheet" href="../static/css/template.css" th:href="@{/css/template.css}">
     <script defer src="../static/js/app.js" th:src="@{/js/app.js}"></script>
+    <script defer src="../static/js/analysis.js" th:src="@{/js/analysis.js}"></script>
 </head>
 <body th:attr="data-page=${activeView != null ? activeView : 'overview'}">
     <svg class="icon-library" aria-hidden="true">
@@ -61,28 +62,20 @@
                 <p>Better decisions begin with better questions.</p><button id="sidebar-method">Our methodology
                     <span>↗</span></button>
             </div>
-            <div class="user"><span class="avatar">AL</span>
-                <div>Alex Lee<small>Research analyst</small></div><b class="source-dot"></b>
-            </div>
         </div>
     </aside>
     <div class="shell">
         <header class="topbar" th:replace="~{fragments/header :: header}">
             <div>Workspace <span>/</span> <strong id="breadcrumb">Overview</strong></div>
             <div class="topbar-right"><b class="demo-dot"></b> Demo workspace <i></i><button id="help"
-                    aria-label="About this prototype">?</button><span class="avatar small">AL</span></div>
+                    aria-label="About this prototype">?</button></div>
         </header>
         <main>
-            <section class="workflow-entry" aria-labelledby="workflow-title">
-                <div><h1 id="workflow-title">Signal &amp; Sense — incident analysis</h1>
-                <p>Save your evidence, compare explanations and trace a supported cause. Start with our synthetic finance sample or import your own records.</p></div>
-                <a id="analyze-incident-cta" class="primary" href="/predictions" th:href="@{/predictions}">Analyze incident →</a>
-            </section>
             <section class="page-heading">
                 <div class="eyebrow" id="page-eyebrow">THE BIGGER PICTURE</div>
                 <div class="heading-row">
                     <div>
-                        <h2 id="page-title">Connect the dots. Find the signal.</h2>
+                        <h1 id="page-title">Connect the dots. Find the signal.</h1>
                         <p id="page-subtitle">Illustrative dashboard with synthetic records. Open Analyze incident to calculate from saved or imported data.</p>
                     </div><button class="primary" id="new-investigation"><span>＋</span> Explore illustrative scenarios</button>
                 </div>
@@ -92,7 +85,7 @@
                     <div>
                         <strong id="overview-disclosure-title">Illustrative overview · synthetic data</strong>
                         <p>The dashboard below is a local presentation demo. Its figures and heuristic scores are not computed from saved incidents.</p>
-                        <p id="overview-service-status" role="status" aria-live="polite">Use Predictions to review the demo analysis or run your own incident.</p>
+                        <p id="overview-service-status" role="status" aria-live="polite">Checking the backend connection…</p>
                     </div>
                 </section>
                 <section class="stats" aria-label="Demo dataset summary">
@@ -120,8 +113,8 @@
                 <section class="panel overview-start">
                     <div class="panel-heading">
                         <div>
-                            <h3>Choose how to continue</h3>
-                            <p>Explore a curated research question and inspect its evidence trail.</p>
+                            <h3>Continue with an investigation</h3>
+                            <p>Choose a research question and inspect its evidence trail.</p>
                         </div>
                     </div>
                     <div class="overview-actions">
@@ -337,8 +330,21 @@
                                 <label class="file-button">Import JSON / CSV<input id="file" type="file" accept=".json,.csv,application/json,text/csv"></label>
                             </div>
                             <p class="incident-hint">The sample is synthetic. JSON accepts the shared analysis format. CSV needs id, source, timestamp and observation columns.</p>
+                            <label for="dataset">Local dataset</label>
+                            <select id="dataset"><option value="">Loading datasets…</option></select>
+                            <label for="dataset-target">Outcome column <span class="incident-hint">optional · auto-detected from the file</span></label>
+                            <select id="dataset-target"><option value="">Auto-detect</option></select>
+                            <label for="dataset-target-kind">Outcome type</label>
+                            <select id="dataset-target-kind">
+                                <option value="">Auto-detect</option>
+                                <option value="numeric">Numeric measure (price, amount, rate)</option>
+                                <option value="categorical">Classes (fraud, churn, category codes)</option>
+                            </select>
+                            <div class="incident-actions"><button id="load-dataset" class="secondary" type="button">Load dataset</button></div>
+                            <p class="incident-hint">Samples up to 300 rows from the analytics dataset folder. Results are observational associations, not proof of cause.</p>
                             <label for="incident">Saved incidents</label>
                             <div class="incident-row"><select id="incident"><option value="">Choose an incident…</option></select><button id="load" class="secondary" type="button">Load</button></div>
+                            <button id="more-incidents" class="secondary" type="button" hidden>Load more incidents</button>
                             <p id="revision" class="incident-hint">No incident selected.</p>
                             <label for="title">Incident title</label>
                             <input id="title" type="text" placeholder="What needs explaining?" maxlength="500">
@@ -517,11 +523,11 @@
             }
             const m = e.target.closest('[data-mode]');
             if (m && m.dataset.mode === 'api') {
-                window.location.assign('/predictions');
+                navigate('incident-analysis');
                 return;
             }
             if (m && m.dataset.mode === 'demo') {
-                toast('Synthetic demo mode. Choose Analyze incident for saved data.');
+                navigate('overview');
                 return;
             }
             if (m) {
@@ -543,14 +549,21 @@
             }
             const n = e.target.closest('[data-nav]');
             if (n) {
-                if (n.dataset.nav === 'statistics') window.location.assign('/statistics');
-                else if (n.dataset.nav === 'predictions' || n.dataset.nav === 'incident-analysis') window.location.assign('/predictions');
+                if (location.protocol === 'file:') navigate(n.dataset.nav);
+                else if (n.dataset.nav === 'statistics') window.location.assign('/statistics');
+                else if (n.dataset.nav === 'predictions') window.location.assign('/predictions');
                 else navigate(n.dataset.nav);
             }
         });
         $('#evidence-list').addEventListener('change', e => { if (e.target.matches('[data-record]')) { const key = current.id + e.target.dataset.record; e.target.checked ? excluded.delete(key) : excluded.add(key); update(); } });
         $('#save-case').addEventListener('click', () => { saved.has(current.id) ? saved.delete(current.id) : saved.add(current.id); let persisted = true; try { localStorage.setItem(WATCHLIST_KEY, JSON.stringify([...saved])); } catch { persisted = false; } renderCards(); update(); toast((saved.has(current.id) ? 'Investigation added to your local watchlist' : 'Investigation removed from your local watchlist') + (persisted ? '' : ' for this page only; browser storage is unavailable')); });
-        function navigate(view) {
+        function navigate(view, pushHistory = true) {
+            const activeMode = view === 'incident-analysis' ? 'api' : 'demo';
+            document.querySelectorAll('.mode-control [data-mode]').forEach(button => {
+                const selected = button.dataset.mode === activeMode;
+                button.classList.toggle('selected', selected);
+                button.setAttribute('aria-pressed', String(selected));
+            });
             $$('[data-nav]').forEach(button => {
                 button.classList.toggle('active', button.dataset.nav === view);
                 if (button.dataset.nav === view) button.setAttribute('aria-current', 'page');
@@ -600,8 +613,11 @@
                 'incident-analysis': 'Load records, save an incident, and compare the results.'
             }[view];
             $('#new-investigation').hidden = !['overview', 'investigations'].includes(view);
-            const hash = ['overview', 'investigations', 'sources', 'watchlist'].includes(view) ? `#${view}` : '';
-            if (`${location.pathname}${location.search}${location.hash}` !== `${location.pathname}${location.search}${hash}`) history.pushState({ view }, '', `${location.pathname}${location.search}${hash}`);
+            const destination = `#${view}`;
+            if (location.hash !== destination) {
+                if (pushHistory) history.pushState({ view }, '', destination);
+                else history.replaceState({ view }, '', destination);
+            }
             renderCards();
         }
         $('#source-list').innerHTML = [['Company filings', 'Reported sales, hiring and capital expenditure', 'Financial statements'], ['Card-spend panel', 'Consumer and business spending proxies', 'Transaction panels'], ['Transport & utilities', 'Shipping capacity, port queues and energy use', 'Operational data'], ['Footfall panel', 'Store visits across a sample of locations', 'Location data'], ['Credit indicators', 'Borrower stress and delinquency trends', 'Credit data'], ['Social sample', 'Unverified narrative signals; low reliability', 'Sentiment data']].map((s, i) => `<article class="source-row"><span class="sector-icon ${i % 2 ? 'blue' : 'mint'}">${i + 1}</span><div><h3>${s[0]}</h3><p>${s[1]}</p></div><span class="pill ${i === 5 ? 'amber' : 'green'}">${s[2]}</span><span class="subtle">Synthetic</span></article>`).join('');
@@ -614,9 +630,19 @@
         $('#export').addEventListener('click', () => { const a = analyze(); const visible = current.steps.map((s, i) => ({ s, i })).filter(({ s }) => evidenceFilter === 'all' || s[2] === evidenceFilter); const text = ['SIGNAL & SENSE | ILLUSTRATIVE LOCAL RESEARCH BRIEF', current.title, 'Synthetic scenario · illustrative/local data', 'Exported: ' + new Date().toLocaleString(), '', `Evidence support: ${a.eligible.length ? a.score + '/100' : 'unavailable'} (heuristic, not a probability)`, `${a.eligible.length} included records across ${a.groups} source families`, `Visible evidence filter: ${evidenceFilter}`, '', $('#conclusion-title').textContent, $('#conclusion-text').textContent, '', 'ALTERNATIVE', current.alternative, '', 'VISIBLE EVIDENCE TRAIL', ...visible.map(({ s, i }) => `${i + 1}. ${s[0]} | ${s[1]} | ${s[3] === null ? 'missing' : s[3] + '% reliability'} | ${a.eligible.includes(s) ? 'included' : 'excluded'}\n${s[4]}`), '', 'METHOD: Missing values excluded; threshold ' + a.threshold + '%. Related records averaged by source family. Family supporting shares are weighted by reliability. Fewer than three families indicates insufficient coverage. Associations do not establish causation.'].join('\n'); const url = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' })); const link = document.createElement('a'); link.href = url; link.download = 'signal-and-sense-' + current.id + '-brief.txt'; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); toast('Illustrative local brief exported'); });
         const known = cases.flatMap(c => c.steps).map(s => s[3]).filter(v => v !== null); document.querySelector('.stats article:nth-child(3)>div').innerHTML = Math.round(known.reduce((a, b) => a + b, 0) / known.length) + '<em>%</em> <small>Mean reliability*</small>';
         renderCards(); update();
-        function routeView() { return ({ '#overview': 'overview', '#investigations': 'investigations', '#sources': 'sources', '#watchlist': 'watchlist' })[location.hash] || 'overview'; }
-        navigate(routeView());
-        window.addEventListener('popstate', () => navigate(routeView()));
+        function routeView() {
+            return ({
+                '#overview': 'overview',
+                '#investigations': 'investigations',
+                '#sources': 'sources',
+                '#watchlist': 'watchlist',
+                '#statistics': 'statistics',
+                '#predictions': 'predictions',
+                '#incident-analysis': 'incident-analysis'
+            })[location.hash] || 'overview';
+        }
+        navigate(routeView(), false);
+        window.addEventListener('popstate', () => navigate(routeView(), false));
     </script>
 </body>
 

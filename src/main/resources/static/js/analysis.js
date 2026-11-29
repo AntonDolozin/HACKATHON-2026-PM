@@ -489,6 +489,12 @@
     $('save').textContent = savedId ? 'Save as new incident' : 'Save incident';
     if (savedId) message('Edited input will be saved as a new incident. The original stays in your saved list.');
   });
+  if (location.protocol === 'file:') {
+    $('service-state').textContent = 'Backend connection unavailable';
+    message('This file preview cannot connect to saved data. Run the app and open its local server address (Docker default: http://localhost:18080).');
+    root.querySelectorAll('button,input,textarea,select').forEach(element => { element.disabled = true; });
+    return;
+  }
   task(async () => {
     let readinessMessage = '';
     try {

@@ -147,8 +147,7 @@ svg {
     font-size: 17px
 }
 
-.workspace small,
-.user small {
+.workspace small {
     display: block;
     color: #91a79a;
     font-size: 10px;
@@ -248,35 +247,6 @@ svg {
 
 .research-note button span {
     float: right
-}
-
-.user {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 12px 0;
-    border-top: 1px solid #2b493b;
-    font-size: 11px;
-    color: #e2eade
-}
-
-.avatar {
-    width: 32px;
-    height: 32px;
-    display: grid;
-    place-items: center;
-    border-radius: 50%;
-    background: #d5dfc8;
-    color: #3f5743;
-    font-size: 11px;
-    font-weight: 600;
-    flex-shrink: 0
-}
-
-.small {
-    width: 29px;
-    height: 29px;
-    font-size: 10px
 }
 
 .shell {
@@ -1774,9 +1744,7 @@ dialog p {
     .nav-item>span,
     .nav-item .nav-count,
     .nav-item .source-dot,
-    .research-note,
-    .user>div,
-    .user>.source-dot {
+    .research-note {
         display: none
     }
 
@@ -1801,10 +1769,6 @@ dialog p {
 
     .sidebar-bottom {
         padding-top: 30px
-    }
-
-    .user {
-        justify-content: center
     }
 
     .shell {
@@ -1928,10 +1892,6 @@ dialog p {
 
     .topbar-right i {
         display: none
-    }
-
-    .topbar-right>.avatar {
-        font-size: 9px
     }
 
     .heading-row {
@@ -2410,4 +2370,3 @@ dialog p {
         overflow-y: auto
     }
 }
-.workflow-entry{display:flex;align-items:center;justify-content:space-between;gap:24px;padding:24px;margin-bottom:28px;border:1px solid #bbd3bf;border-radius:16px;background:#edf4e9}.workflow-entry h1{font-size:clamp(22px,3vw,34px);margin:0 0 10px}.workflow-entry p{max-width:650px;line-height:1.6}.workflow-entry a{display:inline-block;white-space:nowrap;text-decoration:none}@media(max-width:650px){.workflow-entry{align-items:flex-start;flex-direction:column;padding:18px}}

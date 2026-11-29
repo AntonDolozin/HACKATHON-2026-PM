@@ -45,14 +45,20 @@ class FrontendPagesTest {
                 .andExpect(content().string(containsString("prefers-reduced-motion")));
     }
     @Test
-    void overviewOffersProminentConnectedWorkflow() throws Exception {
+    void overviewKeepsConnectedWorkflowWithoutPlaceholderIdentity() throws Exception {
         mvc.perform(get("/")).andExpect(status().isOk())
                 .andExpect(content().string(containsString("Illustrative overview · synthetic data")))
                 .andExpect(content().string(containsString("not computed from saved incidents")))
                 .andExpect(content().string(containsString("data-nav=\"incident-analysis\"")))
-                .andExpect(content().string(containsString("id=\"analyze-incident-cta\"")))
+                .andExpect(content().string(not(containsString("workflow-entry"))))
+                .andExpect(content().string(not(containsString("id=\"analyze-incident-cta\""))))
                 .andExpect(content().string(not(containsString("Start an incident analysis"))))
-                .andExpect(content().string(containsString("src=\"/js/app.js\"")));
+                .andExpect(content().string(containsString("src=\"/js/app.js\"")))
+                .andExpect(content().string(containsString("src=\"/js/analysis.js\"")))
+                .andExpect(content().string(containsString("id=\"dataset\"")))
+                .andExpect(content().string(containsString("id=\"more-incidents\"")))
+                .andExpect(content().string(not(containsString("Alex Lee"))))
+                .andExpect(content().string(not(containsString("Research analyst"))));
         mvc.perform(get("/predictions")).andExpect(status().isOk())
                 .andExpect(content().string(containsString("id=\"sample\"")))
                 .andExpect(content().string(containsString("id=\"analyze\"")))
